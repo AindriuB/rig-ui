@@ -1,0 +1,444 @@
+<title>rig-ui layout mockup</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: IDE shell — title bar, activity bar, explorer, central portal with tabs, inspector, bottom events panel, status bar. Dark-first. */
+:root{
+  --bg:#0e131d; --panel:#141a26; --panel2:#19202e; --line:#243044; --fg:#dbe2ee; --muted:#8a96ab;
+  --accent:#f2b04a; --accent-ink:#1b1408; --glow:rgba(242,176,74,.55);
+  --s-planned:#8f9db6; --s-implementing:#5aa9ff; --s-reviewed:#b28cff; --s-verified:#3fc7b0; --s-merged:#6fd38a;
+  --bad:#ff7b72;
+  --display:"Space Grotesk",system-ui,sans-serif;
+  --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){
+  --bg:#eef1f6; --panel:#ffffff; --panel2:#f6f8fb; --line:#d8dee8; --fg:#182131; --muted:#5b6880;
+  --accent:#b86e00; --accent-ink:#ffffff; --glow:rgba(184,110,0,.35);
+  --s-planned:#5f6f8c; --s-implementing:#1f6fd1; --s-reviewed:#7a4fd6; --s-verified:#138a78; --s-merged:#2d8a47;
+  --bad:#c93c32; color-scheme:light}}
+:root[data-theme="light"]{
+  --bg:#eef1f6; --panel:#ffffff; --panel2:#f6f8fb; --line:#d8dee8; --fg:#182131; --muted:#5b6880;
+  --accent:#b86e00; --accent-ink:#ffffff; --glow:rgba(184,110,0,.35);
+  --s-planned:#5f6f8c; --s-implementing:#1f6fd1; --s-reviewed:#7a4fd6; --s-verified:#138a78; --s-merged:#2d8a47;
+  --bad:#c93c32; color-scheme:light}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:13px;line-height:1.45}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+.shell{height:100%;display:grid;grid-template-columns:44px 210px minmax(0,1fr) 270px;grid-template-rows:38px minmax(0,1fr) 210px 24px;
+  grid-template-areas:"title title title title" "act exp portal insp" "act exp events insp" "status status status status";
+  padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.title{grid-area:title;display:flex;align-items:center;gap:12px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{font-family:var(--display);font-weight:600;font-size:15px;letter-spacing:.01em;display:flex;align-items:center;gap:8px}
+.brand i{width:14px;height:14px;border-radius:4px;background:conic-gradient(var(--s-implementing),var(--s-reviewed),var(--s-verified),var(--s-merged),var(--s-implementing))}
+.crumb{color:var(--muted)}
+.crumb b{color:var(--fg);font-weight:500}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:4px 10px;color:var(--muted);min-width:0;width:min(320px,40vw)}
+.search kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.who{width:24px;height:24px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;font-weight:600;font-size:11px}
+
+.act{grid-area:act;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:8px}
+.act button{width:34px;height:34px;border-radius:6px;display:grid;place-items:center;color:var(--muted)}
+.act button[aria-pressed="true"]{color:var(--fg);background:var(--panel2);box-shadow:inset 2px 0 0 var(--accent)}
+.act svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+.exp{grid-area:exp;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:8px 0}
+.sec{padding:6px 12px 4px;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.tree button{display:flex;width:100%;align-items:center;gap:6px;padding:3px 12px 3px 22px;text-align:left;color:var(--fg)}
+.tree button.team{padding-left:12px;font-weight:600}
+.tree button:hover{background:var(--panel2)}
+.tree button[aria-current="true"]{background:var(--panel2);box-shadow:inset 2px 0 0 var(--accent)}
+.tree .n{margin-left:auto;color:var(--muted);font-family:var(--mono);font-size:11px}
+
+.pane{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
+.tabs{display:flex;align-items:stretch;height:32px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;flex:none}
+.tabs button{padding:0 14px;color:var(--muted);border-right:1px solid var(--line);white-space:nowrap;display:flex;align-items:center;gap:6px}
+.tabs button[aria-selected="true"]{color:var(--fg);background:var(--bg);box-shadow:inset 0 2px 0 var(--accent)}
+.tabs .dot{width:7px;height:7px;border-radius:50%}
+.tabs .spacer{flex:1}
+.tabs .tag{align-self:center;margin-right:10px;font-size:10.5px;color:var(--muted);border:1px dashed var(--line);border-radius:4px;padding:1px 6px;white-space:nowrap}
+.portal{grid-area:portal}
+.events{grid-area:events;border-top:1px solid var(--line)}
+.body{flex:1;min-height:0;overflow:auto;position:relative}
+
+/* flow graph */
+.flow{padding:14px 16px 8px;display:flex;flex-direction:column;gap:10px;height:100%}
+.flowhead{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline}
+.flowhead h2{font-family:var(--display);font-size:16px;font-weight:600;margin:0}
+.kpi{color:var(--muted)} .kpi b{color:var(--fg);font-family:var(--mono);font-weight:500}
+.graph{flex:1;min-height:220px;width:100%}
+.graph svg{width:100%;height:100%;display:block;overflow:visible}
+.edge{fill:none;stroke:var(--line);stroke-linecap:round}
+.edge.back{stroke-dasharray:4 5}
+.edge.hot{stroke:var(--accent)}
+.elabel{fill:var(--muted);font:11px var(--mono)}
+.node rect{fill:var(--panel);stroke:var(--line);stroke-width:1}
+.node .bar{stroke:none}
+.node text{fill:var(--fg)}
+.node .name{font:600 12.5px var(--body)}
+.node .count{font:500 20px var(--mono)}
+.node .age{font:11px var(--mono);fill:var(--muted)}
+.node{cursor:pointer}
+.node:hover rect.box,.node.sel rect.box{stroke:var(--accent)}
+.node.pulse rect.box{animation:pulse .9s ease-out}
+@keyframes pulse{0%{stroke:var(--accent);stroke-width:3}100%{stroke-width:1}}
+.token{filter:drop-shadow(0 0 5px var(--glow))}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:11.5px}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:18px;height:0;border-top:2px solid var(--line)} .legend i.d{border-top-style:dashed}
+
+/* run graph */
+.run{padding:16px;display:flex;flex-direction:column;gap:14px}
+.run h2{font-family:var(--display);font-size:16px;margin:0;font-weight:600}
+.run .meta{color:var(--muted)}
+.stages{display:flex;align-items:center;gap:0;overflow-x:auto;padding:10px 2px 14px}
+.stage{flex:none;min-width:128px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;position:relative}
+.stage .st{display:flex;align-items:center;gap:6px;font-weight:600}
+.stage .st i{width:9px;height:9px;border-radius:50%}
+.stage .d{font-family:var(--mono);color:var(--muted);font-size:11.5px}
+.stage .r{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.stage.now{border-color:var(--accent);box-shadow:0 0 0 3px var(--glow)}
+.stage.now .st i{animation:blink 1.2s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.conn{flex:none;width:34px;height:2px;background:var(--line);position:relative}
+.conn.loop{background:repeating-linear-gradient(90deg,var(--s-reviewed) 0 4px,transparent 4px 8px)}
+.runnote{color:var(--muted);max-width:70ch}
+
+/* metrics */
+.metrics{padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-content:start}
+.card{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:12px}
+.card .l{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.card .v{font:500 22px var(--mono);margin-top:4px}
+.card.wide{grid-column:1/-1}
+.card svg{width:100%;height:140px;display:block}
+.card .ax{fill:var(--muted);font:10.5px var(--mono)}
+.card .gl{stroke:var(--line);stroke-width:1}
+.card .barr{fill:var(--s-merged)}
+
+/* events */
+.evlist{font-family:var(--mono);font-size:12px}
+.ev{display:grid;grid-template-columns:70px 86px 92px minmax(0,1fr) 74px;gap:10px;padding:3px 12px;align-items:center;border-bottom:1px solid transparent;width:100%;text-align:left}
+.ev:hover{background:var(--panel)}
+.ev.new{animation:flash 1.4s ease-out}
+@keyframes flash{0%{background:var(--glow)}100%{background:transparent}}
+.ev .t{color:var(--muted)}
+.ev .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;border:1px solid currentColor;border-radius:4px;padding:0 5px;justify-self:start}
+.k.transition{color:var(--s-implementing)} .k.created{color:var(--s-planned)} .k.finding{color:var(--bad)} .k.note{color:var(--s-verified)}
+.ev .what{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev .what b{font-weight:500}
+.ev .dev{color:var(--muted);text-align:right}
+.arrow{color:var(--muted)}
+
+/* inspector */
+.insp{grid-area:insp;background:var(--panel);border-left:1px solid var(--line);overflow:auto}
+.insp .in{padding:12px 14px;display:flex;flex-direction:column;gap:12px}
+.insp h3{font-family:var(--display);font-size:14px;margin:0;font-weight:600;text-wrap:balance}
+.kv{display:grid;grid-template-columns:86px minmax(0,1fr);gap:4px 10px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:12px}
+.chip i{width:8px;height:8px;border-radius:50%}
+.tasklist button{display:flex;gap:8px;width:100%;text-align:left;padding:4px 6px;border-radius:5px}
+.tasklist button:hover{background:var(--panel2)}
+.tasklist .a{margin-left:auto;color:var(--muted);font-family:var(--mono);font-size:11px}
+.hint{color:var(--muted);font-size:12px}
+
+.status{grid-area:status;display:flex;align-items:center;gap:16px;padding:0 12px;background:var(--panel);border-top:1px solid var(--line);color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden}
+.status .live{display:flex;align-items:center;gap:6px;color:var(--fg)}
+.status .live i{width:7px;height:7px;border-radius:50%;background:var(--s-merged);box-shadow:0 0 6px var(--s-merged)}
+.status .live.off i{background:var(--muted);box-shadow:none}
+.status .r{margin-left:auto}
+
+@media (max-width:1100px){.shell{grid-template-columns:44px 190px minmax(0,1fr);grid-template-areas:"title title title" "act exp portal" "act exp events" "status status status"}.insp{display:none}}
+@media (max-width:760px){.shell{grid-template-columns:44px minmax(0,1fr);grid-template-rows:38px minmax(300px,1fr) 240px 24px;grid-template-areas:"title title" "act portal" "act events" "status status"}.exp{display:none}.crumb{display:none}
+  .ev{grid-template-columns:62px 80px minmax(0,1fr)}.ev .repo,.ev .dev{display:none}}
+@media (max-width:480px){.shell{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "portal" "events" "status"}.act{display:none}.search span{display:none}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+
+<div class="shell">
+  <header class="title">
+    <div class="brand"><i aria-hidden="true"></i>rig-ui</div>
+    <div class="crumb">realm <b>homelab</b> / <b id="crumbScope">all repos</b></div>
+    <div class="search" role="search"><span>Go to task, repo or developer</span><kbd>⌘K</kbd></div>
+    <div class="who" title="Signed in">A</div>
+  </header>
+
+  <nav class="act" aria-label="Views">
+    <button aria-pressed="true" title="Flow" data-view="flow"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M7.5 12h4l5-5M11.5 12l5 5"/></svg></button>
+    <button aria-pressed="false" title="Metrics" data-view="metrics"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
+    <button aria-pressed="false" title="Tasks"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+    <button aria-pressed="false" title="Audit"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.3-4.3"/></svg></button>
+    <button aria-pressed="false" title="Reports"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></svg></button>
+  </nav>
+
+  <aside class="exp" aria-label="Explorer">
+    <div class="sec">Teams and repos</div>
+    <div class="tree" id="tree"></div>
+    <div class="sec" style="margin-top:10px">Saved views</div>
+    <div class="tree">
+      <button>Release 0.2.0 <span class="n">15</span></button>
+      <button>Waiting on review <span class="n">3</span></button>
+      <button>Fix loops this week <span class="n">4</span></button>
+    </div>
+  </aside>
+
+  <section class="pane portal" aria-label="Portal">
+    <div class="tabs" role="tablist" id="ptabs">
+      <button role="tab" aria-selected="true" data-tab="flow"><span class="dot" style="background:var(--accent)"></span>Flow · kit-loop</button>
+      <button role="tab" aria-selected="false" data-tab="metrics">Metrics · 30 days</button>
+      <button role="tab" aria-selected="false" data-tab="run" id="runTab" hidden>Run</button>
+      <span class="spacer"></span><span class="tag">sample data</span>
+    </div>
+    <div class="body" id="pbody">
+      <div class="flow" id="view-flow">
+        <div class="flowhead">
+          <h2>kit-loop</h2>
+          <span class="kpi">in progress <b id="kWip">0</b></span>
+          <span class="kpi">merged this week <b id="kDone">0</b></span>
+          <span class="kpi">cycle p50 <b>3h 10m</b></span>
+          <span class="kpi">fix-loop rate <b id="kLoop">0%</b></span>
+        </div>
+        <div class="graph"><svg id="g" viewBox="0 0 1000 360" role="img" aria-label="Workflow states with live task movement"></svg></div>
+        <div class="legend"><span><i></i>forward move</span><span><i class="d"></i>fix loop</span><span>line weight = moves in the window</span><span>click a state or an event</span></div>
+      </div>
+      <div class="metrics" id="view-metrics" hidden>
+        <div class="card"><div class="l">Cycle time p50</div><div class="v">3h 10m</div></div>
+        <div class="card"><div class="l">Lead time p50</div><div class="v">5h 42m</div></div>
+        <div class="card"><div class="l">Time in review p85</div><div class="v">48m</div></div>
+        <div class="card"><div class="l">Throughput / week</div><div class="v">14</div></div>
+        <div class="card wide"><div class="l">Merged per ISO week</div><svg id="tp" viewBox="0 0 640 140"></svg></div>
+      </div>
+      <div class="run" id="view-run" hidden></div>
+    </div>
+  </section>
+
+  <section class="pane events" aria-label="Events">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true"><span class="dot" style="background:var(--s-merged)"></span>Events</button>
+      <button role="tab" aria-selected="false">Audit</button>
+      <button role="tab" aria-selected="false">Findings</button>
+      <span class="spacer"></span><span class="tag" id="evcount">0 events</span>
+    </div>
+    <div class="body"><div class="evlist" id="evlist" aria-live="polite"></div></div>
+  </section>
+
+  <aside class="insp" aria-label="Inspector"><div class="in" id="insp"></div></aside>
+
+  <footer class="status">
+    <button class="live" id="live" title="Pause or resume the simulated stream"><i></i><span>live · /v1/events/stream</span></button>
+    <span class="mono" id="cursor">cursor 0001f3a2</span>
+    <span class="r">sample data · rig-hq 0.2.0</span>
+  </footer>
+</div>
+
+<script>
+(() => {
+const STATES = ['planned','implementing','reviewed','verified','merged'];
+const X = {planned:90, implementing:300, reviewed:510, verified:720, merged:910}, Y = 175, W = 150, H = 70;
+const EDGES = [
+  {id:'pi', from:'planned', to:'implementing', d:`M${X.planned+W/2},${Y} L${X.implementing-W/2},${Y}`},
+  {id:'ir', from:'implementing', to:'reviewed', d:`M${X.implementing+W/2},${Y} L${X.reviewed-W/2},${Y}`},
+  {id:'rv', from:'reviewed', to:'verified', d:`M${X.reviewed+W/2},${Y} L${X.verified-W/2},${Y}`},
+  {id:'vm', from:'verified', to:'merged', d:`M${X.verified+W/2},${Y} L${X.merged-W/2},${Y}`},
+  {id:'ri', from:'reviewed', to:'implementing', back:true, d:`M${X.reviewed},${Y-H/2} C${X.reviewed},${Y-140} ${X.implementing},${Y-140} ${X.implementing},${Y-H/2}`},
+  {id:'vi', from:'verified', to:'implementing', back:true, d:`M${X.verified},${Y+H/2} C${X.verified},${Y+165} ${X.implementing},${Y+165} ${X.implementing},${Y+H/2}`},
+];
+const NEXT = {planned:[['implementing',1]], implementing:[['reviewed',1]], reviewed:[['verified',.7],['implementing',.3]], verified:[['merged',.85],['implementing',.15]], merged:[]};
+const TEAMS = [{name:'homelab', repos:['rig-hq','rig','auth']}, {name:'data', repos:['data-prism','mock-api']}];
+const DEVS = ['ann','bo','cy','dee'];
+const SLUGS = ['flow-states-etag','relay-launchd','task-counters','read-org-scope','oidc-device','token-rotation','csv-export','schema-v3','profile-cache','webhook-retry','realm-picker','audit-filter','bench-ingest','pricing-shape','sse-resume','cursor-fix'];
+const now = () => Date.now();
+const rnd = a => a[Math.floor(Math.random()*a.length)];
+const css = n => `var(--s-${n})`;
+
+let seq = 40, filterRepo = null, live = true, selected = null;
+const traffic = {pi:22, ir:31, rv:24, vm:19, ri:9, vi:3};
+const tasks = [];
+function mkTask(state, ageH){
+  seq++;
+  const at = now() - ageH*3600e3;
+  const t = {id:'t-'+(seq*7919%46656).toString(36).padStart(4,'0'), short:seq, slug:SLUGS[seq%SLUGS.length], repo:rnd(TEAMS.flatMap(x=>x.repos)), dev:rnd(DEVS), state, rounds:1, history:[]};
+  // synthesise a plausible past
+  let path = ['planned'], s = 'planned';
+  while (s !== state && path.length < 9) { const n = s==='reviewed' && Math.random()<.3 && state!=='reviewed' ? 'implementing' : STATES[STATES.indexOf(s)+1]; path.push(n); s = n; }
+  if (s !== state) path.push(state);
+  const step = (ageH*3600e3)/Math.max(1,path.length);
+  path.forEach((p,i) => t.history.push({state:p, at: at + i*step}));
+  t.rounds = path.filter(p=>p==='implementing').length || 1;
+  return t;
+}
+[['planned',3],['planned',1],['implementing',5],['implementing',2],['implementing',.6],['reviewed',1.2],['reviewed',.3],['verified',.8],['implementing',8],['merged',20],['merged',30],['merged',6],['reviewed',2.5],['planned',.2]].forEach(([s,a]) => tasks.push(mkTask(s,a)));
+
+const vis = () => tasks.filter(t => !filterRepo || t.repo === filterRepo);
+const fmt = ms => { const m = Math.max(1, Math.round(ms/60000)); if (m<60) return m+'m'; const h = Math.floor(m/60); if (h<24) return h+'h '+(m%60)+'m'; return Math.floor(h/24)+'d '+(h%24)+'h'; };
+const since = t => now() - t.history[t.history.length-1].at;
+const hm = d => new Date(d).toTimeString().slice(0,8);
+
+// ---------- graph
+const svg = document.getElementById('g');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (n, a={}, p=svg) => { const e = document.createElementNS(NS,n); for (const k in a) e.setAttribute(k,a[k]); p.appendChild(e); return e; };
+const edgeEls = {}, nodeEls = {};
+EDGES.forEach(e => {
+  edgeEls[e.id] = el('path', {d:e.d, class:'edge'+(e.back?' back':'')});
+});
+const labels = {};
+EDGES.forEach(e => {
+  const p = edgeEls[e.id], L = p.getTotalLength(), m = p.getPointAtLength(L/2);
+  labels[e.id] = el('text', {x:m.x, y:m.y + (e.back ? (e.id==='ri'?-8:16) : -10), 'text-anchor':'middle', class:'elabel'});
+});
+STATES.forEach(s => {
+  const g = el('g', {class:'node', tabindex:0, role:'button', 'aria-label':s});
+  el('rect', {class:'box', x:X[s]-W/2, y:Y-H/2, width:W, height:H, rx:9}, g);
+  el('rect', {class:'bar', x:X[s]-W/2, y:Y-H/2, width:4, height:H, rx:2, fill:css(s)}, g);
+  el('text', {class:'name', x:X[s]-W/2+16, y:Y-12}, g).textContent = s;
+  const c = el('text', {class:'count', x:X[s]-W/2+16, y:Y+16}, g);
+  const a = el('text', {class:'age', x:X[s]+W/2-12, y:Y+16, 'text-anchor':'end'}, g);
+  g.addEventListener('click', () => selectNode(s));
+  g.addEventListener('keydown', ev => { if (ev.key==='Enter'||ev.key===' ') { ev.preventDefault(); selectNode(s); } });
+  nodeEls[s] = {g, c, a};
+});
+
+function renderGraph(){
+  const v = vis(), max = Math.max(...Object.values(traffic));
+  EDGES.forEach(e => { edgeEls[e.id].setAttribute('stroke-width', (1.5 + 6*traffic[e.id]/max).toFixed(1)); labels[e.id].textContent = traffic[e.id]; });
+  STATES.forEach(s => {
+    const here = v.filter(t => t.state === s);
+    nodeEls[s].c.textContent = here.length;
+    const oldest = here.length && s!=='merged' ? Math.max(...here.map(since)) : 0;
+    nodeEls[s].a.textContent = s==='merged' ? 'this week' : (oldest ? 'oldest '+fmt(oldest) : '—');
+    nodeEls[s].g.classList.toggle('sel', selected && selected.node === s);
+  });
+  const wip = v.filter(t => t.state!=='merged' && t.state!=='planned').length;
+  document.getElementById('kWip').textContent = wip;
+  document.getElementById('kDone').textContent = v.filter(t=>t.state==='merged').length;
+  document.getElementById('kLoop').textContent = Math.round(100*(traffic.ri+traffic.vi)/(traffic.rv+traffic.ri+traffic.vm+traffic.vi))+'%';
+}
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function fly(edgeId, color, done){
+  if (reduce) { done(); return; }
+  const p = edgeEls[edgeId], L = p.getTotalLength();
+  p.classList.add('hot');
+  const tok = el('circle', {r:6, class:'token', fill:color});
+  const trail = el('circle', {r:3.5, class:'token', fill:color, opacity:.5});
+  const t0 = performance.now(), dur = 1150;
+  const ease = x => x<.5 ? 2*x*x : 1-Math.pow(-2*x+2,2)/2;
+  (function step(ts){
+    const k = Math.min(1,(ts-t0)/dur), e = ease(k);
+    const a = p.getPointAtLength(L*e), b = p.getPointAtLength(L*Math.max(0,e-.06));
+    tok.setAttribute('cx',a.x); tok.setAttribute('cy',a.y); trail.setAttribute('cx',b.x); trail.setAttribute('cy',b.y);
+    if (k<1) requestAnimationFrame(step); else { tok.remove(); trail.remove(); p.classList.remove('hot'); done(); }
+  })(t0);
+}
+function pulse(s){ const g = nodeEls[s].g; g.classList.remove('pulse'); void g.getBBox(); g.classList.add('pulse'); }
+
+// ---------- events
+const evlist = document.getElementById('evlist');
+let evn = 0, cursor = 0x1f3a2;
+function addEvent(kind, t, text){
+  evn++; cursor += 1 + Math.floor(Math.random()*4);
+  document.getElementById('evcount').textContent = evn + ' events';
+  document.getElementById('cursor').textContent = 'cursor ' + cursor.toString(16).padStart(8,'0');
+  if (filterRepo && t.repo !== filterRepo) return;
+  const row = document.createElement('button');
+  row.className = 'ev new';
+  row.innerHTML = `<span class="t">${hm(now())}</span><span class="k ${kind}">${kind}</span><span class="repo">${t.repo}</span><span class="what"><b>${t.short}</b> ${t.slug} <span class="arrow">${text}</span></span><span class="dev">${t.dev}</span>`;
+  row.addEventListener('click', () => selectTask(t));
+  evlist.prepend(row);
+  while (evlist.children.length > 80) evlist.lastChild.remove();
+}
+
+// ---------- simulation
+function tick(){
+  if (!live) return;
+  const active = tasks.filter(t => t.state !== 'merged');
+  const r = Math.random();
+  if (active.length < 9 || r < .12) {
+    const t = mkTask('planned', 0); t.history = [{state:'planned', at:now()}]; tasks.push(t);
+    addEvent('created', t, 'planned'); pulse('planned'); renderGraph(); return;
+  }
+  const t = rnd(active.filter(x => x.state !== 'planned' || Math.random()<.5));
+  if (r < .22) { addEvent(Math.random()<.5?'finding':'note', t, Math.random()<.5?'review: Medium':'note added'); pulse(t.state); return; }
+  const opts = NEXT[t.state]; let x = Math.random(), to = opts[opts.length-1][0];
+  for (const [s,w] of opts) { if ((x -= w) <= 0) { to = s; break; } }
+  const e = EDGES.find(e => e.from===t.state && e.to===to);
+  fly(e.id, css(to), () => {
+    traffic[e.id]++; const from = t.state; t.state = to; t.history.push({state:to, at:now()});
+    if (to==='implementing' && from!=='planned') t.rounds++;
+    addEvent('transition', t, `${from} → ${to}`); pulse(to); renderGraph();
+    if (selected && selected.task === t) { renderInspector(); renderRun(); }
+  });
+}
+
+// ---------- inspector / selection
+const insp = document.getElementById('insp');
+function chip(s){ return `<span class="chip"><i style="background:${css(s)}"></i>${s}</span>`; }
+function renderInspector(){
+  if (!selected) { insp.innerHTML = `<h3>Inspector</h3><p class="hint">Select a state in the flow, or an event below, to see its tasks or a task's run.</p>`; return; }
+  if (selected.node) {
+    const s = selected.node, here = vis().filter(t=>t.state===s).sort((a,b)=>since(b)-since(a));
+    insp.innerHTML = `<h3>${chip(s)}</h3><dl class="kv"><dt>Tasks</dt><dd class="mono">${here.length}</dd><dt>In from</dt><dd>${EDGES.filter(e=>e.to===s).map(e=>e.from+' ('+traffic[e.id]+')').join(', ')||'—'}</dd><dt>Out to</dt><dd>${EDGES.filter(e=>e.from===s).map(e=>e.to+' ('+traffic[e.id]+')').join(', ')||'—'}</dd></dl><div class="sec" style="padding:0">Longest here first</div><div class="tasklist">${here.map((t,i)=>`<button data-i="${tasks.indexOf(t)}"><b class="mono">${t.short}</b> ${t.slug}<span class="a">${fmt(since(t))}</span></button>`).join('')||'<p class="hint">Nothing here right now.</p>'}</div>`;
+    insp.querySelectorAll('.tasklist button').forEach(b => b.addEventListener('click', () => selectTask(tasks[+b.dataset.i])));
+    return;
+  }
+  const t = selected.task;
+  insp.innerHTML = `<h3><span class="mono">${t.short}</span> ${t.slug}</h3><dl class="kv"><dt>State</dt><dd>${chip(t.state)}</dd><dt>In state</dt><dd class="mono">${fmt(since(t))}</dd><dt>Repo</dt><dd>${t.repo}</dd><dt>Developer</dt><dd>${t.dev}</dd><dt>Rounds</dt><dd class="mono">${t.rounds}</dd><dt>Task id</dt><dd class="mono">${t.id}</dd></dl><p class="hint">Opened in the portal as a run. Events for this task are highlighted in the events pane in the real app.</p>`;
+}
+function selectNode(s){ selected = {node:s}; renderGraph(); renderInspector(); }
+function selectTask(t){ selected = {task:t}; renderGraph(); renderInspector(); const rt = document.getElementById('runTab'); rt.hidden = false; rt.textContent = 'Run · ' + t.short; renderRun(); showTab('run'); }
+
+function renderRun(){
+  if (!selected || !selected.task) return;
+  const t = selected.task, h = t.history; let impl = 0;
+  const parts = h.map((p,i) => {
+    const end = i < h.length-1 ? h[i+1].at : now(), cur = i === h.length-1 && t.state !== 'merged';
+    if (p.state==='implementing') impl++;
+    const loop = i>0 && p.state==='implementing' && h[i-1].state!=='planned';
+    const conn = i ? `<span class="conn${loop?' loop':''}" title="${loop?'fix loop':''}"></span>` : '';
+    return conn + `<div class="stage${cur?' now':''}"><span class="r">${p.state==='implementing'?'round '+impl:'&nbsp;'}</span><span class="st"><i style="background:${css(p.state)}"></i>${p.state}</span><span class="d">${p.state==='merged'?hm(p.at):fmt(end-p.at)+(cur?' so far':'')}</span></div>`;
+  }).join('');
+  document.getElementById('view-run').innerHTML = `<h2><span class="mono">${t.short}</span> ${t.slug}</h2><div class="meta">${t.repo} · ${t.dev} · ${t.id} · total ${fmt(now()-h[0].at)}</div><div class="stages">${parts}</div><p class="runnote">One task's journey, laid out like a CI run: each box is a stay in one state, with its duration. Dashed connectors are fix loops, where review or verify sent the task back. The current stage glows until the task moves on.</p>`;
+}
+
+// ---------- tabs, tree, metrics
+function showTab(name){
+  document.querySelectorAll('#ptabs [role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab===name));
+  ['flow','metrics','run'].forEach(v => document.getElementById('view-'+v).hidden = v!==name);
+  document.querySelectorAll('.act [data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === (name==='metrics'?'metrics':'flow')));
+}
+document.querySelectorAll('#ptabs [role=tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+document.querySelectorAll('.act [data-view]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.view)));
+
+const tree = document.getElementById('tree');
+function renderTree(){
+  const cnt = r => tasks.filter(t=>t.repo===r && t.state!=='merged').length;
+  tree.innerHTML = `<button data-r="" ${!filterRepo?'aria-current="true"':''}>All repos <span class="n">${tasks.filter(t=>t.state!=='merged').length}</span></button>` +
+    TEAMS.map(tm => `<button class="team" tabindex="-1">${tm.name}</button>` + tm.repos.map(r => `<button data-r="${r}" ${filterRepo===r?'aria-current="true"':''}>${r} <span class="n">${cnt(r)}</span></button>`).join('')).join('');
+  tree.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => { filterRepo = b.dataset.r || null; document.getElementById('crumbScope').textContent = filterRepo || 'all repos'; renderTree(); renderGraph(); if (selected && selected.node) renderInspector(); }));
+}
+
+(function throughput(){
+  const s = document.getElementById('tp'), d = [6,9,7,11,8,12,14,10,13,14], max = 15, x0 = 34, x1 = 630, y0 = 116, y1 = 10, bw = (x1-x0)/d.length;
+  const y = v => y0 - (y0-y1)*v/max;
+  let h = '';
+  [0,5,10,15].forEach(v => h += `<line class="gl" x1="${x0}" x2="${x1}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${x0-6}" y="${y(v)+3.5}" text-anchor="end">${v}</text>`);
+  d.forEach((v,i) => h += `<rect class="barr" x="${x0+i*bw+bw*.18}" y="${y(v)}" width="${bw*.64}" height="${y0-y(v)}" rx="2"/><text class="ax" x="${x0+i*bw+bw/2}" y="${y0+16}" text-anchor="middle">W${39+i}</text>`);
+  s.innerHTML = h;
+})();
+
+document.getElementById('live').addEventListener('click', e => { live = !live; e.currentTarget.classList.toggle('off', !live); e.currentTarget.querySelector('span').textContent = live ? 'live · /v1/events/stream' : 'paused'; });
+
+// seed a few events so the pane opens populated
+tasks.filter(t=>t.state!=='merged').slice(0,7).forEach(t => { const h = t.history, p = h[h.length-2]; addEvent(p ? 'transition' : 'created', t, p ? `${p.state} → ${t.state}` : 'planned'); });
+evlist.querySelectorAll('.new').forEach(r => r.classList.remove('new'));
+renderTree(); renderGraph(); renderInspector();
+setInterval(tick, 1700);
+setInterval(() => { if (selected) { renderInspector(); if (selected.task) renderRun(); } renderGraph(); renderTree(); }, 15000);
+})();
+</script>
