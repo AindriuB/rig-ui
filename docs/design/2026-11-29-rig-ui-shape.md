@@ -101,6 +101,42 @@ own division (Andrew). From the mockup `docs/design/mockups/2026-11-29-layout.ht
 Dark-first, with a light theme. Respect prefers-reduced-motion. The mockup is a
 throwaway HTML prototype on simulated data, not code to keep.
 
+The look and feel is approved (Andrew, 2026-11-29: "looks fantastic"): a
+dark-first IDE shell with a light theme, as in the mockup at commit c9984e9.
+
+## Multi-developer view
+
+The Flow tab has a Combined / By developer switch (Andrew).
+
+- Combined: tokens take the developer's colour and initial, ringed in the target
+  state's colour. Each state node shows avatars of the developers with tasks
+  there.
+- By developer: one swimlane per developer, states as columns, tasks as chips
+  showing ticket, PR and time in state. Chips glide between columns on each
+  event (FLIP animation).
+- The explorer gets a Developers section with presence (active within 5 minutes,
+  derived from that developer's latest event time), WIP count and
+  click-to-filter. This filter combines with the repo filter.
+- Events rows and inspector rows show the developer's avatar. The status bar
+  shows the number of active developers.
+- Each developer gets a stable colour from a fixed palette, designed for both
+  themes.
+
+## Tracker and PR links
+
+(Andrew)
+
+- The inspector and run view show a tracker-ticket chip and a PR chip that open
+  in a new tab.
+- The events pane shows a `tracker` kind for ticket links and opened PRs.
+- Lane chips show the ticket key. ⌘K also finds tickets.
+- Data source: TaskSummary `external` (for example `jira:PROJ-123`, a nullable
+  string, `rig-hq/docs/openapi.json:1736`) and `pr` (`:1742`, untyped in the
+  contract), plus rig's tracker events.
+- rig-ui needs a config map from tracker name to web URL template (for example
+  jira to `https://<host>/browse/{key}`), and a PR URL template per repo or
+  host.
+
 ## Version 1 scope
 
 - Overview and flow.
@@ -123,6 +159,10 @@ Candidate rig-hq follow-ups; none blocks v1. Paths are in
   are unpaginated.
 - The task detail's `findings` and `notes` (around line 1805) are arrays of
   untyped items; counters are untyped in the contract too.
+- There is no per-developer last-seen field on `/v1/developers` (line 55).
+  Presence is computed client-side from the stream, plus the latest event per
+  developer on load. A `lastEventAt` on `/v1/developers` would be a cheap rig-hq
+  addition.
 - There is no endpoint for `final_states`; `GET /v1/workflows` above would
   supply it.
 
@@ -132,4 +172,3 @@ Candidate rig-hq follow-ups; none blocks v1. Paths are in
 - Whether the BFF also serves the static build (assumed yes, one container).
 - CI and image publishing to ghcr, like rig-hq.
 - The testing approach (Vitest plus Playwright).
-- The design session's remaining look and feel.
