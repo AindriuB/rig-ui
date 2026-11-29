@@ -102,7 +102,40 @@ Dark-first, with a light theme. Respect prefers-reduced-motion. The mockup is a
 throwaway HTML prototype on simulated data, not code to keep.
 
 The look and feel is approved (Andrew, 2026-11-29: "looks fantastic"): a
-dark-first IDE shell with a light theme, as in the mockup at commit c9984e9.
+dark-first IDE shell with a light theme, as in the mockup. The restyled version (see Visual style below) is commit 923fad5.
+
+## Visual style (Andrew: match rig-site)
+
+rig-ui takes its visual identity from rig-site (github.com/AindriuB/rig-site).
+Its token source is `site-src/theme/assets/tokens.css`.
+
+- Dark-first, with a light theme.
+- Colours are charcoal backgrounds and surfaces. Dark: bg #15171b, surface
+  #1e2127, border #667080, text #e8eaed, muted #a4abb6. Light: bg #f7f6f3,
+  surface #ffffff, border #858b95, text #1b1e23, muted #4a515b. There is one
+  amber accent (#f5a623 dark, #8f5800 light), a link gold (#ffc765 dark,
+  #8a5300 light), and a code and terminal background (#101216 dark, #eceae5
+  light).
+- The red/amber/green signal dots are the signature (dark #ff6b5e, #f5a623,
+  #3ecf8e; light #c9372c, #8f5800, #177a4c). They appear in the mark, in the
+  terminal-style events pane header, and as the stream state.
+- Type is IBM Plex Sans (400, 400 italic, 600) and IBM Plex Mono (400, 600),
+  self-hosted as woff2 like rig-site. The Google Fonts link in the mockup is
+  only for the prototype.
+- Shape language is flat: 1px hairline borders, 8px radius on cards and 6px on
+  buttons, no shadows, gradients or glows. The focus ring is 2px accent with a
+  2px offset.
+- The mark is the three-dot line from rig-site's `theme/assets/brand/favicon.svg`,
+  with a "rig-ui" wordmark beside it.
+- The events pane is styled after rig-site's terminal panel: code background,
+  three-dot tab, and a `$ rig-hq events --follow █` prompt with a block cursor
+  in the accent colour.
+- Workflow state colours are derived to sit with that palette. In dark: planned
+  grey, implementing amber, reviewed violet, verified cyan, merged signal
+  green. Developer colours are a separate fixed palette for both themes.
+- Open question for /plan: how rig-ui shares tokens with rig-site, by copying
+  tokens.css or through a shared tokens package. Recommend copying for v1 and
+  recording the source commit.
 
 ## Multi-developer view
 
