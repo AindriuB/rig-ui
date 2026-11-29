@@ -1,31 +1,42 @@
 <title>rig-ui layout mockup</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
 <style>
-/* Layout: IDE shell — title bar, activity bar, explorer, central portal with tabs, inspector, bottom events panel, status bar. Dark-first. */
+/* Layout: IDE shell — title bar, activity bar, explorer, central portal with tabs, inspector, bottom terminal-style events panel, status bar.
+   Style follows rig-site's tokens (theme/assets/tokens.css): charcoal surfaces, hairline borders, one amber accent, red/amber/green signal dots, IBM Plex, no shadows. Dark-first. */
 :root{
-  --bg:#0e131d; --panel:#141a26; --panel2:#19202e; --line:#243044; --fg:#dbe2ee; --muted:#8a96ab;
-  --accent:#f2b04a; --glow:rgba(242,176,74,.55);
-  --s-planned:#8f9db6; --s-implementing:#5aa9ff; --s-reviewed:#b28cff; --s-verified:#3fc7b0; --s-merged:#6fd38a;
-  --d-ann:#f0a868; --d-bo:#f27d9b; --d-cy:#e3cf6a; --d-dee:#8fd6e8; --d-ink:#0e131d;
-  --bad:#ff7b72;
-  --display:"Space Grotesk",system-ui,sans-serif;
-  --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --bg:#15171b; --panel:#1e2127; --panel2:#23272e; --line:#2f343c; --border:#667080; --fg:#e8eaed; --muted:#a4abb6;
+  --accent:#f5a623; --link:#ffc765; --on-accent:#15171b; --code:#101216; --glow:rgba(245,166,35,.16);
+  --sig-red:#ff6b5e; --sig-amber:#f5a623; --sig-green:#3ecf8e;
+  --s-planned:#a4abb6; --s-implementing:#f5a623; --s-reviewed:#a394ff; --s-verified:#6cc5d9; --s-merged:#3ecf8e;
+  --d-ann:#e8a0bf; --d-bo:#9ecbff; --d-cy:#d6c78a; --d-dee:#b5e08c; --d-ink:#15171b;
+  --bad:#ff6b5e;
+  --display:"IBM Plex Sans",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
   color-scheme:dark;
 }
 @media (prefers-color-scheme: light){:root:not([data-theme="dark"]){
-  --bg:#eef1f6; --panel:#ffffff; --panel2:#f6f8fb; --line:#d8dee8; --fg:#182131; --muted:#5b6880;
-  --accent:#b86e00; --glow:rgba(184,110,0,.35);
-  --s-planned:#5f6f8c; --s-implementing:#1f6fd1; --s-reviewed:#7a4fd6; --s-verified:#138a78; --s-merged:#2d8a47;
-  --d-ann:#b0601a; --d-bo:#c23d63; --d-cy:#8f7a12; --d-dee:#1b7f97; --d-ink:#ffffff;
-  --bad:#c93c32; color-scheme:light}}
+  --bg:#f7f6f3; --panel:#ffffff; --panel2:#f1efea; --line:#e0ddd6; --border:#858b95; --fg:#1b1e23; --muted:#4a515b;
+  --accent:#8f5800; --link:#8a5300; --on-accent:#ffffff; --code:#eceae5; --glow:rgba(143,88,0,.12);
+  --sig-red:#c9372c; --sig-amber:#8f5800; --sig-green:#177a4c;
+  --s-planned:#4a515b; --s-implementing:#8f5800; --s-reviewed:#5b49c9; --s-verified:#1f7f93; --s-merged:#177a4c;
+  --d-ann:#a8457a; --d-bo:#2f6fb0; --d-cy:#7d6a1d; --d-dee:#4d7d1e; --d-ink:#ffffff;
+  --bad:#c9372c; color-scheme:light}}
 :root[data-theme="light"]{
-  --bg:#eef1f6; --panel:#ffffff; --panel2:#f6f8fb; --line:#d8dee8; --fg:#182131; --muted:#5b6880;
-  --accent:#b86e00; --glow:rgba(184,110,0,.35);
-  --s-planned:#5f6f8c; --s-implementing:#1f6fd1; --s-reviewed:#7a4fd6; --s-verified:#138a78; --s-merged:#2d8a47;
-  --d-ann:#b0601a; --d-bo:#c23d63; --d-cy:#8f7a12; --d-dee:#1b7f97; --d-ink:#ffffff;
-  --bad:#c93c32; color-scheme:light}
+  --bg:#f7f6f3; --panel:#ffffff; --panel2:#f1efea; --line:#e0ddd6; --border:#858b95; --fg:#1b1e23; --muted:#4a515b;
+  --accent:#8f5800; --link:#8a5300; --on-accent:#ffffff; --code:#eceae5; --glow:rgba(143,88,0,.12);
+  --sig-red:#c9372c; --sig-amber:#8f5800; --sig-green:#177a4c;
+  --s-planned:#4a515b; --s-implementing:#8f5800; --s-reviewed:#5b49c9; --s-verified:#1f7f93; --s-merged:#177a4c;
+  --d-ann:#a8457a; --d-bo:#2f6fb0; --d-cy:#7d6a1d; --d-dee:#4d7d1e; --d-ink:#ffffff;
+  --bad:#c9372c; color-scheme:light}
+/* terminal-style events pane, as rig-site's terminal panel */
+.events .body{background:var(--code)}
+.prompt{font-family:var(--mono);font-size:12px;color:var(--muted);padding:6px 12px 2px}
+.prompt .cur{color:var(--accent);animation:blink 1.1s steps(1) infinite}
+.tdots{display:inline-flex;gap:4px;margin-right:4px}
+.tdots i{width:8px;height:8px;border-radius:50%}
+.mark{width:22px;height:22px}
 html,body{height:100%}
 body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:13px;line-height:1.45}
 *{box-sizing:border-box}
@@ -39,7 +50,6 @@ a{color:inherit}
   padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 .title{grid-area:title;display:flex;align-items:center;gap:12px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--panel)}
 .brand{font-family:var(--display);font-weight:600;font-size:15px;letter-spacing:.01em;display:flex;align-items:center;gap:8px}
-.brand i{width:14px;height:14px;border-radius:4px;background:conic-gradient(var(--s-implementing),var(--s-reviewed),var(--s-verified),var(--s-merged),var(--s-implementing))}
 .crumb{color:var(--muted)}
 .crumb b{color:var(--fg);font-weight:500}
 .search{margin-left:auto;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:4px 10px;color:var(--muted);min-width:0;width:min(320px,40vw)}
@@ -59,7 +69,7 @@ a{color:inherit}
 .tree button[aria-current="true"]{background:var(--panel2);box-shadow:inset 2px 0 0 var(--accent)}
 .tree .n{margin-left:auto;color:var(--muted);font-family:var(--mono);font-size:11px}
 .pres{width:7px;height:7px;border-radius:50%;background:var(--line);flex:none}
-.pres.on{background:var(--s-merged);box-shadow:0 0 5px var(--s-merged)}
+.pres.on{background:var(--sig-green)}
 
 .av{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;font:600 10px var(--mono);color:var(--d-ink);flex:none}
 .av.lg{width:26px;height:26px;font-size:12px}
@@ -89,7 +99,7 @@ a{color:inherit}
 .edge.back{stroke-dasharray:4 5}
 .edge.hot{stroke:var(--accent)}
 .elabel{fill:var(--muted);font:11px var(--mono)}
-.node rect.box{fill:var(--panel);stroke:var(--line);stroke-width:1}
+.node rect.box{fill:var(--panel);stroke:var(--border);stroke-width:1}
 .node text{fill:var(--fg)}
 .node .name{font:600 12.5px var(--body)}
 .node .count{font:500 20px var(--mono)}
@@ -99,7 +109,7 @@ a{color:inherit}
 .node:hover rect.box,.node.sel rect.box{stroke:var(--accent)}
 .node.pulse rect.box{animation:pulse .9s ease-out}
 @keyframes pulse{0%{stroke:var(--accent);stroke-width:3}100%{stroke-width:1}}
-.token{filter:drop-shadow(0 0 5px var(--glow))}
+.token{}
 .token text{font:600 9px var(--mono);fill:var(--d-ink)}
 .legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:11.5px}
 .legend span{display:flex;align-items:center;gap:6px}
@@ -116,11 +126,11 @@ a{color:inherit}
 .lanes .who .sub{color:var(--muted);font-size:11px}
 .lanes .cell{display:flex;flex-direction:column;gap:4px;min-height:44px}
 .lanes .row-alt{background:var(--panel2)}
-.tchip{display:flex;flex-direction:column;gap:1px;text-align:left;width:100%;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--s-planned);border-radius:5px;padding:3px 6px;will-change:transform}
+.tchip{display:flex;flex-direction:column;gap:1px;text-align:left;width:100%;background:var(--panel);border:1px solid var(--border);border-left:3px solid var(--s-planned);border-radius:6px;padding:3px 6px;will-change:transform}
 .tchip:hover{border-color:var(--accent)}
 .tchip .a{font-family:var(--mono);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tchip .b{display:flex;gap:6px;color:var(--muted);font-size:10.5px;font-family:var(--mono)}
-.tchip.moved{box-shadow:0 0 0 2px var(--glow)}
+.tchip.moved{outline:2px solid var(--accent);outline-offset:1px}
 .more{color:var(--muted);font-size:11px;padding-left:4px}
 
 /* run */
@@ -128,12 +138,12 @@ a{color:inherit}
 .run h2{font-family:var(--display);font-size:16px;margin:0;font-weight:600}
 .run .meta{color:var(--muted);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .stages{display:flex;align-items:center;overflow-x:auto;padding:10px 2px 14px}
-.stage{flex:none;min-width:128px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.stage{flex:none;min-width:128px;border:1px solid var(--border);background:var(--panel);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
 .stage .st{display:flex;align-items:center;gap:6px;font-weight:600}
 .stage .st i{width:9px;height:9px;border-radius:50%}
 .stage .d{font-family:var(--mono);color:var(--muted);font-size:11.5px}
 .stage .r{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:flex;justify-content:space-between;gap:6px}
-.stage.now{border-color:var(--accent);box-shadow:0 0 0 3px var(--glow)}
+.stage.now{border:2px solid var(--accent)}
 .stage.now .st i{animation:blink 1.2s ease-in-out infinite}
 @keyframes blink{50%{opacity:.25}}
 .conn{flex:none;width:34px;height:2px;background:var(--line)}
@@ -141,14 +151,14 @@ a{color:inherit}
 .runnote{color:var(--muted);max-width:70ch}
 
 /* links */
-.link{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-family:var(--mono);font-size:11.5px;text-decoration:none;background:var(--panel)}
+.link{display:inline-flex;align-items:center;gap:5px;color:var(--link);border:1px solid var(--border);border-radius:999px;padding:1px 8px;font-family:var(--mono);font-size:11.5px;text-decoration:none;background:var(--panel)}
 .link:hover{border-color:var(--accent)}
 .link svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2}
 .link .src{color:var(--muted)}
 
 /* metrics */
 .metrics{padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-content:start}
-.card{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:12px}
+.card{border:1px solid var(--border);background:var(--panel);border-radius:8px;padding:12px}
 .card .l{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .card .v{font:500 22px var(--mono);margin-top:4px}
 .card.wide{grid-column:1/-1}
@@ -186,8 +196,8 @@ a{color:inherit}
 
 .status{grid-area:status;display:flex;align-items:center;gap:16px;padding:0 12px;background:var(--panel);border-top:1px solid var(--line);color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden}
 .status .live{display:flex;align-items:center;gap:6px;color:var(--fg)}
-.status .live i{width:7px;height:7px;border-radius:50%;background:var(--s-merged);box-shadow:0 0 6px var(--s-merged)}
-.status .live.off i{background:var(--muted);box-shadow:none}
+.status .live i{width:7px;height:7px;border-radius:50%;background:var(--sig-green)}
+.status .live.off i{background:var(--sig-red)}
 .status .r{margin-left:auto}
 
 @media (max-width:1100px){.shell{grid-template-columns:44px 190px minmax(0,1fr);grid-template-areas:"title title title" "act exp portal" "act exp events" "status status status"}.insp{display:none}}
@@ -199,7 +209,7 @@ a{color:inherit}
 
 <div class="shell">
   <header class="title">
-    <div class="brand"><i aria-hidden="true"></i>rig-ui</div>
+    <div class="brand"><svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 24h36" stroke="var(--border)" stroke-width="4"/><circle cx="10" cy="24" r="6" fill="var(--sig-red)"/><circle cx="24" cy="24" r="6" fill="var(--sig-amber)"/><circle cx="38" cy="24" r="6" fill="var(--sig-green)"/></svg>rig-ui</div>
     <div class="crumb">realm <b>homelab</b> / <b id="crumbScope">all repos</b></div>
     <div class="search" role="search"><span>Go to task, repo, developer or ticket</span><kbd>⌘K</kbd></div>
     <div class="who" title="Signed in">A</div>
@@ -263,12 +273,12 @@ a{color:inherit}
 
   <section class="pane events" aria-label="Events">
     <div class="tabs" role="tablist">
-      <button role="tab" aria-selected="true"><span class="dot" style="background:var(--s-merged)"></span>Events</button>
+      <button role="tab" aria-selected="true"><span class="tdots" aria-hidden="true"><i style="background:var(--sig-red)"></i><i style="background:var(--sig-amber)"></i><i style="background:var(--sig-green)"></i></span>Events</button>
       <button role="tab" aria-selected="false">Audit</button>
       <button role="tab" aria-selected="false">Findings</button>
       <span class="spacer"></span><span class="tag" id="evcount">0 events</span>
     </div>
-    <div class="body"><div class="evlist" id="evlist" aria-live="polite"></div></div>
+    <div class="body"><div class="prompt">$ rig-hq events --follow <span class="cur">█</span></div><div class="evlist" id="evlist" aria-live="polite"></div></div>
   </section>
 
   <aside class="insp" aria-label="Inspector"><div class="in" id="insp"></div></aside>
@@ -349,7 +359,7 @@ EDGES.forEach(e => {
 });
 STATES.forEach(s => {
   const g = el('g', {class:'node', tabindex:0, role:'button', 'aria-label':s});
-  el('rect', {class:'box', x:X[s]-W/2, y:Y-H/2, width:W, height:H, rx:9}, g);
+  el('rect', {class:'box', x:X[s]-W/2, y:Y-H/2, width:W, height:H, rx:8}, g);
   el('rect', {x:X[s]-W/2, y:Y-H/2, width:4, height:H, rx:2, fill:css(s)}, g);
   el('text', {class:'name', x:X[s]-W/2+16, y:Y-12}, g).textContent = s;
   const c = el('text', {class:'count', x:X[s]-W/2+16, y:Y+16}, g);
@@ -388,7 +398,7 @@ function fly(edgeId, t, to, done){
   p.classList.add('hot');
   const trail = el('circle', {r:4, class:'token', fill:dcol(t.dev), opacity:.45});
   const tok = el('g', {class:'token'});
-  el('circle', {r:9, fill:dcol(t.dev), stroke:css(to), 'stroke-width':2.5}, tok);
+  el('circle', {r:9, fill:dcol(t.dev), stroke:css(to), 'stroke-width':3}, tok);
   el('text', {y:3, 'text-anchor':'middle'}, tok).textContent = t.dev[0].toUpperCase();
   const t0 = performance.now(), dur = 1200;
   const ease = x => x<.5 ? 2*x*x : 1-Math.pow(-2*x+2,2)/2;
