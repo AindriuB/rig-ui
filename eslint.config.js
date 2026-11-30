@@ -6,7 +6,11 @@ import tseslint from 'typescript-eslint';
 export default tseslint.config(
   {
     ignores: [
+      '.worktrees/',
+      '.claude/',
       'server/',
+      '**/dist/',
+      '**/node_modules/',
       'dist/',
       'reports/',
       'node_modules/',
