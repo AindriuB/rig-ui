@@ -106,14 +106,16 @@ describe('lanes', () => {
   describe('AC4 transitions', () => {
     let animate: ReturnType<typeof vi.fn>;
     const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+    let jitter = 0;
     let rect: typeof HTMLElement.prototype.getBoundingClientRect;
     beforeEach(() => {
       animate = vi.fn();
+      jitter = 0;
       proto.animate = animate;
       rect = HTMLElement.prototype.getBoundingClientRect;
       // Lay chips out by their state column so a state change moves them.
       HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-        const x = this.dataset.state ? columns.indexOf(this.dataset.state) * 100 : 0;
+        const x = this.dataset.state ? columns.indexOf(this.dataset.state) * 100 + jitter : 0;
         return { left: x, top: 0, right: x, bottom: 0, width: 0, height: 0, x, y: 0 } as DOMRect;
       };
     });
@@ -143,6 +145,16 @@ describe('lanes', () => {
       expect(frames[0].transform).toBe('translate(-100px, 0px)');
       expect(Object.keys(frames[0])).toEqual(['transform']);
       expect(opts.duration).toBe(300);
+    });
+
+    it('does not animate again when a re-render moves no chip', () => {
+      move();
+      animate.mockClear();
+      jitter = 7; // as if measured mid-glide
+      act(() => {
+        useStore.setState((s) => ({ tasks: new Map(s.tasks) }));
+      });
+      expect(animate).not.toHaveBeenCalled();
     });
 
     it('does not animate under reduced motion', () => {

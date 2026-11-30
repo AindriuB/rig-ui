@@ -15,6 +15,13 @@ interface Pos {
   y: number;
 }
 
+function currentTranslate(el: HTMLElement): Pos {
+  const t = getComputedStyle(el).transform;
+  if (!t || t === 'none' || typeof DOMMatrixReadOnly === 'undefined') return { x: 0, y: 0 };
+  const m = new DOMMatrixReadOnly(t);
+  return { x: m.m41, y: m.m42 };
+}
+
 function LaneChip({
   task,
   snap,
@@ -79,6 +86,7 @@ export function Lanes() {
   const board = useRef<HTMLDivElement>(null);
   const els = useRef(new Map<string, HTMLElement>());
   const prev = useRef(new Map<string, Pos>());
+  const cells = useRef(new Map<string, string>());
   const setRef = (key: string, el: HTMLElement | null) => {
     if (el) els.current.set(key, el);
     else els.current.delete(key);
@@ -90,16 +98,23 @@ export function Lanes() {
     if (!root) return;
     const origin = root.getBoundingClientRect();
     const next = new Map<string, Pos>();
+    const nextCells = new Map<string, string>();
     for (const [key, el] of els.current) {
       const r = el.getBoundingClientRect();
+      // Remove any in-flight glide transform so we record the settled layout position.
+      const { x: tx, y: ty } = currentTranslate(el);
       // Relative to the scrolled content, so scrolling the board is not a move.
       const pos = {
-        x: r.left - origin.left + root.scrollLeft,
-        y: r.top - origin.top + root.scrollTop,
+        x: r.left - tx - origin.left + root.scrollLeft,
+        y: r.top - ty - origin.top + root.scrollTop,
       };
       next.set(key, pos);
+      // A chip only moves when its lane or column cell changes, not on every re-render.
+      const cell = el.parentElement?.dataset.testid ?? '';
+      nextCells.set(key, cell);
       const before = prev.current.get(key);
-      if (!before || reduced || typeof el.animate !== 'function') continue;
+      if (!before || cells.current.get(key) === cell) continue;
+      if (reduced || typeof el.animate !== 'function') continue;
       const dx = before.x - pos.x;
       const dy = before.y - pos.y;
       if (dx === 0 && dy === 0) continue;
@@ -109,6 +124,7 @@ export function Lanes() {
       });
     }
     prev.current = next;
+    cells.current = nextCells;
   });
 
   if (lanes.length === 0) {

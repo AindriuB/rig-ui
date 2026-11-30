@@ -33,4 +33,24 @@ test('AC7 By developer shows one lane per owner and a transition moves a chip', 
   await expect(panel.getByTestId('lane-ada-implementing').getByTestId(chip)).toBeVisible({
     timeout: 2000,
   });
+
+  // A re-render after the glide (the 1 s clock ticks) must not start another animation.
+  const el = panel.getByTestId(chip);
+  await expect.poll(() => el.evaluate((n) => n.getAnimations().length)).toBe(0);
+  const settled = await el.boundingBox();
+  const started = await el.evaluate(
+    (n) =>
+      new Promise<number>((resolve) => {
+        let count = 0;
+        const t0 = performance.now();
+        const tick = () => {
+          count += n.getAnimations().length;
+          if (performance.now() - t0 > 2500) resolve(count);
+          else setTimeout(tick, 16);
+        };
+        tick();
+      }),
+  );
+  expect(started).toBe(0);
+  expect(await el.boundingBox()).toEqual(settled);
 });
