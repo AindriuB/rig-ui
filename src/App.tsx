@@ -1,3 +1,28 @@
+import { bootstrap, useStore } from './state';
+import { Shell, useRouteSync } from './shell';
+
 export default function App() {
-  return <h1>rig-ui</h1>;
+  useRouteSync();
+  const loadState = useStore((s) => s.loadState);
+  const loadError = useStore((s) => s.loadError);
+  const streamStatus = useStore((s) => s.streamStatus);
+
+  if (loadState === 'loading') {
+    return (
+      <div className="shell-splash" role="status">
+        Loading rig-hq data… stream {streamStatus}
+      </div>
+    );
+  }
+  if (loadState === 'error') {
+    return (
+      <div className="shell-splash" role="alert">
+        <p>{loadError ?? 'Could not load data.'}</p>
+        <button type="button" onClick={() => void bootstrap()}>
+          Retry
+        </button>
+      </div>
+    );
+  }
+  return <Shell />;
 }
