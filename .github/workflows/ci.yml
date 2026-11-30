@@ -1,0 +1,44 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build
+      - if: hashFiles('playwright.config.ts') != ''
+        run: npx playwright install --with-deps chromium
+      - if: hashFiles('playwright.config.ts') != ''
+        run: npm --prefix server ci
+      - if: hashFiles('playwright.config.ts') != ''
+        run: npm --prefix server run build
+      - if: hashFiles('playwright.config.ts') != ''
+        run: npm run test:e2e
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - if: hashFiles('server/package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - if: hashFiles('server/package.json') != ''
+        run: npm ci
+        working-directory: server
+      - if: hashFiles('server/package.json') != ''
+        run: npm run typecheck
+        working-directory: server
+      - if: hashFiles('server/package.json') != ''
+        run: npm test
+        working-directory: server
