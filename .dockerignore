@@ -1,0 +1,13 @@
+node_modules
+server/node_modules
+dist
+server/dist
+.git
+.worktrees
+.claude
+docs/plan
+e2e
+reports
+logs
+test-results
+playwright-report
