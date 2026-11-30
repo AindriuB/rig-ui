@@ -251,6 +251,9 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
     return { subject: found.session.subject, name: found.session.name };
   });
 
+  // The logout form posts urlencoded; the body is ignored.
+  app.addContentTypeParser('application/x-www-form-urlencoded', (_req, _payload, done) => done(null, undefined));
+
   app.post('/auth/logout', async (req, reply) => {
     const found = sessionOf(req);
     if (found) sessions.delete(found.id);
@@ -266,7 +269,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
         return reply.redirect(target.href, 303);
       }
     }
-    return reply.code(204).send();
+    return reply.redirect('/auth/login', 303);
   });
 
   // ---- /api proxy --------------------------------------------------------

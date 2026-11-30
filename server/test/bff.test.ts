@@ -65,7 +65,8 @@ describe('session and cookie (AC1)', () => {
     const c = new Client(h);
     await c.login();
     const out = await c.fetch('/auth/logout', { method: 'POST' });
-    expect(out.status).toBe(204);
+    expect(out.status).toBe(303);
+    expect(out.headers.get('location')).toBe('/auth/login');
     expect(c.cookies.has('rigui_sid')).toBe(false);
     expect((await c.fetch('/auth/me')).status).toBe(401);
   });
@@ -80,6 +81,21 @@ describe('session and cookie (AC1)', () => {
     const loc = new URL(out.headers.get('location')!);
     expect(loc.pathname).toBe('/logout');
     expect(loc.searchParams.has('id_token_hint')).toBe(false);
+  });
+});
+
+describe('logout form post (AC12)', () => {
+  it('accepts a urlencoded body, ignores it and deletes the session', async () => {
+    h = await startHarness();
+    const c = new Client(h);
+    await c.login();
+    const out = await c.fetch('/auth/logout', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'a=b',
+    });
+    expect(out.status).toBe(303);
+    expect((await c.fetch('/auth/me')).status).toBe(401);
   });
 });
 
