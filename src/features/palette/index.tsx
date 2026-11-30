@@ -53,6 +53,13 @@ function select(item: PaletteItem) {
 function Label({ item }: { item: PaletteItem }) {
   switch (item.kind) {
     case 'best':
+      return (
+        <>
+          <b>{item.task.short}</b> <span>{item.task.title}</span> <code>{item.matched}</code>{' '}
+          <StateChip state={item.task.state} />
+          <small>{item.task.repo}</small>
+        </>
+      );
     case 'task':
       return (
         <>

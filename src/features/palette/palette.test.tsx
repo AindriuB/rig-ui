@@ -32,6 +32,12 @@ describe('searchItems', () => {
     expect(items.slice(1).some((i) => i.kind === 'best')).toBe(false);
   });
 
+  it('records the key the query matched on the Best match', () => {
+    expect(searchItems(ticket.toLowerCase(), source)[0]).toMatchObject({ matched: ticket });
+    const t = tasksFixture[2]!;
+    expect(searchItems(t.short, source)[0]).toMatchObject({ matched: t.short });
+  });
+
   it('returns an exact short and an exact id as the Best match', () => {
     const t = tasksFixture[2]!;
     for (const q of [t.short, t.id.toUpperCase()]) {

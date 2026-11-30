@@ -8,7 +8,14 @@ export type PaletteGroup = 'Tasks' | 'Tickets' | 'Repos' | 'Developers' | 'Teams
 export const GROUP_ORDER: PaletteGroup[] = ['Tasks', 'Tickets', 'Repos', 'Developers', 'Teams'];
 
 export type PaletteItem =
-  | { kind: 'best'; group: 'Best match'; value: string; key: TaskKey; task: TaskSummary }
+  | {
+      kind: 'best';
+      group: 'Best match';
+      value: string;
+      key: TaskKey;
+      task: TaskSummary;
+      matched: string;
+    }
   | { kind: 'task'; group: 'Tasks'; value: string; key: TaskKey; task: TaskSummary }
   | {
       kind: 'ticket';
@@ -44,6 +51,7 @@ export function searchItems(query: string, store: SearchSource): PaletteItem[] {
   const has = (s: string | null | undefined) => !!s && s.toLowerCase().includes(q);
 
   let best: TaskSummary | null = null;
+  let bestMatched = '';
   const tasks: Hit<PaletteItem>[] = [];
   const tickets: Hit<PaletteItem>[] = [];
   if (q) {
@@ -53,6 +61,9 @@ export function searchItems(query: string, store: SearchSource): PaletteItem[] {
       const exactTask = [task.short, task.id].some((s) => s.toLowerCase() === q);
       if ((exactTask || ext?.key.toLowerCase() === q) && (!best || task.updated > best.updated)) {
         best = task;
+        bestMatched = exactTask
+          ? [task.short, task.id].find((s) => s.toLowerCase() === q)!
+          : ext!.key;
       }
       if ([task.short, task.id, task.slug, task.title].some(has)) {
         tasks.push({
@@ -101,7 +112,16 @@ export function searchItems(query: string, store: SearchSource): PaletteItem[] {
 
   const bestKey = best ? taskKey(best.repo, best.id) : null;
   const bestItem: PaletteItem[] = best
-    ? [{ kind: 'best', group: 'Best match', value: `best:${bestKey}`, key: bestKey!, task: best }]
+    ? [
+        {
+          kind: 'best',
+          group: 'Best match',
+          value: `best:${bestKey}`,
+          key: bestKey!,
+          task: best,
+          matched: bestMatched,
+        },
+      ]
     : [];
   const rest = [tasks, tickets, repos, developers, teams].flatMap(rank);
   return [...bestItem, ...rest].slice(0, MAX_ITEMS);
