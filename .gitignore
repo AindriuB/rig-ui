@@ -8,3 +8,11 @@
 /docs/plan/
 /node_modules/
 /dist/
+
+/reports/
+/logs/
+/test-results/
+/playwright-report/
+/server/node_modules/
+/server/dist/
+/server/reports/
