@@ -8,6 +8,9 @@ const ready = (extra: Partial<ReturnType<typeof useStore.getState>> = {}) =>
 
 const IDS = ['explorer', 'flow', 'metrics', 'run', 'tasks', 'reports', 'inspector', 'events'];
 
+const tab = (name: string) =>
+  [...document.querySelectorAll('.dv-default-tab')].find((t) => t.textContent?.includes(name));
+
 beforeEach(() => {
   resetStore();
   localStorage.clear();
@@ -43,14 +46,18 @@ describe('default layout', () => {
     expect(screen.getByText('Run · rig-hq/t-1')).toBeInTheDocument();
   });
 
-  it('saves the layout and restores it on load', () => {
+  it('saves the layout and restores a non-default layout on load', async () => {
     ready();
     const first = render(<App />);
-    const stored = localStorage.getItem(LAYOUT_KEY);
-    expect(stored).toBeTruthy();
+    fireEvent.click(tab('Tasks')!.querySelector('.dv-default-tab-action')!);
+    expect(tab('Tasks')).toBeUndefined();
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem(LAYOUT_KEY)!).panels.tasks).toBeUndefined(),
+    );
     first.unmount();
     render(<App />);
-    for (const id of IDS) expect(screen.getByTestId(`panel-${id}`)).toBeInTheDocument();
+    expect(tab('Tasks')).toBeUndefined();
+    expect(tab('Flow')).toBeDefined();
   });
 
   it.each([
@@ -64,13 +71,15 @@ describe('default layout', () => {
     expect(localStorage.getItem(LAYOUT_KEY)).not.toBe(bad);
   });
 
-  it('Reset layout overwrites the stored layout', () => {
+  it('Reset layout restores the default and overwrites the stored layout', () => {
     ready();
-    localStorage.setItem(LAYOUT_KEY, '{}');
     render(<App />);
+    fireEvent.click(tab('Tasks')!.querySelector('.dv-default-tab-action')!);
+    expect(tab('Tasks')).toBeUndefined();
     localStorage.setItem(LAYOUT_KEY, 'junk');
     fireEvent.click(screen.getByRole('button', { name: 'Reset layout' }));
-    expect(JSON.parse(localStorage.getItem(LAYOUT_KEY)!).panels).toBeTruthy();
+    expect(tab('Tasks')).toBeDefined();
+    expect(JSON.parse(localStorage.getItem(LAYOUT_KEY)!).panels.tasks).toBeDefined();
   });
 });
 
@@ -86,21 +95,21 @@ describe('title bar', () => {
     expect(crumb()).toBe('realm homelab / core');
   });
 
-  it('signs out with POST /auth/logout then loads /auth/login', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+  it('signs out with a top-level form POST to /auth/logout and no fetch', () => {
+    const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    const assign = vi.fn();
-    const loc = window.location;
-    vi.stubGlobal('location', { ...loc, assign, pathname: loc.pathname, search: loc.search });
     ready({ user: { subject: 'ann', name: 'Ann' } });
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /account/i }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
-    await waitFor(() => expect(assign).toHaveBeenCalledWith('/auth/login'));
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/auth/logout',
-      expect.objectContaining({ method: 'POST' }),
-    );
+    const item = screen.getByRole('menuitem', { name: 'Sign out' });
+    const form = item.closest('form')!;
+    expect(form.getAttribute('method')?.toLowerCase()).toBe('post');
+    expect(form.getAttribute('action')).toBe('/auth/logout');
+    const submitted = vi.fn((e: Event) => e.preventDefault());
+    form.addEventListener('submit', submitted);
+    fireEvent.click(item);
+    expect(submitted).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 });
@@ -132,8 +141,6 @@ describe('activity bar and store sync', () => {
     render(<App />);
     act(() => useStore.getState().setPortalTab('tasks'));
     expect(document.querySelector('.dv-tab.dv-active-tab, .dv-tab.dv-active-tab')).toBeTruthy();
-    const tab = (name: string) =>
-      [...document.querySelectorAll('.dv-default-tab')].find((t) => t.textContent?.includes(name));
     expect(tab('Tasks')?.closest('.dv-tab')).toHaveClass('dv-active-tab');
     fireEvent.click(tab('Tasks')!.querySelector('.dv-default-tab-action')!);
     expect(tab('Tasks')).toBeUndefined();

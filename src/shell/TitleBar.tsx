@@ -10,15 +10,6 @@ export function scopeLabel(filters: { team?: string; repos: string[] }): string 
   return 'all repos';
 }
 
-export async function signOut(): Promise<void> {
-  try {
-    await fetch('/auth/logout', { method: 'POST', redirect: 'manual' });
-  } catch {
-    // Go to the login page regardless; the server drops the session on its own.
-  }
-  window.location.assign('/auth/login');
-}
-
 export function TitleBar({ onResetLayout }: { onResetLayout: () => void }) {
   const filters = useStore((s) => s.filters);
   const user = useStore((s) => s.user);
@@ -54,9 +45,11 @@ export function TitleBar({ onResetLayout }: { onResetLayout: () => void }) {
           </button>
           {menu && (
             <div role="menu" className="shell-menu">
-              <button type="button" role="menuitem" onClick={() => void signOut()}>
-                Sign out
-              </button>
+              <form method="post" action="/auth/logout">
+                <button type="submit" role="menuitem">
+                  Sign out
+                </button>
+              </form>
             </div>
           )}
         </div>
