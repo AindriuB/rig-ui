@@ -274,7 +274,7 @@ export const summaryFixture: Summary = {
 export const taskDetailFixture: TaskDetail = { ...fl, findings: [], notes: [], children: [] };
 
 export const taskEventsPageFixture: TaskEventsPage = {
-  items: [...fixLoopHistoryFixture].reverse(),
+  items: [...fixLoopHistoryFixture],
   next: null,
 };
 

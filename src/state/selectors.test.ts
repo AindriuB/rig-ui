@@ -63,6 +63,9 @@ describe('fixtures', () => {
     expect(summaryFixture.total).toBe(tasksFixture.length);
     expect(taskDetailFixture.id).toBe(FIX_LOOP_TASK_ID);
     expect(taskEventsPageFixture.items).toHaveLength(fixLoopHistoryFixture.length);
+    const keys = taskEventsPageFixture.items.map((f) => f.event);
+    const ascending = [...keys].sort((x, y) => x.seq - y.seq || x.id.localeCompare(y.id));
+    expect(keys.map((e) => e.id)).toEqual(ascending.map((e) => e.id));
     expect(meFixture.subject).toBeTruthy();
     expect(fixLoopHistoryFixture.length).toBeGreaterThanOrEqual(6);
     expect(fixLoopHistoryFixture[0]!.event.kind).toBe('created');
