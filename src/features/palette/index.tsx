@@ -33,6 +33,7 @@ export function PaletteTrigger() {
 function select(item: PaletteItem) {
   const s = useStore.getState();
   switch (item.kind) {
+    case 'best':
     case 'task':
     case 'ticket':
       s.openRun(item.key);
@@ -51,6 +52,7 @@ function select(item: PaletteItem) {
 
 function Label({ item }: { item: PaletteItem }) {
   switch (item.kind) {
+    case 'best':
     case 'task':
       return (
         <>
@@ -133,6 +135,20 @@ export function CommandPalette() {
       <Command.Input value={query} onValueChange={setQuery} placeholder="Go to task, repo, developer or ticket" />
       <Command.List>
         <Command.Empty>{query.trim() ? 'No matches' : 'Type to search'}</Command.Empty>
+        {items[0]?.kind === 'best' && (
+          <Command.Group heading="Best match">
+            <Command.Item
+              key={items[0].value}
+              value={items[0].value}
+              onSelect={() => {
+                select(items[0]!);
+                close();
+              }}
+            >
+              <Label item={items[0]} />
+            </Command.Item>
+          </Command.Group>
+        )}
         {GROUP_ORDER.map((group) => {
           const inGroup = items.filter((i) => i.group === group);
           if (!inGroup.length) return null;

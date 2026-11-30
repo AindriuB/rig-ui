@@ -5,7 +5,7 @@ import {
   tasksFixture,
   teamsFixture,
 } from '../../api/fixtures';
-import { taskKey, type TaskSummary } from '../../api/types';
+import { taskKey, type TaskKey, type TaskSummary } from '../../api/types';
 import { resetStore, useStore } from '../../state';
 import { CommandPalette, PaletteTrigger, resetPalette, searchItems } from '.';
 
@@ -31,16 +31,24 @@ beforeEach(() => {
 });
 
 describe('searchItems', () => {
-  it('finds a task by lower-case ticket key, Tickets first', () => {
+  it('returns an exact lower-case ticket key as the Best match, ahead of every group', () => {
     const items = searchItems(ticket.toLowerCase(), source);
-    const first = items.find((i) => i.group === 'Tickets');
-    expect(first).toMatchObject({ kind: 'ticket', key: taskKey(ticketTask.repo, ticketTask.id) });
-    expect(items[0]!.group).not.toBe('Repos');
+    expect(items[0]).toMatchObject({ kind: 'best', key: taskKey(ticketTask.repo, ticketTask.id) });
+    expect(items.slice(1).some((i) => i.kind === 'best')).toBe(false);
+  });
+
+  it('returns an exact short and an exact id as the Best match', () => {
+    const t = tasksFixture[2]!;
+    for (const q of [t.short, t.id.toUpperCase()]) {
+      expect(searchItems(q, source)[0]).toMatchObject({ kind: 'best', key: taskKey(t.repo, t.id) });
+    }
   });
 
   it('ranks the exact ticket key before longer matches', () => {
-    const items = searchItems(ticket, source).filter((i) => i.kind === 'ticket');
-    expect(items[0]).toMatchObject({ ticket });
+    const longer = { ...tasksFixture[0]!, id: 'long-1', short: 'long-1', external: `jira:${ticket}5` };
+    const m = new Map<TaskKey, TaskSummary>([[taskKey(longer.repo, longer.id), longer], ...tasks]);
+    const items = searchItems(ticket, { ...source, tasks: m }).filter((i) => i.kind === 'ticket');
+    expect(items.map((i) => i.kind === 'ticket' && i.ticket)).toEqual([ticket, `${ticket}5`]);
   });
 
   it('finds a task by title fragment, short, id and slug', () => {
@@ -52,9 +60,26 @@ describe('searchItems', () => {
     }
   });
 
-  it('ranks exact short before substring matches', () => {
-    const items = searchItems('t-0001', source);
-    expect(items[0]).toMatchObject({ kind: 'task', task: { short: 't-0001' } });
+  it('ranks exact short before substring matches in Tasks', () => {
+    const t = tasksFixture[0]!;
+    const longer = { ...t, id: `${t.id}1`, short: `${t.short}1`, slug: 'zz-longer', title: 'zz longer' };
+    const m = new Map<TaskKey, TaskSummary>([[taskKey(longer.repo, longer.id), longer], ...tasks]);
+    const items = searchItems(t.short, { ...source, tasks: m }).filter((i) => i.kind === 'task');
+    expect(items.map((i) => i.kind === 'task' && i.task.short)).toEqual([t.short, longer.short]);
+  });
+
+  it('keeps the Best match when more than 50 items match, and the most recently updated of several', () => {
+    const many = new Map<string, TaskSummary>();
+    for (let i = 0; i < 80; i++) {
+      const t = { ...tasksFixture[0]!, id: `x-${i}`, short: `x-${i}`, updated: '2026-01-01T00:00:00Z' };
+      many.set(taskKey(t.repo, t.id), t);
+    }
+    const dup = { ...tasksFixture[0]!, id: 'x-1', repo: 'other', short: 'x-1', updated: '2026-06-01T00:00:00Z' };
+    many.set(taskKey(dup.repo, dup.id), dup);
+    const items = searchItems('x-1', { ...source, tasks: many as typeof tasks });
+    expect(items[0]).toMatchObject({ kind: 'best', key: taskKey('other', 'x-1') });
+    const wide = searchItems('x-', { ...source, tasks: many as typeof tasks });
+    expect(wide).toHaveLength(50);
   });
 
   it('finds a repo key, a developer subject and a team', () => {
@@ -162,6 +187,28 @@ describe('CommandPalette', () => {
     await pick(ticket, new RegExp(`^${ticket}`));
     expect(useStore.getState().runTask).toBe(taskKey(ticketTask.repo, ticketTask.id));
     expect(useStore.getState().portalTab).toBe('run');
+  });
+
+  it('Enter opens the exact ticket match, not an earlier substring match (AC7)', async () => {
+    const base = tasksFixture[0]!;
+    const b = { ...base, id: 'b-1', short: 'b-1', slug: 'b-1', title: 'Follow-up to PROJ-12', external: null };
+    const a = { ...base, id: 'a-1', short: 'a-1', slug: 'a-1', title: 'Alpha', external: 'jira:PROJ-12' };
+    useStore.setState({
+      tasks: new Map<TaskKey, TaskSummary>([
+        [taskKey(b.repo, b.id), b],
+        [taskKey(a.repo, a.id), a],
+      ]),
+    });
+    render(<CommandPalette />);
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+    });
+    const input = await screen.findByRole('combobox');
+    fireEvent.change(input, { target: { value: 'PROJ-12' } });
+    await waitFor(() => expect(screen.getAllByRole('option').length).toBeGreaterThan(1));
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(useStore.getState().runTask).toBe(taskKey(a.repo, a.id));
   });
 
   it('selecting a task by title opens its run', async () => {
