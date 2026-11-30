@@ -19,6 +19,17 @@ export const DEBOUNCE_MS = 250;
 const PRESETS = [7, 30, 90] as const;
 const DASH = '—';
 
+const TOOLTIP_PROPS = {
+  contentStyle: {
+    backgroundColor: 'var(--rig-surface)',
+    border: '1px solid var(--rig-border)',
+    color: 'var(--rig-text)',
+  },
+  labelStyle: { color: 'var(--rig-text)' },
+  itemStyle: { color: 'var(--rig-text)' },
+  cursor: { fill: 'var(--rig-border)', fillOpacity: 0.25 },
+};
+
 const dur = (s: number | null | undefined) => (s == null ? DASH : formatDuration(s));
 const stat = (s: FlowStats, k: 'p50' | 'p85') => (s.count === 0 ? DASH : dur(s[k]));
 
@@ -49,7 +60,7 @@ function ThroughputChart({ buckets }: { buckets: NonNullable<FlowMetrics['bucket
         <BarChart data={data}>
           <XAxis dataKey="name" stroke="var(--rig-text-muted)" fontSize={10} />
           <YAxis allowDecimals={false} stroke="var(--rig-text-muted)" fontSize={10} />
-          <Tooltip />
+          <Tooltip {...TOOLTIP_PROPS} />
           <Bar dataKey="throughput" fill="var(--rig-accent)" isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
@@ -86,7 +97,7 @@ function TimeInStateChart({ data: tis }: { data: FlowMetrics['total']['timeInSta
             stroke="var(--rig-text-muted)"
             fontSize={10}
           />
-          <Tooltip formatter={(v) => formatDuration(Number(v))} />
+          <Tooltip {...TOOLTIP_PROPS} formatter={(v) => formatDuration(Number(v))} />
           <Bar dataKey="p50" isAnimationActive={false}>
             {data.map((d) => (
               <Cell key={d.name} fill={stateColour(d.name, theme)} />
