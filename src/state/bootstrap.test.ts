@@ -17,12 +17,14 @@ const json = (body: unknown, status = 200) =>
 class FakeES {
   static CLOSED = 2;
   static urls: string[] = [];
+  static instances: FakeES[] = [];
   onopen = null;
   onmessage = null;
   onerror = null;
   readyState = 0;
   constructor(url: string) {
     FakeES.urls.push(url);
+    FakeES.instances.push(this);
     queueMicrotask(() => (this.onopen as (() => void) | null)?.());
   }
   close() {
@@ -77,6 +79,7 @@ function route(o: Opts = {}) {
 beforeEach(() => {
   resetStore();
   FakeES.urls = [];
+  FakeES.instances = [];
   vi.stubGlobal('EventSource', FakeES);
   session.redirect = vi.fn() as unknown as typeof session.redirect;
   session.redirecting = false;
@@ -168,8 +171,13 @@ describe('bootstrap', () => {
     route();
     await bootstrap();
     const first = FakeES.urls.length;
-    await bootstrap();
+    const firstStream = FakeES.instances[0]!;
+    expect(firstStream.readyState).not.toBe(FakeES.CLOSED);
+    const second = bootstrap();
+    expect(firstStream.readyState).toBe(FakeES.CLOSED);
+    await second;
     expect(FakeES.urls.length).toBe(first + 1);
+    expect(firstStream.readyState).toBe(FakeES.CLOSED);
     expect(useStore.getState().loadState).toBe('ready');
   });
 
