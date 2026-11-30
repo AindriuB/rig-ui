@@ -1,3 +1,5 @@
+// Playwright fixtures must destructure their first argument, even when empty.
+/* eslint-disable no-empty-pattern */
 // The only import a spec needs: `test`, `expect`, and the helpers below.
 import { test as base, expect, type Page } from '@playwright/test';
 import { feedFixture } from '../../src/api/fixtures';
@@ -48,19 +50,19 @@ interface Fixtures {
 
 export const test = base.extend<Fixtures>({
   // globalSetup picks the port, so the URL is read here, not in the config.
-  baseURL: async ({}, use) => {
-    await use(process.env.E2E_BASE_URL);
+  baseURL: async ({}, provide) => {
+    await provide(process.env.E2E_BASE_URL);
   },
   resetMock: [
-    async ({}, use) => {
+    async ({}, provide) => {
       await control('reset', { method: 'POST' });
-      await use();
+      await provide();
     },
     { auto: true },
   ],
   // Fails the test on any page console.error or CSP violation.
   guard: [
-    async ({ page }, use) => {
+    async ({ page }, provide) => {
       const problems: string[] = [];
       await page.addInitScript(`
         document.addEventListener('securitypolicyviolation', (e) => {
@@ -70,18 +72,18 @@ export const test = base.extend<Fixtures>({
       page.on('console', (msg) => {
         if (msg.type() === 'error') problems.push(`console.error: ${msg.text()}`);
       });
-      await use();
+      await provide();
       expect(problems, 'the page logged errors').toEqual([]);
     },
     { auto: true },
   ],
-  signedIn: async ({ page }, use) => {
+  signedIn: async ({ page }, provide) => {
     await page.goto('/auth/login?returnTo=/');
     await page.waitForURL((u) => u.pathname === '/');
-    await use(page);
+    await provide(page);
   },
-  emit: async ({}, use) => {
-    await use(async (item) => {
+  emit: async ({}, provide) => {
+    await provide(async (item) => {
       const { cursor } = await control<{ cursor: string }>('emit', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -90,10 +92,10 @@ export const test = base.extend<Fixtures>({
       return cursor;
     });
   },
-  requests: async ({}, use) => {
-    await use(() => control<RecordedRequest[]>('requests'));
+  requests: async ({}, provide) => {
+    await provide(() => control<RecordedRequest[]>('requests'));
   },
-  bearerTokens: async ({}, use) => {
-    await use(() => control<string[]>('tokens'));
+  bearerTokens: async ({}, provide) => {
+    await provide(() => control<string[]>('tokens'));
   },
 });
