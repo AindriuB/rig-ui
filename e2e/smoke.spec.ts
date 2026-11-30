@@ -1,4 +1,13 @@
-import { expect, feedFixture, sampleFeedItem, tasksFixture, test } from './support/test';
+import {
+  developersFixture,
+  expect,
+  feedFixture,
+  reposFixture,
+  sampleFeedItem,
+  tasksFixture,
+  teamsFixture,
+  test,
+} from './support/test';
 
 const REPO = 'rig-ui';
 
@@ -216,9 +225,14 @@ test('AC12 feed and stream errors, and Last-Event-ID replay', async () => {
 });
 
 test('AC13 unpaged lists and sorted workflows', async () => {
-  for (const path of ['/v1/developers', '/v1/repos', '/v1/teams']) {
+  const lists: [string, unknown[]][] = [
+    ['/v1/developers', developersFixture],
+    ['/v1/repos', reposFixture],
+    ['/v1/teams', teamsFixture],
+  ];
+  for (const [path, fixture] of lists) {
     const body = (await (await hq(path)).json()) as { items: unknown[]; next?: unknown };
-    expect(body.items.length, path).toBeGreaterThan(0);
+    expect(body.items, path).toEqual(fixture);
     expect(body.next).toBeUndefined();
     await expectProblem(`${path}?limit=10`, 400, 'UNKNOWN_PARAMETER');
   }
