@@ -55,9 +55,11 @@ export function customWindow(
   const from = new Date(`${fromDate}T00:00:00.000Z`);
   const to = new Date(`${toDate}T00:00:00.000Z`);
   if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return { error: 'Invalid date' };
-  if (to.getTime() <= from.getTime()) return { error: 'The end date must be after the start' };
-  if (windowDays(from.toISOString(), to.toISOString()) > MAX_WINDOW_DAYS) {
+  if (to.getTime() < from.getTime()) return { error: 'The end date must not be before the start' };
+  // The To date counts as a whole day, so the half-open window ends the day after it.
+  const end = new Date(to.getTime() + DAY_MS);
+  if (windowDays(from.toISOString(), end.toISOString()) > MAX_WINDOW_DAYS) {
     return { error: `The window can be at most ${MAX_WINDOW_DAYS} days` };
   }
-  return { from: from.toISOString(), to: to.toISOString() };
+  return { from: from.toISOString(), to: end.toISOString() };
 }

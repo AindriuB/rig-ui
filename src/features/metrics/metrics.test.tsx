@@ -81,7 +81,7 @@ describe('request', () => {
     await waitFor(() =>
       expect(lastCall()).toMatchObject({
         from: '2026-01-01T00:00:00.000Z',
-        to: '2026-02-01T00:00:00.000Z',
+        to: '2026-02-02T00:00:00.000Z',
       }),
     );
   });
@@ -96,9 +96,116 @@ describe('request', () => {
     });
   });
 
-  it('customWindow accepts exactly 366 days', () => {
-    expect(customWindow('2024-01-01', '2025-01-01')).toHaveProperty('from');
-    expect(customWindow('2024-01-01', '2025-01-02')).toHaveProperty('error');
+  it('AC3 customWindow accepts 366 days inclusive', () => {
+    expect(customWindow('2024-01-01', '2024-12-31')).toHaveProperty('from');
+    expect(customWindow('2024-01-01', '2025-01-01')).toHaveProperty('error');
+  });
+});
+
+describe('inclusive window', () => {
+  const pick = (f: string, t: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: f } });
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: t } });
+  };
+
+  it('AC1 To is the day after the chosen date', async () => {
+    render(<MetricsPanel />);
+    await settle();
+    pick('2026-11-01', '2026-11-30');
+    await waitFor(() =>
+      expect(lastCall()).toMatchObject({
+        from: '2026-11-01T00:00:00.000Z',
+        to: '2026-12-01T00:00:00.000Z',
+      }),
+    );
+  });
+
+  it('AC2 one-day window works; To before From is refused', async () => {
+    render(<MetricsPanel />);
+    await settle();
+    pick('2026-11-30', '2026-11-30');
+    await waitFor(() =>
+      expect(lastCall()).toMatchObject({
+        from: '2026-11-30T00:00:00.000Z',
+        to: '2026-12-01T00:00:00.000Z',
+      }),
+    );
+    spy.mockClear();
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-29' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The end date must not be before the start',
+    );
+    await new Promise((r) => setTimeout(r, 400));
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('AC3 an over-long inclusive window sends no request', async () => {
+    render(<MetricsPanel />);
+    await settle();
+    spy.mockClear();
+    pick('2024-01-01', '2025-01-01');
+    expect(screen.getByRole('alert')).toHaveTextContent('at most 366 days');
+    await new Promise((r) => setTimeout(r, 400));
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('rolling window', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('AC4 a stored preset rolls to the mount time with one request', async () => {
+    const now = new Date('2026-11-30T12:00:00.000Z');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
+    const stale = new Date(now.getTime() - 2 * 3_600_000);
+    useStore.setState({
+      metricsQuery: {
+        from: new Date(stale.getTime() - 30 * 86_400_000).toISOString(),
+        to: stale.toISOString(),
+        preset: 30,
+        groupBy: 'repo',
+      },
+    });
+    render(<MetricsPanel />);
+    await settle();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(lastCall()).toMatchObject({
+      to: now.toISOString(),
+      from: new Date(now.getTime() - 30 * 86_400_000).toISOString(),
+      group_by: 'repo',
+    });
+  });
+
+  it('AC5 a custom window survives unmount and remount', async () => {
+    const first = render(<MetricsPanel />);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-01-01' } });
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-01-10' } });
+    await waitFor(() => expect(lastCall().to).toBe('2026-01-11T00:00:00.000Z'));
+    first.unmount();
+    spy.mockClear();
+    render(<MetricsPanel />);
+    await settle();
+    expect(lastCall()).toMatchObject({
+      from: '2026-01-01T00:00:00.000Z',
+      to: '2026-01-11T00:00:00.000Z',
+    });
+    expect(screen.getByRole('button', { name: 'Custom' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('AC6 Custom shows the window in force', async () => {
+    render(<MetricsPanel />);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: '7 days' }));
+    const q = useStore.getState().metricsQuery;
+    fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
+    expect(screen.getByLabelText('From')).toHaveValue(q.from.slice(0, 10));
+    expect(screen.getByLabelText('To')).toHaveValue(
+      new Date(Date.parse(q.to) - 1).toISOString().slice(0, 10),
+    );
   });
 });
 
