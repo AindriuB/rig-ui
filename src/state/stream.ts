@@ -42,7 +42,6 @@ let gen = 0;
 
 // Merge state (see the task's "Stream/store merge").
 let buffering = false;
-let loadInFlight = false;
 let buffer: Frame[] = [];
 let openWaiter: (() => void) | null = null;
 let reloadHook: (() => void) | null = null;
@@ -53,7 +52,6 @@ const pending = new Map<TaskKey, { frames: Frame[] }>();
 /** Clear every per-session merge structure. */
 export function resetStreamState(): void {
   buffering = false;
-  loadInFlight = false;
   buffer = [];
   openWaiter = null;
   applied.clear();
@@ -64,9 +62,6 @@ export function resetStreamState(): void {
 /** bootstrap registers how to run the load again (merge step 5). */
 export function setReloadHook(fn: (() => void) | null): void {
   reloadHook = fn;
-}
-export function setLoadInFlight(b: boolean): void {
-  loadInFlight = b;
 }
 export function bufferLength(): number {
   return buffer.length;

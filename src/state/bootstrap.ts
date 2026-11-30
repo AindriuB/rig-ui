@@ -7,7 +7,6 @@ import {
   drain,
   openBuffered,
   resetStreamState,
-  setLoadInFlight,
   setReloadHook,
 } from './stream';
 import { useStore } from './store';
@@ -40,7 +39,6 @@ const isSessionError = (e: unknown) =>
 
 /** Merge steps 3-4: fetch everything while the stream buffers, then drain. */
 async function load(token: number): Promise<void> {
-  setLoadInFlight(true);
   const marks = new Map<TaskKey, number>();
   const soft = <T>(p: Promise<T>) => p.catch(() => undefined);
   const [tasks, developers, teams, repos, me, workflows, stateAges, ui, hq] =
@@ -56,7 +54,6 @@ async function load(token: number): Promise<void> {
       soft(api.getHqHealth()),
     ]);
   if (token !== run) return;
-  setLoadInFlight(false);
 
   if (
     tasks.status !== 'fulfilled' ||
@@ -125,7 +122,6 @@ export async function bootstrap(): Promise<void> {
     events: [],
     lastActor: new Map(),
   });
-  setLoadInFlight(true);
   await openBuffered();
   if (token !== run) return;
   await load(token);

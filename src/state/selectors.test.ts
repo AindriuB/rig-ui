@@ -5,6 +5,11 @@ import {
   FIX_LOOP_TASK_ID,
   FIXTURE_NOW,
   feedFixture,
+  flowMetricsFixture,
+  meFixture,
+  summaryFixture,
+  taskDetailFixture,
+  taskEventsPageFixture,
   fixLoopHistoryFixture,
   reposFixture,
   teamsFixture,
@@ -54,6 +59,11 @@ describe('fixtures', () => {
     const kinds = feedFixture.map((f) => f.event.kind);
     expect(kinds).toContain('external');
     expect(feedFixture.some((f) => f.event.kind === 'transition' && f.event.data.pr)).toBe(true);
+    expect(flowMetricsFixture.total.throughput).toBeGreaterThan(0);
+    expect(summaryFixture.total).toBe(tasksFixture.length);
+    expect(taskDetailFixture.id).toBe(FIX_LOOP_TASK_ID);
+    expect(taskEventsPageFixture.items).toHaveLength(fixLoopHistoryFixture.length);
+    expect(meFixture.subject).toBeTruthy();
     expect(fixLoopHistoryFixture.length).toBeGreaterThanOrEqual(6);
     expect(fixLoopHistoryFixture[0]!.event.kind).toBe('created');
     expect(

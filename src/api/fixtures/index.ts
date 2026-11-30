@@ -1,5 +1,18 @@
 // Typed fixtures covering every API type. Later e2e mocks import these.
-import type { Developer, FeedItem, FlowStates, Repo, RigEvent, Team, TaskSummary } from '../types';
+import type {
+  Developer,
+  FeedItem,
+  FlowMetrics,
+  FlowStates,
+  Me,
+  Repo,
+  RigEvent,
+  Summary,
+  Team,
+  TaskDetail,
+  TaskEventsPage,
+  TaskSummary,
+} from '../types';
 import { workflowsFixture } from './workflows';
 
 export { workflowsFixture };
@@ -223,3 +236,46 @@ export const flowStatesFixture: FlowStates = {
     age: { p50: 600 * (i + 1), p85: 1200 * (i + 1), p95: 1800 * (i + 1), max: 3600 * (i + 1) },
   })),
 };
+
+const stats = { count: 4, p50: 600, p85: 1200, p95: 1800, mean: 800 };
+
+export const flowMetricsFixture: FlowMetrics = {
+  window: { from: minutesAgo(60 * 24 * 7), to: FIXTURE_NOW },
+  total: {
+    throughput: counts[4]!,
+    cycleTime: stats,
+    leadTime: stats,
+    timeInState: {},
+  },
+};
+
+const openTasks = tasksFixture.filter((t) => t.state !== 'merged');
+const asItem = (t: TaskSummary) => ({
+  id: t.id,
+  repo: t.repo,
+  slug: t.slug,
+  state: t.state,
+  updated: t.updated,
+  href: t.href,
+});
+
+export const summaryFixture: Summary = {
+  team: null,
+  generatedAt: FIXTURE_NOW,
+  total: tasksFixture.length,
+  inFlight: openTasks.length,
+  byState: Object.fromEntries(states.map((s, i) => [s, counts[i]!])),
+  inFlightByDeveloper: { ada: 5, ben: 4, cyd: 4, dee: 3 },
+  blocked: { count: 0, items: [] },
+  stale: { count: 1, items: [asItem(openTasks[0]!)] },
+  nearRoundLimit: { count: 1, items: [asItem(fl)] },
+};
+
+export const taskDetailFixture: TaskDetail = { ...fl, findings: [], notes: [], children: [] };
+
+export const taskEventsPageFixture: TaskEventsPage = {
+  items: [...fixLoopHistoryFixture].reverse(),
+  next: null,
+};
+
+export const meFixture: Me = { subject: 'ada', name: 'Ada' };
