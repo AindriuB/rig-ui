@@ -47,16 +47,24 @@ export function Dock({ onApi }: { onApi: (handle: DockHandle | null) => void }) 
         const element = document.createElement('div');
         element.className = 'dock-panel';
         const known = PANEL_IDS.has(name);
+        let hiddenSub: { dispose(): void } | undefined;
         return {
           element,
-          init: () => {
+          init: (params) => {
+            const mark = (visible: boolean) =>
+              element.classList.toggle('dock-panel-hidden', !visible);
+            mark(params.api.isVisible);
+            hiddenSub = params.api.onDidVisibilityChange((e) => mark(e.isVisible));
             if (known)
               setMounted((m) => [
                 ...m.filter((x) => x.id !== id),
                 { element, id: name as PanelId },
               ]);
           },
-          dispose: () => setMounted((m) => m.filter((x) => x.element !== element)),
+          dispose: () => {
+            hiddenSub?.dispose();
+            setMounted((m) => m.filter((x) => x.element !== element));
+          },
         };
       },
     });
