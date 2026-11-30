@@ -102,13 +102,49 @@ describe('views storage', () => {
 
   it('AC1 refuses empty, 61-character and duplicate names with a message', async () => {
     const m = await fresh();
-    const cap = { filters: useStore.getState().filters, flowMode: 'combined', portalTab: 'flow' } as const;
+    const cap = {
+      filters: useStore.getState().filters,
+      flowMode: 'combined',
+      portalTab: 'flow',
+    } as const;
     expect(m.saveView('   ', cap)).toMatch(/required/i);
     expect(m.saveView('x'.repeat(61), cap)).toMatch(/60/);
     expect(m.saveView('x'.repeat(60), cap)).toBeNull();
     expect(m.saveView('Mine', cap)).toBeNull();
     expect(m.saveView('mINE', cap)).toMatch(/exists/i);
     expect(m.getViews()).toHaveLength(2);
+  });
+
+  it('skips malformed stored views element by element, warning once', async () => {
+    const good = {
+      id: 'g',
+      name: 'G',
+      filters: { team: 'interface', repos: [], developers: [], states: [] },
+      flowMode: 'combined',
+      portalTab: 'flow',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const raw = JSON.stringify({ version: 1, views: [{ id: 'a', name: 'A' }, null, 3, good] });
+    localStorage.setItem(KEY, raw);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const m = await fresh();
+    expect(m.getViews()).toEqual([good]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not lose a view saved in another tab', async () => {
+    const tabA = await fresh();
+    const tabB = await fresh();
+    const cap = {
+      filters: useStore.getState().filters,
+      flowMode: 'combined',
+      portalTab: 'flow',
+    } as const;
+    expect(tabA.saveView('X', cap)).toBeNull();
+    expect(tabB.saveView('x', cap)).toMatch(/exists/i);
+    expect(tabB.saveView('Y', cap)).toBeNull();
+    const names = JSON.parse(localStorage.getItem(KEY)!).views.map((v: { name: string }) => v.name);
+    expect(names).toEqual(['X', 'Y']);
   });
 
   it.each([
@@ -125,13 +161,19 @@ describe('views storage', () => {
 
   it('AC4 rename and delete update storage; a duplicate rename is refused', async () => {
     const m = await fresh();
-    const cap = { filters: useStore.getState().filters, flowMode: 'combined', portalTab: 'flow' } as const;
+    const cap = {
+      filters: useStore.getState().filters,
+      flowMode: 'combined',
+      portalTab: 'flow',
+    } as const;
     m.saveView('A', cap);
     m.saveView('B', cap);
     const [a, b] = m.getViews();
     expect(m.renameView(a!.id, 'b')).toMatch(/exists/i);
     expect(m.renameView(a!.id, 'A2')).toBeNull();
-    expect(JSON.parse(localStorage.getItem(KEY)!).views.map((v: { name: string }) => v.name)).toEqual(['A2', 'B']);
+    expect(
+      JSON.parse(localStorage.getItem(KEY)!).views.map((v: { name: string }) => v.name),
+    ).toEqual(['A2', 'B']);
     m.deleteView(b!.id);
     expect(JSON.parse(localStorage.getItem(KEY)!).views).toHaveLength(1);
   });
@@ -149,7 +191,11 @@ describe('SavedViewsSection', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/required/i);
     fireEvent.change(screen.getByLabelText('View name'), { target: { value: 'Mine' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    const expected = filterTasks(tasksFixture, { repos: ['rig-ui'], developers: [], states: [] }, teamsFixture).length;
+    const expected = filterTasks(
+      tasksFixture,
+      { repos: ['rig-ui'], developers: [], states: [] },
+      teamsFixture,
+    ).length;
     const btn = screen.getByRole('button', { name: /Mine/ });
     expect(btn).toHaveTextContent(`Mine${expected}`);
     store.getState().clearFilters();
@@ -166,13 +212,20 @@ describe('SavedViewsSection', () => {
 describe('ReportsPanel', () => {
   it('AC4 renames, and deletes only after confirmation', async () => {
     const { views: m, store, ReportsPanel } = await freshAll();
-    m.saveView('Waiting', { filters: store.getState().filters, flowMode: 'combined', portalTab: 'flow' });
+    m.saveView('Waiting', {
+      filters: store.getState().filters,
+      flowMode: 'combined',
+      portalTab: 'flow',
+    });
     render(<ReportsPanel />);
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     fireEvent.change(screen.getByLabelText('Rename Waiting'), { target: { value: 'Blocked' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByRole('button', { name: 'Blocked' })).toBeInTheDocument();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const confirm = vi
+      .spyOn(window, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(JSON.parse(localStorage.getItem(KEY)!).views).toHaveLength(1);
@@ -201,32 +254,60 @@ describe('TasksPanel', () => {
     const head = screen.getByRole('button', { name: /^Repo/ });
     fireEvent.click(head);
     const asc = ids();
-    expect(asc.map((i) => i.split('/')[0])).toEqual([...asc.map((i) => i.split('/')[0]!)].sort((a, b) => a.localeCompare(b)));
+    expect(asc.map((i) => i.split('/')[0])).toEqual(
+      [...asc.map((i) => i.split('/')[0]!)].sort((a, b) => a.localeCompare(b)),
+    );
     fireEvent.click(head);
     expect(ids().map((i) => i.split('/')[0])).toEqual(
       [...asc.map((i) => i.split('/')[0]!)].sort((a, b) => b.localeCompare(a)),
     );
+    const want = ids()[0]!;
     fireEvent.click(screen.getAllByRole('row')[1]!);
-    const sel = useStore.getState().selection;
-    expect(sel.kind).toBe('task');
+    expect(useStore.getState().selection).toEqual({ kind: 'task', key: want });
   });
 });
 
 describe('CSV', () => {
-  const config = { trackers: { jira: 'https://j.example/{key}' }, prs: { byRepo: {}, default: 'https://g.example/pull/{number}' } };
+  const config = {
+    trackers: { jira: 'https://j.example/{key}' },
+    prs: { byRepo: {}, default: 'https://g.example/pull/{number}' },
+  };
 
   it('AC6 header row, one row per task, and hostile titles round-trip', () => {
-    const tricky: TaskSummary = { ...tasksFixture[0]!, title: 'a, "b"\nc', external: 'jira:ABC-1', pr: 7 };
+    const tricky: TaskSummary = {
+      ...tasksFixture[0]!,
+      title: 'a, "b"\nc',
+      external: 'jira:ABC-1',
+      pr: 7,
+    };
     const tasks = [tricky, ...tasksFixture.slice(1, 3)];
     const rows = buildRows(useStore.getState(), tasks, config, new Date(FIXTURE_NOW));
     const parsed = parseCsv(csvOf(rows));
     expect(parsed[0]).toEqual([
-      'repo', 'id', 'slug', 'title', 'state', 'workflow', 'owner', 'ticket', 'ticketUrl',
-      'pr', 'prUrl', 'rounds', 'openFindings', 'timeInState', 'updated',
+      'repo',
+      'id',
+      'slug',
+      'title',
+      'state',
+      'workflow',
+      'owner',
+      'ticket',
+      'ticketUrl',
+      'pr',
+      'prUrl',
+      'rounds',
+      'openFindings',
+      'timeInState',
+      'updated',
     ]);
     expect(parsed).toHaveLength(tasks.length + 1);
     expect(parsed[1]![3]).toBe('a, "b"\nc');
-    expect(parsed[1]!.slice(7, 11)).toEqual(['ABC-1', 'https://j.example/ABC-1', '7', 'https://g.example/pull/7']);
+    expect(parsed[1]!.slice(7, 11)).toEqual([
+      'ABC-1',
+      'https://j.example/ABC-1',
+      '7',
+      'https://g.example/pull/7',
+    ]);
     expect(Number(parsed[1]![13])).toBeGreaterThanOrEqual(0);
     expect(parsed[1]![14]).toMatch(/Z$/);
   });
@@ -241,7 +322,9 @@ describe('CSV', () => {
     const order: string[] = [];
     URL.createObjectURL = vi.fn(() => 'blob:x');
     URL.revokeObjectURL = vi.fn(() => void order.push('revoke'));
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
       order.push(`click:${this.download}`);
     });
     downloadCsv('f.csv', 'a,b');
@@ -255,7 +338,9 @@ describe('CSV', () => {
     URL.createObjectURL = vi.fn((b: Blob | MediaSource) => (blobs.push(b as Blob), 'blob:y'));
     URL.revokeObjectURL = vi.fn();
     const names: string[] = [];
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
       names.push(this.download);
     });
     useStore.getState().setFilters({ repos: ['rig-ui'] });

@@ -232,10 +232,11 @@ export function TasksPanel() {
   }, [tasks, filters, teams, lastActor, stateSince, config, now, sort]);
 
   const toggleSort = (key: SortKey) =>
-    setSort((s) => (s?.key === key && s.dir === 'asc' ? { key, dir: 'desc' } : { key, dir: 'asc' }));
+    setSort((s) =>
+      s?.key === key && s.dir === 'asc' ? { key, dir: 'desc' } : { key, dir: 'asc' },
+    );
 
-  const select = (r: TaskRow) =>
-    setSelection({ kind: 'task', key: `${r.task.repo}/${r.task.id}` });
+  const select = (r: TaskRow) => setSelection({ kind: 'task', key: `${r.task.repo}/${r.task.id}` });
 
   const exportAll = () => {
     const at = new Date();

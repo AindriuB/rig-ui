@@ -118,4 +118,3 @@ export function downloadCsv(filename: string, csv: string) {
   a.remove();
   URL.revokeObjectURL(url);
 }
-
