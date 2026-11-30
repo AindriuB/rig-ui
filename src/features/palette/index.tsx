@@ -56,7 +56,8 @@ function Label({ item }: { item: PaletteItem }) {
     case 'task':
       return (
         <>
-          <b>{item.task.short}</b> <span>{item.task.title}</span> <StateChip state={item.task.state} />
+          <b>{item.task.short}</b> <span>{item.task.title}</span>{' '}
+          <StateChip state={item.task.state} />
           <small>{item.task.repo}</small>
         </>
       );
@@ -132,7 +133,11 @@ export function CommandPalette() {
       overlayClassName="palette-overlay"
       contentClassName="palette-content"
     >
-      <Command.Input value={query} onValueChange={setQuery} placeholder="Go to task, repo, developer or ticket" />
+      <Command.Input
+        value={query}
+        onValueChange={setQuery}
+        placeholder="Go to task, repo, developer or ticket"
+      />
       <Command.List>
         <Command.Empty>{query.trim() ? 'No matches' : 'Type to search'}</Command.Empty>
         {items[0]?.kind === 'best' && (

@@ -10,7 +10,14 @@ export const GROUP_ORDER: PaletteGroup[] = ['Tasks', 'Tickets', 'Repos', 'Develo
 export type PaletteItem =
   | { kind: 'best'; group: 'Best match'; value: string; key: TaskKey; task: TaskSummary }
   | { kind: 'task'; group: 'Tasks'; value: string; key: TaskKey; task: TaskSummary }
-  | { kind: 'ticket'; group: 'Tickets'; value: string; key: TaskKey; task: TaskSummary; ticket: string }
+  | {
+      kind: 'ticket';
+      group: 'Tickets';
+      value: string;
+      key: TaskKey;
+      task: TaskSummary;
+      ticket: string;
+    }
   | { kind: 'repo'; group: 'Repos'; value: string; repo: string }
   | { kind: 'developer'; group: 'Developers'; value: string; developer: string }
   | { kind: 'team'; group: 'Teams'; value: string; team: string };
@@ -77,7 +84,12 @@ export function searchItems(query: string, store: SearchSource): PaletteItem[] {
   const developers = store.developers
     .filter((d) => has(d.subject))
     .map<Hit<PaletteItem>>((d) => ({
-      item: { kind: 'developer', group: 'Developers', value: `developer:${d.subject}`, developer: d.subject },
+      item: {
+        kind: 'developer',
+        group: 'Developers',
+        value: `developer:${d.subject}`,
+        developer: d.subject,
+      },
       exact: d.subject.toLowerCase() === q,
     }));
   const teams = store.teams
