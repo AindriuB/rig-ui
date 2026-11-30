@@ -44,6 +44,7 @@ export interface MetricsQuery {
   to: string;
   groupBy?: string;
   bucket?: string;
+  preset?: number;
 }
 
 export interface TransitionEmit {
@@ -116,6 +117,7 @@ const defaultMetricsQuery = (): MetricsQuery => {
   return {
     from: new Date(to.getTime() - 30 * 86_400_000).toISOString(),
     to: to.toISOString(),
+    preset: 30,
   };
 };
 

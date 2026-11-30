@@ -6,14 +6,7 @@ import { formatDuration } from '../../lib/format';
 import { useStore } from '../../state/store';
 import { stateColour, useTheme } from '../../theme';
 import './metrics.css';
-import {
-  FILTER_NOTE,
-  customWindow,
-  mapFilters,
-  presetWindow,
-  toFlowQuery,
-  windowDays,
-} from './query';
+import { FILTER_NOTE, customWindow, mapFilters, presetWindow, toFlowQuery } from './query';
 
 export const DEBOUNCE_MS = 250;
 const PRESETS = [7, 30, 90] as const;
@@ -136,14 +129,16 @@ function GroupsTable({ groups }: { groups: FlowGroup[] }) {
 }
 
 const dateOf = (iso: string) => iso.slice(0, 10);
+/** The last UTC day inside the half-open window ending at `iso`. */
+const lastDayOf = (iso: string) => new Date(Date.parse(iso) - 1).toISOString().slice(0, 10);
 
 export function MetricsPanel() {
   const query = useStore((s) => s.metricsQuery);
   const setQuery = useStore((s) => s.setMetricsQuery);
   const filters = useStore((s) => s.filters);
-  const [custom, setCustom] = useState(false);
+  const [custom, setCustom] = useState(query.preset === undefined);
   const [fromDate, setFromDate] = useState(() => dateOf(query.from));
-  const [toDate, setToDate] = useState(() => dateOf(query.to));
+  const [toDate, setToDate] = useState(() => lastDayOf(query.to));
   const [windowError, setWindowError] = useState<string | null>(null);
   const [data, setData] = useState<FlowMetrics | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -154,6 +149,13 @@ export function MetricsPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [query, mapped.team, mapped.repo, mapped.developer],
   );
+
+  // A preset window ends when the panel mounts, not when the app loaded.
+  useEffect(() => {
+    const q = useStore.getState().metricsQuery;
+    if (q.preset !== undefined) setQuery({ ...q, ...presetWindow(q.preset) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let current = true;
@@ -177,9 +179,7 @@ export function MetricsPanel() {
     };
   }, [flowQuery]);
 
-  const activePreset = custom
-    ? null
-    : (PRESETS.find((d) => Math.abs(windowDays(query.from, query.to) - d) < 0.01) ?? null);
+  const activePreset = custom ? null : (query.preset ?? null);
 
   const applyCustom = (f: string, t: string) => {
     const w = customWindow(f, t);
@@ -188,7 +188,7 @@ export function MetricsPanel() {
       return;
     }
     setWindowError(null);
-    setQuery({ ...query, ...w });
+    setQuery({ ...query, ...w, preset: undefined });
   };
 
   return (
@@ -206,7 +206,7 @@ export function MetricsPanel() {
                 onClick={() => {
                   setCustom(false);
                   setWindowError(null);
-                  setQuery({ ...query, ...presetWindow(d) });
+                  setQuery({ ...query, ...presetWindow(d), preset: d });
                 }}
               >
                 {d} days
@@ -216,7 +216,11 @@ export function MetricsPanel() {
               type="button"
               className="ui-btn metrics-preset"
               aria-pressed={custom}
-              onClick={() => setCustom(true)}
+              onClick={() => {
+                setFromDate(dateOf(query.from));
+                setToDate(lastDayOf(query.to));
+                setCustom(true);
+              }}
             >
               Custom
             </button>
