@@ -1,0 +1,123 @@
+.flow-canvas {
+  width: 100%;
+  height: 100%;
+  min-height: 320px;
+  color: var(--rig-text);
+}
+.flow-canvas .react-flow {
+  --xy-background-color: var(--rig-bg);
+  --xy-node-background-color: var(--rig-surface);
+  --xy-edge-stroke: var(--rig-text-muted);
+  background: var(--rig-bg);
+}
+.flow-canvas .react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+}
+.flow-node {
+  box-sizing: border-box;
+  width: 176px;
+  height: 104px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1.5px solid var(--rig-border);
+  border-radius: var(--radius-card);
+  background: var(--rig-surface);
+  color: var(--rig-text);
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
+.flow-node-selected {
+  background: var(--glow);
+  outline: 2px solid var(--rig-accent);
+  outline-offset: 1px;
+}
+.flow-node-name {
+  font-size: 12px;
+  font-weight: 600;
+}
+.flow-node-count {
+  font-family: var(--font-mono);
+  font-size: 24px;
+  line-height: 1.1;
+}
+.flow-node-wait {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--rig-text-muted);
+}
+.flow-node-owners {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: auto;
+}
+.flow-node-owners .ui-avatar {
+  width: 18px;
+  height: 18px;
+  font-size: 9px;
+}
+.flow-node-more {
+  font-size: 11px;
+  color: var(--rig-text-muted);
+}
+.flow-edge {
+  stroke: var(--rig-text-muted);
+}
+.flow-tokens {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.flow-token-initial {
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 600;
+  fill: var(--rig-bg);
+}
+.flow-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--rig-border);
+  font-family: var(--font-sans);
+  color: var(--rig-text);
+}
+.flow-head-name {
+  font-weight: 600;
+}
+.flow-kpi {
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+  color: var(--rig-text-muted);
+}
+.flow-kpi strong {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  color: var(--rig-text);
+}
+.flow-switch {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+}
+.flow-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.flow-body {
+  flex: 1;
+  min-height: 0;
+}
+.flow-unavailable {
+  padding: 16px;
+  color: var(--rig-text-muted);
+  font-family: var(--font-sans);
+}
