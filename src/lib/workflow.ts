@@ -1,0 +1,62 @@
+import type { WorkflowGraph } from '../api/types';
+
+interface Walk {
+  order: string[];
+  back: Set<string>;
+}
+
+const edgeId = (from: string, to: string) => `${from}\u0000${to}`;
+
+function walk(graph: WorkflowGraph): Walk {
+  const names = graph.states.map((s) => s.name);
+  const incoming = new Set(graph.edges.map((e) => e.to));
+  const roots = names.filter((n) => !incoming.has(n)).sort();
+  const start = roots[0] ?? (names.includes('planned') ? 'planned' : names[0]);
+
+  const succ = new Map<string, { to: string; count: number }[]>();
+  for (const e of graph.edges) {
+    const list = succ.get(e.from) ?? [];
+    list.push({ to: e.to, count: e.count });
+    succ.set(e.from, list);
+  }
+  for (const list of succ.values()) {
+    list.sort((a, b) => b.count - a.count || a.to.localeCompare(b.to));
+  }
+
+  const visited = new Set<string>();
+  const stack = new Set<string>();
+  const pre: string[] = [];
+  const back = new Set<string>();
+
+  const visit = (u: string, record: boolean) => {
+    visited.add(u);
+    if (record) pre.push(u);
+    stack.add(u);
+    for (const { to } of succ.get(u) ?? []) {
+      if (stack.has(to)) back.add(edgeId(u, to));
+      else if (!visited.has(to)) visit(to, record);
+    }
+    stack.delete(u);
+  };
+
+  if (start !== undefined) visit(start, true);
+  const reached = new Set(pre);
+  // Edges out of unreachable states still get their back edges classified.
+  for (const n of names) if (!visited.has(n)) visit(n, false);
+
+  const final = new Set(graph.states.filter((s) => s.final).map((s) => s.name));
+  const order = [
+    ...pre.filter((n) => !final.has(n)),
+    ...pre.filter((n) => final.has(n)),
+    ...names.filter((n) => !reached.has(n)),
+  ];
+  return { order, back };
+}
+
+export function orderStates(graph: WorkflowGraph): string[] {
+  return walk(graph).order;
+}
+
+export function isFixLoop(graph: WorkflowGraph, from: string, to: string): boolean {
+  return from === to || walk(graph).back.has(edgeId(from, to));
+}
