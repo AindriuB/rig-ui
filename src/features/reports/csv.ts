@@ -85,9 +85,20 @@ export function buildRows(
   });
 }
 
+/** Neutralise spreadsheet formulas: only strings are touched, numbers pass through. */
+const safe = (v: unknown): unknown =>
+  typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+
 export const csvOf = (rows: readonly TaskRow[]): string =>
   toCsv(
-    rows.map((r) => ({ ...r.values, ticketUrl: r.ticketUrl, prUrl: r.prUrl })),
+    rows.map((r) =>
+      Object.fromEntries(
+        Object.entries({ ...r.values, ticketUrl: r.ticketUrl, prUrl: r.prUrl }).map(([k, v]) => [
+          k,
+          safe(v),
+        ]),
+      ),
+    ),
     CSV_COLUMNS,
   );
 

@@ -312,6 +312,36 @@ describe('CSV', () => {
     expect(parsed[1]![14]).toMatch(/Z$/);
   });
 
+  it('AC1-AC3 neutralises formula triggers in text cells only', () => {
+    const mk = (over: Partial<TaskSummary>) =>
+      buildRows(
+        useStore.getState(),
+        [{ ...tasksFixture[0]!, ...over }],
+        config,
+        new Date(FIXTURE_NOW),
+      );
+    const title = '=HYPERLINK("http://x","y")';
+    expect(parseCsv(csvOf(mk({ title })))[1]![3]).toBe(`'${title}`);
+    for (const t of ['+1', '-1', '@x', '\tx', '\rx']) {
+      const p = parseCsv(csvOf(mk({ title: t, slug: t, external: `jira:${t}` })))[1]!;
+      expect(p[3]).toBe(`'${t}`);
+      expect(p[2]).toBe(`'${t}`);
+      expect(p[7]).toBe(`'${t}`);
+    }
+    for (const t of ['a=b', 'a+b', 'x-1', '']) {
+      expect(parseCsv(csvOf(mk({ title: t })))[1]![3]).toBe(t);
+    }
+  });
+
+  it('AC4 negative numbers are not prefixed', () => {
+    const rows = buildRows(useStore.getState(), [tasksFixture[0]!], config, new Date(FIXTURE_NOW));
+    rows[0]!.values.rounds = -1;
+    rows[0]!.values.openFindings = -2;
+    rows[0]!.values.timeInState = -3;
+    const p = parseCsv(csvOf(rows))[1]!;
+    expect(p.slice(11, 14)).toEqual(['-1', '-2', '-3']);
+  });
+
   it('AC6 filenames follow the pattern', () => {
     const d = new Date(2026, 10, 30, 9, 5);
     expect(csvFilename(d)).toBe('rig-ui-tasks-20261130-0905.csv');
