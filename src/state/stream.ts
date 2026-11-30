@@ -113,7 +113,10 @@ function connect(): void {
       w();
       return;
     }
-    if (cursor === null && reloadHook) {
+    // Decide from the live state at open time, not the cursor at creation:
+    // a browser auto-reconnect keeps this source after frames moved the store.
+    const live = useStore.getState().cursor ?? (buffering ? lastBufferedCursor() : null);
+    if (live === null && reloadHook) {
       buffering = true;
       buffer = [];
       reloadHook();

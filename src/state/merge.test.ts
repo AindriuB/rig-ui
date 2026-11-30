@@ -380,6 +380,21 @@ describe('stream/store merge', () => {
     expect(emits.map((e) => e.cursor)).toEqual(['c1', 'c2']);
   });
 
+  it('a browser auto-reconnect after load with a cursor set does not reload (f-1ymn)', async () => {
+    await ready([mk('t', 'planned')]);
+    expect(store().cursor).toBeNull();
+    es().frame('c1', tr('t', 2, 'planned', 'implementing'));
+    expect(store().cursor).toBe('c1');
+    const before = tasksSent();
+    es().fail(false); // readyState CONNECTING: the browser retries the same source
+    es().open();
+    await flush();
+    expect(tasksSent()).toBe(before);
+    es().frame('c2', tr('t', 3, 'implementing', 'reviewed', T2));
+    expect(store().tasks.get(taskKey(repo, 't'))!.state).toBe('reviewed');
+    expect(emits.map((e) => e.cursor)).toEqual(['c1', 'c2']);
+  });
+
   it('close mid-load with nothing buffered reopens without a cursor and reloads', async () => {
     const p = bootstrap();
     es().open();
