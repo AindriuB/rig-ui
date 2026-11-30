@@ -1,0 +1,114 @@
+/* rig-ui variables on top of rig-site's tokens.css. Selected by html[data-theme].
+   The :root qualifier raises specificity above tokens.css's
+   :root:not([data-md-color-scheme]) light rule, so the chosen theme always wins. */
+
+html[data-theme='dark']:root {
+  color-scheme: dark;
+  --bg: #15171b;
+  --panel: #1e2127;
+  --panel2: #23272e;
+  --line: #2f343c;
+  --border: #667080;
+  --fg: #e8eaed;
+  --muted: #a4abb6;
+  --accent: #f5a623;
+  --link: #ffc765;
+  --on-accent: #15171b;
+  --code: #101216;
+  --glow: rgba(245, 166, 35, 0.16);
+  --sig-red: #ff6b5e;
+  --sig-amber: #f5a623;
+  --sig-green: #3ecf8e;
+  --s-planned: #a4abb6;
+  --s-implementing: #f5a623;
+  --s-reviewed: #a394ff;
+  --s-verified: #6cc5d9;
+  --s-merged: #3ecf8e;
+  --bad: #ff6b5e;
+}
+
+html[data-theme='light']:root {
+  color-scheme: light;
+  --bg: #f7f6f3;
+  --panel: #ffffff;
+  --panel2: #f1efea;
+  --line: #e0ddd6;
+  --border: #858b95;
+  --fg: #1b1e23;
+  --muted: #4a515b;
+  --accent: #8f5800;
+  --link: #8a5300;
+  --on-accent: #ffffff;
+  --code: #eceae5;
+  --glow: rgba(143, 88, 0, 0.12);
+  --sig-red: #c9372c;
+  --sig-amber: #8f5800;
+  --sig-green: #177a4c;
+  --s-planned: #4a515b;
+  --s-implementing: #8f5800;
+  --s-reviewed: #5b49c9;
+  --s-verified: #1f7f93;
+  --s-merged: #177a4c;
+  --bad: #c9372c;
+}
+
+:root {
+  --radius-card: 8px;
+  --radius-button: 6px;
+  --focus-ring: 2px solid var(--accent);
+  --focus-offset: 2px;
+  --font-sans: var(--rig-font-sans);
+  --font-mono: var(--rig-font-mono);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+a {
+  color: var(--link);
+}
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
