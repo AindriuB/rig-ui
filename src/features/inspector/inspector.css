@@ -1,0 +1,97 @@
+.insp {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+  height: 100%;
+  box-sizing: border-box;
+}
+.insp h3 {
+  font-size: 14px;
+  margin: 0;
+  font-weight: 600;
+  text-wrap: balance;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.insp-hint {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0;
+}
+.insp-kv {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 6px 10px;
+  align-items: center;
+  margin: 0;
+}
+.insp-kv dt {
+  color: var(--muted);
+}
+.insp-kv dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.insp-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.insp-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 4px 6px;
+  border-radius: 5px;
+  align-items: center;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.insp-row:hover {
+  background: var(--panel2);
+}
+.insp-row .insp-age {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+.insp-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.insp-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.insp h4 {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.insp-item {
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.insp-meta {
+  color: var(--muted);
+  font-size: 11px;
+}

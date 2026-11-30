@@ -1,0 +1,198 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { api } from '../../api/client';
+import type { TaskDetail, TaskSummary } from '../../api/types';
+import { resetStore, tasksInState, useStore } from '../../state';
+import { InspectorPanel } from '.';
+
+const NOW = Date.parse('2026-11-30T12:00:00.000Z');
+const ago = (m: number) => new Date(NOW - m * 60_000).toISOString();
+
+function task(id: string, over: Partial<TaskSummary> = {}): TaskSummary {
+  return {
+    id,
+    repo: 'r',
+    short: `s-${id}`,
+    slug: id,
+    title: `Title ${id}`,
+    state: 'implementing',
+    previous: null,
+    workflow: { name: 'default', version: 3 },
+    parent: null,
+    external: null,
+    openFindings: 2,
+    openBlocking: 1,
+    rounds: 4,
+    developers: ['ada', 'ben'],
+    created: ago(600),
+    updated: ago(30),
+    ingestedAt: ago(30),
+    href: '',
+    ...over,
+  };
+}
+
+function load(...ts: TaskSummary[]) {
+  useStore.setState({
+    tasks: new Map(ts.map((t) => [`${t.repo}/${t.id}`, t])),
+    stateSince: new Map(ts.map((t, i) => [`${t.repo}/${t.id}`, ago(10 + i * 100)])),
+  });
+}
+
+const detail = (t: TaskSummary, over: Partial<TaskDetail> = {}): TaskDetail => ({
+  ...t,
+  findings: [],
+  notes: [],
+  children: [],
+  ...over,
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+  vi.setSystemTime(NOW);
+  resetStore();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('InspectorPanel', () => {
+  it('AC1 shows the hint with no selection', () => {
+    render(<InspectorPanel />);
+    expect(screen.getByText('Click a state or a task')).toBeInTheDocument();
+  });
+
+  it('AC2 lists a state oldest wait first and selects on click', () => {
+    load(task('a'), task('b'), task('c', { state: 'planned' }));
+    useStore.getState().setSelection({ kind: 'state', workflow: 'default', state: 'implementing' });
+    render(<InspectorPanel />);
+    const rows = screen.getAllByRole('button');
+    expect(rows).toHaveLength(2);
+    // b has been in state longer (110m) than a (10m).
+    expect(rows[0]).toHaveTextContent('Title b');
+    expect(rows[1]).toHaveTextContent('Title a');
+    expect(rows[0]).toHaveTextContent('1h 50m');
+    fireEvent.click(rows[0]!);
+    expect(useStore.getState().selection).toEqual({ kind: 'task', key: 'r/b' });
+  });
+
+  it('AC2 rows match tasksInState and show ticket key or short', () => {
+    load(task('a', { external: 'jira:PROJ-9' }), task('b'));
+    useStore.getState().setSelection({ kind: 'state', workflow: 'default', state: 'implementing' });
+    render(<InspectorPanel />);
+    const want = tasksInState(useStore.getState(), 'default', 'implementing').map((t) => t.id);
+    const rows = screen.getAllByRole('button');
+    expect(rows.map((r) => r.textContent)).toEqual(
+      want.map((id) => expect.stringContaining(`Title ${id}`)),
+    );
+    expect(screen.getByText('PROJ-9')).toBeInTheDocument();
+    expect(screen.getByText('s-b')).toBeInTheDocument();
+  });
+
+  it('AC3 shows every row, chips, and Open run', async () => {
+    const t = task('a', { external: 'jira:PROJ-1', pr: { number: 7 }, parent: 'p' });
+    load(t);
+    vi.spyOn(api, 'getTask').mockResolvedValue(detail(t, { children: [task('k')] }));
+    useStore.getState().setSelection({ kind: 'task', key: 'r/a' });
+    const openRun = vi.spyOn(useStore.getState(), 'openRun');
+    useStore.setState({ openRun });
+    render(<InspectorPanel />);
+    for (const label of [
+      'Repo',
+      'ID',
+      'State',
+      'Workflow',
+      'Owner',
+      'Developers',
+      'Rounds',
+      'Open findings',
+      'Open blocking',
+      'Created',
+      'Updated',
+      'In state',
+    ]) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+    expect(screen.getByText('default v3')).toBeInTheDocument();
+    expect(screen.getByText('PROJ-1')).toHaveAttribute('data-link', 'tracker');
+    expect(screen.getByText('#7')).toHaveAttribute('data-link', 'pr');
+    expect(screen.getByText('p')).toBeInTheDocument();
+    await screen.findByText('s-k');
+    fireEvent.click(screen.getByText('s-k'));
+    expect(useStore.getState().selection).toEqual({ kind: 'task', key: 'r/k' });
+    useStore.getState().setSelection({ kind: 'task', key: 'r/a' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Open run' }));
+    expect(openRun).toHaveBeenCalledWith('r/a');
+  });
+
+  it('AC3 no PR chip without pr', () => {
+    load(task('a'));
+    vi.spyOn(api, 'getTask').mockReturnValue(new Promise(() => {}));
+    useStore.getState().setSelection({ kind: 'task', key: 'r/a' });
+    render(<InspectorPanel />);
+    expect(document.querySelector('[data-link="pr"]')).toBeNull();
+  });
+
+  it('AC3 store changes re-render without refetching', () => {
+    load(task('a'));
+    const spy = vi.spyOn(api, 'getTask').mockReturnValue(new Promise(() => {}));
+    useStore.getState().setSelection({ kind: 'task', key: 'r/a' });
+    render(<InspectorPanel />);
+    act(() => load(task('a', { title: 'Renamed' })));
+    expect(screen.getByText('Renamed')).toBeInTheDocument();
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('AC4 renders findings and notes as text', async () => {
+    const t = task('a');
+    load(t);
+    vi.spyOn(api, 'getTask').mockResolvedValue(
+      detail(t, {
+        findings: [
+          { summary: 'Null deref <b>bold</b>', severity: 'high', status: 'open', path: 'x.ts' },
+          'plain <b>str</b>',
+          7,
+          { other: 1 },
+        ],
+        notes: [{ text: 'a note', status: 'ok' }],
+      }),
+    );
+    useStore.getState().setSelection({ kind: 'task', key: 'r/a' });
+    const { container } = render(<InspectorPanel />);
+    expect(await screen.findByText('Null deref <b>bold</b>')).toBeInTheDocument();
+    expect(screen.getByText(/high · open · x\.ts/)).toBeInTheDocument();
+    expect(screen.getByText(/plain <b>str<\/b>/)).toBeInTheDocument();
+    expect(screen.getByText('7')).toBeInTheDocument();
+    expect(screen.getByText('{"other":1}')).toBeInTheDocument();
+    expect(screen.getByText('a note')).toBeInTheDocument();
+    expect(container.querySelector('b')).toBeNull();
+  });
+
+  it('AC5 a late response for a previous selection is never shown', async () => {
+    const a = task('a');
+    const b = task('b');
+    load(a, b);
+    let resolveA!: (d: TaskDetail) => void;
+    vi.spyOn(api, 'getTask').mockImplementation((id) =>
+      id === 'a'
+        ? new Promise<TaskDetail>((r) => (resolveA = r))
+        : Promise.resolve(detail(b, { notes: [{ text: 'note for b' }] })),
+    );
+    useStore.getState().setSelection({ kind: 'task', key: 'r/a' });
+    render(<InspectorPanel />);
+    act(() => useStore.getState().setSelection({ kind: 'task', key: 'r/b' }));
+    expect(await screen.findByText('note for b')).toBeInTheDocument();
+    await act(async () => resolveA(detail(a, { notes: [{ text: 'late note for a' }] })));
+    expect(screen.queryByText('late note for a')).toBeNull();
+    expect(screen.getByText('Title b')).toBeInTheDocument();
+  });
+
+  it('shows a fetch failure as no detail, keeping the summary', async () => {
+    load(task('a'));
+    vi.spyOn(api, 'getTask').mockRejectedValue(new Error('boom'));
+    useStore.getState().setSelection({ kind: 'task', key: 'r/a' });
+    render(<InspectorPanel />);
+    await waitFor(() => expect(api.getTask).toHaveBeenCalled());
+    expect(screen.getByText('Title a')).toBeInTheDocument();
+  });
+});
