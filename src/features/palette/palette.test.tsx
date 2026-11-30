@@ -66,6 +66,57 @@ describe('searchItems', () => {
     }
   });
 
+  it('finds a task by a strict title fragment that matches no short, id, slug or ticket', () => {
+    const t = {
+      ...tasksFixture[0]!,
+      id: 'aa-1',
+      short: 'aa-1',
+      slug: 'aa-slug',
+      title: 'Quux frobnicate widget',
+      external: 'jira:AA-9',
+    };
+    const m = new Map<TaskKey, TaskSummary>([[taskKey(t.repo, t.id), t]]);
+    const items = searchItems('frobnicate', { ...source, tasks: m });
+    expect(items).toEqual([expect.objectContaining({ kind: 'task', key: taskKey(t.repo, t.id) })]);
+  });
+
+  it('orders a query that hits all five groups as Tasks, Tickets, Repos, Developers, Teams', () => {
+    const t = {
+      ...tasksFixture[0]!,
+      id: 'zq-1',
+      short: 'zq-1',
+      slug: 'zq-slug',
+      title: 'zq title',
+      external: 'jira:ZQ-7',
+    };
+    const t2 = {
+      ...t,
+      id: 'other',
+      short: 'other',
+      slug: 'other',
+      title: 'other',
+      external: 'jira:ZQ-8',
+    };
+    const m = new Map<TaskKey, TaskSummary>([
+      [taskKey(t.repo, t.id), t],
+      [taskKey(t2.repo, t2.id), t2],
+    ]);
+    const items = searchItems('zq', {
+      tasks: m,
+      repos: [{ ...reposFixture[0]!, key: 'zq-repo' }],
+      developers: [{ ...developersFixture[0]!, subject: 'zq-dev' }],
+      teams: [{ ...teamsFixture[0]!, name: 'zq-team' }],
+    });
+    expect(items.map((i) => i.group)).toEqual([
+      'Tasks',
+      'Tickets',
+      'Tickets',
+      'Repos',
+      'Developers',
+      'Teams',
+    ]);
+  });
+
   it('ranks exact short before substring matches in Tasks', () => {
     const t = tasksFixture[0]!;
     const longer = {
