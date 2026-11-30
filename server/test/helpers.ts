@@ -7,6 +7,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildApp } from '../src/app.ts';
+import type { AppOptions } from '../src/app.ts';
 import type { Config } from '../src/config.ts';
 import type { FastifyInstance } from 'fastify';
 
@@ -216,7 +217,7 @@ export interface Harness {
   close(): Promise<void>;
 }
 
-export async function startHarness(over: Partial<Config> = {}, logger?: Writable): Promise<Harness> {
+export async function startHarness(over: Partial<Config> = {}, logger?: Writable, appOpts: Omit<AppOptions, 'logger'> = {}): Promise<Harness> {
   const issuer = await new MockIssuer().start();
   const righq = await new MockRigHq().start();
   const config: Config = {
@@ -230,9 +231,11 @@ export async function startHarness(over: Partial<Config> = {}, logger?: Writable
     staticDir: makeStaticDir(),
     cookieSecure: false,
     appVersion: 'test',
+    sessionIdleTtlSeconds: 2592000,
+    loginFlowMax: 1000,
     ...over,
   };
-  const app = await buildApp(config, { logger: logger ?? false });
+  const app = await buildApp(config, { logger: logger ?? false, ...appOpts });
   await app.listen({ port: 0, host: '127.0.0.1' });
   const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
   // The redirect URI only needs to be consistent with the callback URL the BFF reconstructs.

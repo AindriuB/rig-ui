@@ -13,6 +13,8 @@ export interface Config {
   staticDir: string;
   cookieSecure: boolean;
   appVersion: string;
+  sessionIdleTtlSeconds: number;
+  loginFlowMax: number;
 }
 
 export class ConfigError extends Error {
@@ -38,6 +40,15 @@ function bool(env: Env, name: string, def: boolean): boolean {
   if (v === 'true') return true;
   if (v === 'false') return false;
   throw new ConfigError(name, `must be "true" or "false", got "${v}"`);
+}
+
+function posInt(env: Env, name: string, def: number): number {
+  const raw = env[name]?.trim();
+  if (raw === undefined || raw === '') return def;
+  if (!/^[0-9]+$/.test(raw) || !Number.isSafeInteger(Number(raw)) || Number(raw) < 1) {
+    throw new ConfigError(name, `must be a positive integer, got "${raw}"`);
+  }
+  return Number(raw);
 }
 
 function url(name: string, value: string): string {
@@ -73,5 +84,7 @@ export function loadConfig(env: Env = process.env): Config {
     staticDir: env.STATIC_DIR?.trim() ? resolve(env.STATIC_DIR.trim()) : defaultStatic,
     cookieSecure: bool(env, 'COOKIE_SECURE', true),
     appVersion: env.APP_VERSION?.trim() || 'dev',
+    sessionIdleTtlSeconds: posInt(env, 'SESSION_IDLE_TTL_SECONDS', 2592000),
+    loginFlowMax: posInt(env, 'LOGIN_FLOW_MAX', 1000),
   };
 }

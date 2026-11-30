@@ -175,18 +175,20 @@ describe('/api proxy (AC3, AC4)', () => {
 describe('token refresh (AC5, AC6)', () => {
   it('refreshes once for five concurrent requests and stores the rotated token', async () => {
     h = await startHarness();
-    h.issuer.expiresIn = 10; // inside the 30s skew
+    h.issuer.expiresIn = 10; // inside the 30s skew, and again after each refresh
     const c = new Client(h);
     await c.login();
-    h.issuer.expiresIn = 3600;
     h.issuer.refreshDelayMs = 100;
     const rs = await Promise.all(Array.from({ length: 5 }, () => c.fetch('/api/v1/tasks?repo=a')));
     expect(rs.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
     expect(h.issuer.refreshCalls).toBe(1);
     expect(h.righq.requests.every((r) => r.headers.authorization === 'Bearer access-2')).toBe(true);
-    // The rotated refresh token is stored: a later expiry refreshes again successfully.
-    expect((await c.fetch('/api/v1/tasks?repo=a')).status).toBe(200);
-    expect(h.issuer.refreshCalls).toBe(1);
+    // The rotated refresh token is stored: the spent one is rejected by the mock,
+    // so a second refresh only succeeds if the new token was kept.
+    const again = await c.fetch('/api/v1/tasks?repo=a');
+    expect(again.status).toBe(200);
+    expect(h.issuer.refreshCalls).toBe(2);
+    expect(h.righq.requests.at(-1)!.headers.authorization).toBe('Bearer access-3');
   });
 
   it('does not refresh while the token is comfortably valid', async () => {
@@ -331,6 +333,15 @@ describe('configuration (AC10)', () => {
       scopes: 'openid profile offline_access rig.read',
     });
     expect(c.clientSecret).toBeUndefined();
+    expect(c.sessionIdleTtlSeconds).toBe(2592000);
+    expect(c.loginFlowMax).toBe(1000);
+  });
+
+  it.each(['SESSION_IDLE_TTL_SECONDS', 'LOGIN_FLOW_MAX'])('rejects a non-positive-integer %s naming it', (name) => {
+    for (const bad of ['0', '-5', '1.5', 'abc', '10s']) {
+      expect(() => loadConfig({ ...ok, [name]: bad })).toThrow(name);
+    }
+    expect(() => loadConfig({ ...ok, [name]: '7' })).not.toThrow();
   });
 
   it('exits non-zero naming RIGHQ_URL when the process starts without it', async () => {
@@ -377,5 +388,60 @@ describe('lazy issuer discovery (AC12, AC13)', () => {
     const all = log.lines.join('');
     expect(all).not.toMatch(SECRETS);
     expect(all).not.toContain('code=');
+  });
+});
+
+describe('bounded in-memory state (AC14, AC15)', () => {
+  const DAY = 86_400_000;
+
+  it('expires an idle session, restarts the idle period on each request, and sweeps untouched ones', async () => {
+    let t = 1_000_000;
+    h = await startHarness({ sessionIdleTtlSeconds: 30 * 86400 }, undefined, { now: () => t, sweepIntervalMs: 20 });
+    const c = new Client(h);
+    await c.login();
+    t += 29 * DAY;
+    expect((await c.fetch('/auth/me')).status).toBe(200); // restarts the idle period
+    t += 29 * DAY; // 58 days since login, 29 since the last request
+    expect((await c.fetch('/auth/me')).status).toBe(200);
+    t += 31 * DAY;
+    const gone = await c.fetch('/auth/me');
+    expect(gone.status).toBe(401);
+    expect((await gone.json()).code).toBe('NO_SESSION');
+    expect(h.app.bounds().sessions).toBe(0);
+
+    // a second session that no request touches is removed by the sweep
+    const d = new Client(h);
+    await d.login();
+    expect(h.app.bounds().sessions).toBe(1);
+    t += 31 * DAY;
+    await vi_waitFor(() => h!.app.bounds().sessions === 0);
+  });
+
+  it('expires flows after 10 minutes and the sweep removes them', async () => {
+    let t = 1_000_000;
+    h = await startHarness({}, undefined, { now: () => t, sweepIntervalMs: 20 });
+    const c = new Client(h);
+    const start = await c.fetch('/auth/login');
+    const { code, state } = h.issuer.issueCode(start.headers.get('location')!);
+    expect(h.app.bounds().flows).toBe(1);
+    t += 11 * 60_000;
+    await vi_waitFor(() => h!.app.bounds().flows === 0);
+    expect((await c.fetch(`/auth/callback?code=${code}&state=${state}`)).status).toBe(400);
+  });
+
+  it('caps pending flows at LOGIN_FLOW_MAX, evicting the oldest', async () => {
+    h = await startHarness({ loginFlowMax: 2 });
+    const a = new Client(h);
+    const b = new Client(h);
+    const c = new Client(h);
+    const sa = await a.fetch('/auth/login');
+    const sb = await b.fetch('/auth/login');
+    const sc = await c.fetch('/auth/login');
+    expect(h.app.bounds().flows).toBe(2);
+    const ia = h.issuer.issueCode(sa.headers.get('location')!);
+    const ic = h.issuer.issueCode(sc.headers.get('location')!);
+    expect((await a.fetch(`/auth/callback?code=${ia.code}&state=${ia.state}`)).status).toBe(400);
+    expect((await c.fetch(`/auth/callback?code=${ic.code}&state=${ic.state}`)).status).toBe(302);
+    expect(sb.status).toBe(302);
   });
 });

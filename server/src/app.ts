@@ -17,11 +17,13 @@ const SESSION_COOKIE = 'rigui_sid';
 const FLOW_COOKIE = 'rigui_flow';
 const REFRESH_SKEW_MS = 30_000;
 const FLOW_TTL_MS = 10 * 60_000;
+const SWEEP_INTERVAL_MS = 60_000;
 
 interface Session {
   accessToken: string;
   refreshToken?: string;
   expiresAt: number;
+  lastSeen: number;
   subject: string;
   name: string;
   refreshing?: Promise<void>;
@@ -37,6 +39,17 @@ interface Flow {
 export interface AppOptions {
   /** true for default logging, false for none, or a destination stream (tests). */
   logger?: boolean | Writable;
+  /** Clock in ms; injectable so tests need not wait. */
+  now?: () => number;
+  /** Period of the expiry sweep in ms (default 60s). */
+  sweepIntervalMs?: number;
+}
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    /** Sizes of the in-memory maps (for tests and diagnostics). */
+    bounds(): { sessions: number; flows: number };
+  }
 }
 
 class AuthUnavailable extends Error {}
@@ -60,6 +73,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
     forceCloseConnections: true,
   });
 
+  const now = opts.now ?? Date.now;
   const sessions = new Map<string, Session>();
   const flows = new Map<string, Flow>();
   let oidcConfig: oidc.Configuration | undefined;
@@ -105,10 +119,18 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
 
   const redirectUri = () => `${config.publicUrl}/auth/callback`;
 
-  function sweepFlows() {
-    const now = Date.now();
-    for (const [k, f] of flows) if (now - f.created > FLOW_TTL_MS) flows.delete(k);
+  const idleMs = config.sessionIdleTtlSeconds * 1000;
+
+  function sweep() {
+    const t = now();
+    for (const [k, f] of flows) if (t - f.created > FLOW_TTL_MS) flows.delete(k);
+    for (const [k, s] of sessions) if (t - s.lastSeen > idleMs) sessions.delete(k);
   }
+
+  const sweeper = setInterval(sweep, opts.sweepIntervalMs ?? SWEEP_INTERVAL_MS);
+  sweeper.unref();
+  app.addHook('onClose', async () => clearInterval(sweeper));
+  app.decorate('bounds', () => ({ sessions: sessions.size, flows: flows.size }));
 
   function safeReturnTo(v: unknown): string {
     if (typeof v !== 'string') return '/';
@@ -134,7 +156,9 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
     } catch {
       return problem(reply, 503, 'AUTH_UNAVAILABLE', 'Sign-in is unavailable');
     }
-    sweepFlows();
+    sweep();
+    // Evict the oldest pending flows (Map keeps insertion order) to make room.
+    while (flows.size >= config.loginFlowMax) flows.delete(flows.keys().next().value!);
     const verifier = oidc.randomPKCECodeVerifier();
     const state = oidc.randomState();
     const nonce = oidc.randomNonce();
@@ -142,7 +166,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
       verifier,
       nonce,
       returnTo: safeReturnTo((req.query as Record<string, unknown>).returnTo),
-      created: Date.now(),
+      created: now(),
     });
     const target = oidc.buildAuthorizationUrl(cfg, {
       redirect_uri: redirectUri(),
@@ -166,7 +190,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
     }
     flows.delete(state);
     reply.clearCookie(FLOW_COOKIE, { path: '/' });
-    if (Date.now() - flow.created > FLOW_TTL_MS) {
+    if (now() - flow.created > FLOW_TTL_MS) {
       return problem(reply, 400, 'INVALID_STATE', 'Sign-in expired');
     }
     if (q.error) return problem(reply, 400, 'AUTH_DENIED', 'Sign-in was not completed');
@@ -199,6 +223,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token,
       expiresAt: expiresIn === undefined ? Infinity : Date.now() + expiresIn * 1000,
+      lastSeen: now(),
       subject,
       name: String(claims.name ?? claims.preferred_username ?? subject),
     });
@@ -209,7 +234,14 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
   const sessionOf = (req: FastifyRequest): { id: string; session: Session } | undefined => {
     const id = req.cookies[SESSION_COOKIE];
     const session = id ? sessions.get(id) : undefined;
-    return id && session ? { id, session } : undefined;
+    if (!id || !session) return undefined;
+    const t = now();
+    if (t - session.lastSeen > idleMs) {
+      sessions.delete(id);
+      return undefined;
+    }
+    session.lastSeen = t;
+    return { id, session };
   };
 
   app.get('/auth/me', async (req, reply) => {
