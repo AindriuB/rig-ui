@@ -6,6 +6,7 @@ import { feedFixture } from '../../src/api/fixtures';
 import type { FeedItem } from '../../src/api/types';
 import type { RecordedRequest } from './mock-righq';
 
+export * from '../../src/api/fixtures';
 export { expect };
 export type { FeedItem, RecordedRequest };
 

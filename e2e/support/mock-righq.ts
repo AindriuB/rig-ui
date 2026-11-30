@@ -71,16 +71,57 @@ export async function startMockRigHq(): Promise<MockRigHq> {
   };
   const frame = (e: LogEntry) => `id: ${e.cursor}\ndata: ${JSON.stringify(e.item)}\n\n`;
 
+  const cursorError = (res: ServerResponse, what: string) =>
+    problem(res, 400, 'INVALID_CURSOR', `${what} is not a valid cursor`);
+
+  /** limit in 1..max (decimal integer), else undefined after answering 400. */
+  function parseLimit(
+    res: ServerResponse,
+    q: URLSearchParams,
+    dflt: number,
+    max: number,
+  ): number | undefined {
+    const raw = q.get('limit');
+    if (raw === null) return dflt;
+    const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
+    if (!(n >= 1 && n <= max)) {
+      problem(res, 400, 'INVALID_PARAMETER', `limit must be between 1 and ${max}`);
+      return undefined;
+    }
+    return n;
+  }
+
+  /** Offset-cursor paging; answers the error itself and returns undefined on a bad input. */
   function page<T>(
+    res: ServerResponse,
     all: T[],
     q: URLSearchParams,
-    defaultLimit = 50,
-  ): { items: T[]; next: string | null } {
-    const limit = Math.max(1, Math.min(500, Number(q.get('limit')) || defaultLimit));
-    const offset = Math.max(0, Number(q.get('cursor')) || 0);
-    const items = all.slice(offset, offset + limit);
-    return { items, next: offset + limit < all.length ? String(offset + limit) : null };
+    dflt: number,
+    max: number,
+  ): { items: T[]; next: string | null } | undefined {
+    const limit = parseLimit(res, q, dflt, max);
+    if (limit === undefined) return undefined;
+    const raw = q.get('cursor');
+    if (raw !== null && !/^\d+$/.test(raw)) {
+      cursorError(res, 'cursor');
+      return undefined;
+    }
+    const offset = raw === null ? 0 : Number(raw);
+    return {
+      items: all.slice(offset, offset + limit),
+      next: offset + limit < all.length ? String(offset + limit) : null,
+    };
   }
+
+  /** Unpaged lists reject every query parameter. Returns true when it answered. */
+  function rejectParams(res: ServerResponse, q: URLSearchParams): boolean {
+    const [first] = [...q.keys()];
+    if (first === undefined) return false;
+    problem(res, 400, 'UNKNOWN_PARAMETER', `unknown query parameter ${first}`);
+    return true;
+  }
+
+  const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
   function tasks(q: URLSearchParams): TaskSummary[] {
     const states = q.getAll('state').flatMap((s) => s.split(','));
@@ -89,25 +130,29 @@ export async function startMockRigHq(): Promise<MockRigHq> {
     const dev = q.get('developer');
     const external = q.get('external');
     const teamRepos = team ? new Set(teamsFixture.find((t) => t.name === team)?.repos ?? []) : null;
-    return tasksFixture.filter(
-      (t) =>
-        (!repo || t.repo === repo) &&
-        (!states.length || states.includes(t.state)) &&
-        (!teamRepos || teamRepos.has(t.repo)) &&
-        (!dev || t.developers.includes(dev)) &&
-        (!external || t.external === external),
-    );
+    return [...tasksFixture]
+      .sort((a, b) => cmp(b.updated, a.updated) || cmp(a.repo, b.repo) || cmp(a.id, b.id))
+      .filter(
+        (t) =>
+          (!repo || t.repo === repo) &&
+          (!states.length || states.includes(t.state)) &&
+          (!teamRepos || teamRepos.has(t.repo)) &&
+          (!dev || t.developers.includes(dev)) &&
+          (!external || t.external === external),
+      );
   }
 
   function openStream(req: IncomingMessage, res: ServerResponse, q: URLSearchParams) {
+    // Last-Event-ID wins over since; neither starts at the head and replays nothing.
+    const header = req.headers['last-event-id'];
+    const raw = typeof header === 'string' && header !== '' ? header : q.get('since');
+    if (raw !== null && !/^\d+$/.test(raw)) return cursorError(res, 'resume cursor');
+    const from = raw === null ? head() : Number(raw);
     res.writeHead(200, {
       'content-type': 'text/event-stream',
       'cache-control': 'no-cache',
       connection: 'keep-alive',
     });
-    const raw = q.get('since') ?? (req.headers['last-event-id'] as string | undefined);
-    // With neither, start at the head and replay nothing.
-    const from = raw === undefined || raw === '' ? head() : Number(raw) || 0;
     res.write(': open\n\n');
     for (const e of state.log) if (e.cursor > from) res.write(frame(e));
     streams.add(res);
@@ -184,24 +229,41 @@ export async function startMockRigHq(): Promise<MockRigHq> {
       }
       const q = url.searchParams;
       if (path === '/healthz') return json(res, 200, { status: 'ok', version: '0.0.0-e2e' });
-      if (path === '/v1/developers') return json(res, 200, { items: developersFixture });
-      if (path === '/v1/repos') return json(res, 200, { items: reposFixture });
-      if (path === '/v1/teams') return json(res, 200, { items: teamsFixture });
-      if (path === '/v1/workflows') return json(res, 200, { items: workflowsFixture });
+      const unpaged: Record<string, unknown[]> = {
+        '/v1/developers': developersFixture,
+        '/v1/repos': reposFixture,
+        '/v1/teams': teamsFixture,
+      };
+      if (unpaged[path]) {
+        if (rejectParams(res, q)) return;
+        return json(res, 200, { items: unpaged[path] });
+      }
+      if (path === '/v1/workflows') {
+        const sorted = [...workflowsFixture].sort((a, b) => cmp(a.name, b.name));
+        return json(res, 200, { items: sorted });
+      }
       if (path === '/v1/summary') return json(res, 200, summaryFixture);
       if (path === '/v1/metrics/flow') return json(res, 200, flowMetricsFixture);
       if (path === '/v1/metrics/flow/states') return json(res, 200, flowStatesFixture);
-      if (path === '/v1/tasks') return json(res, 200, page(tasks(q), q));
+      if (path === '/v1/tasks') {
+        const p = page(res, tasks(q), q, 50, 200);
+        return p && json(res, 200, p);
+      }
       if (path === '/v1/events/stream') return openStream(req, res, q);
       if (path === '/v1/events') {
-        const since = Number(q.get('since')) || 0;
-        const newestFirst = state.log.filter((e) => e.cursor > since).reverse();
+        const limit = parseLimit(res, q, 100, 1000);
+        if (limit === undefined) return;
+        const raw = q.get('since');
+        if (raw !== null && !/^\d+$/.test(raw)) return cursorError(res, 'since');
+        const since = raw === null ? 0 : Number(raw);
         const kinds = q.getAll('kind').flatMap((k) => k.split(','));
-        const shown = newestFirst.filter((e) => !kinds.length || kinds.includes(e.item.event.kind));
-        const limit = Math.max(1, Math.min(500, Number(q.get('limit')) || 50));
+        const shown = state.log
+          .filter((e) => e.cursor > since)
+          .filter((e) => !kinds.length || kinds.includes(e.item.event.kind))
+          .slice(0, limit);
         return json(res, 200, {
-          items: shown.slice(0, limit).map((e) => e.item),
-          next: String(head()),
+          items: shown.map((e) => e.item),
+          next: String(shown.length ? shown[shown.length - 1]!.cursor : since),
         });
       }
       const m = /^\/v1\/tasks\/([^/]+)(\/events)?$/.exec(path);
@@ -212,8 +274,11 @@ export async function startMockRigHq(): Promise<MockRigHq> {
         );
         if (!task) return problem(res, 404, 'NOT_FOUND', `no task ${id}`);
         if (m[2]) {
-          const events = (state.taskEvents.get(id) ?? []).map((i) => i.event);
-          return json(res, 200, page(events, q));
+          const events = (state.taskEvents.get(id) ?? [])
+            .map((i) => i.event)
+            .sort((a, b) => a.seq - b.seq || cmp(a.id, b.id));
+          const p = page(res, events, q, 500, 1000);
+          return p && json(res, 200, p);
         }
         return json(res, 200, { ...task, findings: [], notes: [], children: [] });
       }
