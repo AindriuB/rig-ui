@@ -74,6 +74,9 @@ export async function startMockRigHq(): Promise<MockRigHq> {
   const cursorError = (res: ServerResponse, what: string) =>
     problem(res, 400, 'INVALID_CURSOR', `${what} is not a valid cursor`);
 
+  const emptyParam = (res: ServerResponse, name: string) =>
+    problem(res, 400, 'INVALID_PARAMETER', `${name} must not be empty`);
+
   /** limit in 1..max (decimal integer), else undefined after answering 400. */
   function parseLimit(
     res: ServerResponse,
@@ -102,6 +105,10 @@ export async function startMockRigHq(): Promise<MockRigHq> {
     const limit = parseLimit(res, q, dflt, max);
     if (limit === undefined) return undefined;
     const raw = q.get('cursor');
+    if (raw === '') {
+      emptyParam(res, 'cursor');
+      return undefined;
+    }
     if (raw !== null && !/^\d+$/.test(raw)) {
       cursorError(res, 'cursor');
       return undefined;
@@ -144,6 +151,7 @@ export async function startMockRigHq(): Promise<MockRigHq> {
 
   function openStream(req: IncomingMessage, res: ServerResponse, q: URLSearchParams) {
     // Last-Event-ID wins over since; neither starts at the head and replays nothing.
+    if (q.get('since') === '') return emptyParam(res, 'since');
     const header = req.headers['last-event-id'];
     const raw = typeof header === 'string' && header !== '' ? header : q.get('since');
     if (raw !== null && !/^\d+$/.test(raw)) return cursorError(res, 'resume cursor');
@@ -239,7 +247,13 @@ export async function startMockRigHq(): Promise<MockRigHq> {
         return json(res, 200, { items: unpaged[path] });
       }
       if (path === '/v1/workflows') {
-        const sorted = [...workflowsFixture].sort((a, b) => cmp(a.name, b.name));
+        const sorted = [...workflowsFixture]
+          .sort((a, b) => cmp(a.name, b.name))
+          .map((w) => ({
+            ...w,
+            states: [...w.states].sort((a, b) => cmp(a.name, b.name)),
+            edges: [...w.edges].sort((a, b) => cmp(a.from, b.from) || cmp(a.to, b.to)),
+          }));
         return json(res, 200, { items: sorted });
       }
       if (path === '/v1/summary') return json(res, 200, summaryFixture);
@@ -254,6 +268,7 @@ export async function startMockRigHq(): Promise<MockRigHq> {
         const limit = parseLimit(res, q, 100, 1000);
         if (limit === undefined) return;
         const raw = q.get('since');
+        if (raw === '') return emptyParam(res, 'since');
         if (raw !== null && !/^\d+$/.test(raw)) return cursorError(res, 'since');
         const since = raw === null ? 0 : Number(raw);
         const kinds = q.getAll('kind').flatMap((k) => k.split(','));

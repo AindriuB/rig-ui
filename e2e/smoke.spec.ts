@@ -187,6 +187,8 @@ test('AC12 feed and stream errors, and Last-Event-ID replay', async () => {
   await expectProblem('/v1/events?since=c9', 400, 'INVALID_CURSOR');
   await expectProblem('/v1/events?limit=1001', 400, 'INVALID_PARAMETER');
   await expectProblem('/v1/events/stream?since=c9', 400, 'INVALID_CURSOR');
+  await expectProblem('/v1/events?since=', 400, 'INVALID_PARAMETER');
+  await expectProblem('/v1/events/stream?since=', 400, 'INVALID_PARAMETER');
   await expectProblem('/v1/events/stream', 400, 'INVALID_CURSOR', {
     headers: { 'last-event-id': 'c9' },
   });
@@ -220,7 +222,22 @@ test('AC13 unpaged lists and sorted workflows', async () => {
     expect(body.next).toBeUndefined();
     await expectProblem(`${path}?limit=10`, 400, 'UNKNOWN_PARAMETER');
   }
-  const wf = await getPage<{ name: string }>('/v1/workflows');
+  const wf = await getPage<{
+    name: string;
+    states: { name: string }[];
+    edges: { from: string; to: string }[];
+  }>('/v1/workflows');
   const names = wf.items.map((w) => w.name);
   expect(names).toEqual([...names].sort());
+  for (const w of wf.items) {
+    const states = w.states.map((s) => s.name);
+    expect(states, w.name).toEqual([...states].sort());
+    const edges = w.edges.map((e) => `${e.from}\u0000${e.to}`);
+    expect(edges, w.name).toEqual([...edges].sort());
+  }
+});
+
+test('AC14 empty cursors are INVALID_PARAMETER', async () => {
+  await expectProblem('/v1/tasks?cursor=', 400, 'INVALID_PARAMETER');
+  await expectProblem(`/v1/tasks/${tasksFixture[0]!.id}/events?cursor=`, 400, 'INVALID_PARAMETER');
 });
