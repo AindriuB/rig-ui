@@ -91,6 +91,9 @@ describe('stream', () => {
         to: 'reviewed',
         developer: 'cyd',
         at: '2026-11-30T12:00:00Z',
+        cursor: 'c1',
+        seq: 1,
+        eventId: 'e',
       },
     ]);
   });
@@ -139,7 +142,11 @@ describe('stream', () => {
     expect(fetchMock.mock.calls[0]![0]).toBe(`/api/v1/tasks/zz?repo=${task.repo}`);
   });
 
-  it('reconnects with doubling backoff capped at 30s and ?since=cursor', () => {
+  it('reconnects with doubling backoff capped at 30s and ?since=cursor', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) })),
+    );
     store().setPaused(false);
     last().frame('c9', item({ kind: 'note' }));
     const delays: number[] = [];
@@ -149,13 +156,26 @@ describe('stream', () => {
       expect(store().streamStatus).toBe('down');
       let waited = 0;
       while (FakeES.instances.length === n) {
-        vi.advanceTimersByTime(1000);
+        await vi.advanceTimersByTimeAsync(1000);
+        for (let k = 0; k < 5; k++) await Promise.resolve();
         waited += 1000;
       }
       delays.push(waited);
     }
     expect(delays).toEqual([1000, 2000, 4000, 8000, 16000, 30000, 30000]);
     expect(last().url).toBe('/api/v1/events/stream?since=c9');
+    last().onopen?.();
+    expect(store().streamStatus).toBe('live');
+  });
+
+  it('an error while the browser is still retrying creates no new EventSource', () => {
+    store().setPaused(false);
+    const n = FakeES.instances.length;
+    last().readyState = 0;
+    last().onerror?.();
+    vi.advanceTimersByTime(60_000);
+    expect(FakeES.instances).toHaveLength(n);
+    expect(store().streamStatus).toBe('down');
     last().onopen?.();
     expect(store().streamStatus).toBe('live');
   });

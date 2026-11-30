@@ -23,8 +23,11 @@ class FakeES {
   readyState = 0;
   constructor(url: string) {
     FakeES.urls.push(url);
+    queueMicrotask(() => (this.onopen as (() => void) | null)?.());
   }
-  close() {}
+  close() {
+    this.readyState = FakeES.CLOSED;
+  }
 }
 
 interface Opts {
@@ -148,7 +151,26 @@ describe('bootstrap', () => {
     const s = useStore.getState();
     expect(s.loadState).toBe('error');
     expect(s.loadError).toContain('db down');
-    expect(FakeES.urls).toEqual([]);
+    expect(FakeES.urls).toEqual(['/api/v1/events/stream']);
+    expect(useStore.getState().streamStatus).toBe('down');
+  });
+
+  it('errors on a 401 that is not a session code (f-rwgg)', async () => {
+    route({ tasks: () => json({ status: 401, code: 'INVALID_TOKEN', detail: 'bad token' }, 401) });
+    await bootstrap();
+    const s = useStore.getState();
+    expect(s.loadState).toBe('error');
+    expect(s.loadError).toContain('bad token');
+    expect(session.redirect).not.toHaveBeenCalled();
+  });
+
+  it('a second bootstrap closes the first stream before opening its own', async () => {
+    route();
+    await bootstrap();
+    const first = FakeES.urls.length;
+    await bootstrap();
+    expect(FakeES.urls.length).toBe(first + 1);
+    expect(useStore.getState().loadState).toBe('ready');
   });
 
   it('follows the 401 redirect instead of erroring', async () => {

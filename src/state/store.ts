@@ -10,7 +10,7 @@ import type {
   Team,
   WorkflowGraph,
 } from '../api/types';
-import { closeStream, openStream } from './stream';
+import { closeStream, openStream, resetStreamState } from './stream';
 
 export const EVENT_CAP = 500;
 
@@ -53,6 +53,9 @@ export interface TransitionEmit {
   to: string;
   developer: string;
   at: string;
+  cursor: string;
+  seq: number;
+  eventId: string;
 }
 
 export interface AppState {
@@ -183,6 +186,7 @@ export const useStore = create<AppState>()((set) => ({
 
 /** Test helper: back to a pristine store. */
 export function resetStore(): void {
+  resetStreamState();
   useStore.setState({ ...initialData(), ...initialView() });
 }
 
