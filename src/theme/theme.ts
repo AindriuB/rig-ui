@@ -6,7 +6,11 @@ export const THEME_KEY = 'rig-ui.theme';
 
 const listeners = new Set<() => void>();
 
+// Set when storage cannot be written, so read() still follows the choice.
+let memory: Theme | null = null;
+
 function read(): Theme {
+  if (memory) return memory;
   try {
     return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
   } catch {
@@ -26,8 +30,10 @@ function apply(theme: Theme): void {
 function write(theme: Theme): void {
   try {
     localStorage.setItem(THEME_KEY, theme);
+    memory = null;
   } catch {
-    // Storage unavailable: the choice lasts for this page only.
+    // Storage unavailable: keep the choice in memory for this page only.
+    memory = theme;
   }
   apply(theme);
   listeners.forEach((fn) => fn());

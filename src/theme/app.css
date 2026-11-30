@@ -1,6 +1,7 @@
 /* rig-ui variables on top of rig-site's tokens.css. Selected by html[data-theme].
-   The :root qualifier raises specificity above tokens.css's
-   :root:not([data-md-color-scheme]) light rule, so the chosen theme always wins. */
+   tokens.css still sets the --rig-* variables from prefers-color-scheme, and this
+   file does not override them, so pane CSS must use the variables defined here,
+   not the --rig-* colours. */
 
 html[data-theme='dark']:root {
   color-scheme: dark;

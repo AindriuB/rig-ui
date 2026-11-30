@@ -6,3 +6,5 @@ playwright-report
 server
 package-lock.json
 docs
+src/theme/tokens.css
+src/theme/fonts.css

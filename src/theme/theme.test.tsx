@@ -116,3 +116,19 @@ describe('palettes', () => {
     expect(initials('cy.dee.fox@example.com')).toBe('CD');
   });
 });
+
+describe('useTheme with blocked storage', () => {
+  it('keeps the chosen theme in memory when setItem throws', () => {
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const { result } = renderHook(() => useTheme());
+    act(() => result.current.setTheme('light'));
+    expect(result.current.theme).toBe('light');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    act(() => result.current.toggle());
+    expect(result.current.theme).toBe('dark');
+    spy.mockRestore();
+    act(() => result.current.setTheme('dark')); // clears the in-memory fallback
+  });
+});

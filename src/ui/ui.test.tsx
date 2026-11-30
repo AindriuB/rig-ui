@@ -1,6 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Avatar, Button, IconButton, Mark, SignalDots, StateChip } from '.';
-import { developerColour, initials } from '../theme';
+import { act } from '@testing-library/react';
+import { developerColour, initials, stateColour, useTheme } from '../theme';
+
+function css(prop: 'background' | 'color', value: string): string {
+  const el = document.createElement('span');
+  el.style[prop] = value;
+  return el.style[prop];
+}
 
 beforeEach(() => {
   localStorage.clear();
@@ -11,16 +18,33 @@ describe('ui primitives', () => {
     render(<Avatar subject="ann.lee@example.com" />);
     const el = screen.getByTitle('ann.lee@example.com');
     expect(el).toHaveTextContent('AL');
-    expect(el.style.background).not.toBe('');
+    expect(el.style.background).toBe(css('background', developerColour('ann.lee@example.com')));
     expect(initials('ann.lee@example.com')).toBe('AL');
-    expect(developerColour('ann.lee@example.com')).toBeTruthy();
   });
 
   it('StateChip shows the state in its state colour', () => {
     render(<StateChip state="merged" />);
     const el = screen.getByText('merged');
     expect(el).toHaveAttribute('data-state', 'merged');
-    expect(el.style.color).not.toBe('');
+    expect(el.style.color).toBe(css('color', stateColour('merged', 'dark')));
+  });
+
+  it('StateChip follows a theme change', () => {
+    function Probe() {
+      const { setTheme } = useTheme();
+      return <button onClick={() => setTheme('light')}>go light</button>;
+    }
+    render(
+      <>
+        <Probe />
+        <StateChip state="planned" />
+      </>,
+    );
+    const chip = screen.getByText('planned');
+    expect(chip.style.color).toBe(css('color', stateColour('planned', 'dark')));
+    act(() => screen.getByText('go light').click());
+    expect(chip.style.color).toBe(css('color', stateColour('planned', 'light')));
+    expect(stateColour('planned', 'light')).not.toBe(stateColour('planned', 'dark'));
   });
 
   it('SignalDots renders three dots and marks the active one', () => {
