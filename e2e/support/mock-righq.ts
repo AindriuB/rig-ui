@@ -1,0 +1,238 @@
+// Mock rig-hq: GET-only, answers from task 04's fixtures, with a test-only control API.
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import {
+  developersFixture,
+  feedFixture,
+  fixLoopHistoryFixture,
+  flowMetricsFixture,
+  flowStatesFixture,
+  reposFixture,
+  summaryFixture,
+  tasksFixture,
+  teamsFixture,
+  workflowsFixture,
+} from '../../src/api/fixtures';
+import type { FeedItem, TaskSummary } from '../../src/api/types';
+
+export interface RecordedRequest {
+  method: string;
+  path: string;
+  query: Record<string, string | string[]>;
+  bearer: boolean;
+}
+
+interface LogEntry {
+  cursor: number;
+  item: FeedItem;
+}
+
+interface State {
+  /** Oldest first; cursor is the 1-based position. */
+  log: LogEntry[];
+  taskEvents: Map<string, FeedItem[]>;
+  requests: RecordedRequest[];
+  tokens: string[];
+}
+
+const clone = <T>(v: T): T => structuredClone(v);
+
+function initialState(): State {
+  // The feed fixture is newest first; the log is oldest first.
+  const log = [...clone(feedFixture)].reverse().map((item, i) => ({ cursor: i + 1, item }));
+  const taskEvents = new Map<string, FeedItem[]>();
+  for (const item of [...clone(feedFixture)].reverse()) {
+    if (!item.task) continue;
+    taskEvents.set(item.task, [...(taskEvents.get(item.task) ?? []), item]);
+  }
+  // The fix-loop history is the authoritative feed for its task.
+  const fl = fixLoopHistoryFixture[0]?.task;
+  if (fl) taskEvents.set(fl, clone(fixLoopHistoryFixture));
+  return { log, taskEvents, requests: [], tokens: [] };
+}
+
+export interface MockRigHq {
+  url: string;
+  close(): Promise<void>;
+}
+
+export async function startMockRigHq(): Promise<MockRigHq> {
+  let state = initialState();
+  const streams = new Set<ServerResponse>();
+  const head = () => state.log[state.log.length - 1]?.cursor ?? 0;
+
+  const json = (res: ServerResponse, status: number, body: unknown) => {
+    res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(body));
+  };
+  const problem = (res: ServerResponse, status: number, code: string, detail: string) => {
+    res.writeHead(status, { 'content-type': 'application/problem+json' });
+    res.end(JSON.stringify({ type: 'about:blank', title: detail, status, code, detail }));
+  };
+  const frame = (e: LogEntry) => `id: ${e.cursor}\ndata: ${JSON.stringify(e.item)}\n\n`;
+
+  function page<T>(
+    all: T[],
+    q: URLSearchParams,
+    defaultLimit = 50,
+  ): { items: T[]; next: string | null } {
+    const limit = Math.max(1, Math.min(500, Number(q.get('limit')) || defaultLimit));
+    const offset = Math.max(0, Number(q.get('cursor')) || 0);
+    const items = all.slice(offset, offset + limit);
+    return { items, next: offset + limit < all.length ? String(offset + limit) : null };
+  }
+
+  function tasks(q: URLSearchParams): TaskSummary[] {
+    const states = q.getAll('state').flatMap((s) => s.split(','));
+    const repo = q.get('repo');
+    const team = q.get('team');
+    const dev = q.get('developer');
+    const external = q.get('external');
+    const teamRepos = team ? new Set(teamsFixture.find((t) => t.name === team)?.repos ?? []) : null;
+    return tasksFixture.filter(
+      (t) =>
+        (!repo || t.repo === repo) &&
+        (!states.length || states.includes(t.state)) &&
+        (!teamRepos || teamRepos.has(t.repo)) &&
+        (!dev || t.developers.includes(dev)) &&
+        (!external || t.external === external),
+    );
+  }
+
+  function openStream(req: IncomingMessage, res: ServerResponse, q: URLSearchParams) {
+    res.writeHead(200, {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-cache',
+      connection: 'keep-alive',
+    });
+    const raw = q.get('since') ?? (req.headers['last-event-id'] as string | undefined);
+    // With neither, start at the head and replay nothing.
+    const from = raw === undefined || raw === '' ? head() : Number(raw) || 0;
+    res.write(': open\n\n');
+    for (const e of state.log) if (e.cursor > from) res.write(frame(e));
+    streams.add(res);
+    const keepalive = setInterval(() => res.write(': keepalive\n\n'), 10_000);
+    keepalive.unref();
+    res.on('close', () => {
+      clearInterval(keepalive);
+      streams.delete(res);
+    });
+  }
+
+  function readBody(req: IncomingMessage): Promise<string> {
+    return new Promise((resolve, reject) => {
+      let data = '';
+      req.on('data', (c: Buffer) => (data += c.toString('utf8')));
+      req.on('end', () => resolve(data));
+      req.on('error', reject);
+    });
+  }
+
+  async function control(req: IncomingMessage, res: ServerResponse, path: string) {
+    if (path === '/__control/emit' && req.method === 'POST') {
+      let item: FeedItem;
+      try {
+        item = JSON.parse(await readBody(req)) as FeedItem;
+      } catch {
+        return problem(res, 400, 'BAD_REQUEST', 'body must be one feed item as JSON');
+      }
+      const entry: LogEntry = { cursor: head() + 1, item };
+      state.log.push(entry);
+      if (item.task)
+        state.taskEvents.set(item.task, [...(state.taskEvents.get(item.task) ?? []), item]);
+      for (const s of streams) s.write(frame(entry));
+      return json(res, 200, { cursor: String(entry.cursor) });
+    }
+    if (path === '/__control/reset' && req.method === 'POST') {
+      state = initialState();
+      for (const s of streams) s.end();
+      streams.clear();
+      return json(res, 200, { ok: true });
+    }
+    if (path === '/__control/requests' && req.method === 'GET') {
+      return json(res, 200, state.requests);
+    }
+    // Bearer values seen by the mock, so a test can prove none reaches the browser.
+    if (path === '/__control/tokens' && req.method === 'GET') {
+      return json(res, 200, [...new Set(state.tokens)]);
+    }
+    return problem(res, 404, 'NOT_FOUND', 'unknown control path');
+  }
+
+  const server: Server = createServer((req, res) => {
+    void (async () => {
+      const url = new URL(req.url ?? '/', 'http://mock');
+      const path = url.pathname;
+      if (path.startsWith('/__control/')) return control(req, res, path);
+
+      const query: Record<string, string | string[]> = {};
+      for (const k of new Set(url.searchParams.keys())) {
+        const all = url.searchParams.getAll(k);
+        query[k] = all.length === 1 ? all[0]! : all;
+      }
+      const auth = req.headers.authorization;
+      state.requests.push({
+        method: req.method ?? 'GET',
+        path,
+        query,
+        bearer: typeof auth === 'string' && /^Bearer\s+\S/.test(auth),
+      });
+      if (typeof auth === 'string') state.tokens.push(auth.replace(/^Bearer\s+/, ''));
+
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return problem(res, 405, 'METHOD_NOT_ALLOWED', 'GET only');
+      }
+      const q = url.searchParams;
+      if (path === '/healthz') return json(res, 200, { status: 'ok', version: '0.0.0-e2e' });
+      if (path === '/v1/developers') return json(res, 200, { items: developersFixture });
+      if (path === '/v1/repos') return json(res, 200, { items: reposFixture });
+      if (path === '/v1/teams') return json(res, 200, { items: teamsFixture });
+      if (path === '/v1/workflows') return json(res, 200, { items: workflowsFixture });
+      if (path === '/v1/summary') return json(res, 200, summaryFixture);
+      if (path === '/v1/metrics/flow') return json(res, 200, flowMetricsFixture);
+      if (path === '/v1/metrics/flow/states') return json(res, 200, flowStatesFixture);
+      if (path === '/v1/tasks') return json(res, 200, page(tasks(q), q));
+      if (path === '/v1/events/stream') return openStream(req, res, q);
+      if (path === '/v1/events') {
+        const since = Number(q.get('since')) || 0;
+        const newestFirst = state.log.filter((e) => e.cursor > since).reverse();
+        const kinds = q.getAll('kind').flatMap((k) => k.split(','));
+        const shown = newestFirst.filter((e) => !kinds.length || kinds.includes(e.item.event.kind));
+        const limit = Math.max(1, Math.min(500, Number(q.get('limit')) || 50));
+        return json(res, 200, {
+          items: shown.slice(0, limit).map((e) => e.item),
+          next: String(head()),
+        });
+      }
+      const m = /^\/v1\/tasks\/([^/]+)(\/events)?$/.exec(path);
+      if (m) {
+        const id = decodeURIComponent(m[1]!);
+        const task = tasksFixture.find(
+          (t) => t.id === id && (!q.get('repo') || t.repo === q.get('repo')),
+        );
+        if (!task) return problem(res, 404, 'NOT_FOUND', `no task ${id}`);
+        if (m[2]) {
+          const events = (state.taskEvents.get(id) ?? []).map((i) => i.event);
+          return json(res, 200, page(events, q));
+        }
+        return json(res, 200, { ...task, findings: [], notes: [], children: [] });
+      }
+      return problem(res, 404, 'NOT_FOUND', `no route ${path}`);
+    })().catch((err: unknown) => {
+      if (!res.headersSent) problem(res, 500, 'INTERNAL', String(err));
+      else res.destroy();
+    });
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    url: `http://127.0.0.1:${port}`,
+    close: () =>
+      new Promise<void>((resolve) => {
+        for (const s of streams) s.destroy();
+        server.close(() => resolve());
+        server.closeAllConnections();
+      }),
+  };
+}
