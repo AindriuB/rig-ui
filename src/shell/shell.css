@@ -1,0 +1,134 @@
+.shell {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  grid-template-rows: 40px 1fr 26px;
+  grid-template-areas:
+    'title title'
+    'act main'
+    'status status';
+  height: 100vh;
+  background: var(--bg);
+  color: var(--fg);
+}
+.shell-title {
+  grid-area: title;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.shell-crumb {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.shell-crumb b {
+  color: var(--fg);
+  font-weight: 600;
+}
+.shell-slot {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+.shell-user {
+  position: relative;
+}
+.shell-avatar-btn {
+  display: inline-flex;
+  border-radius: 50%;
+}
+.shell-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 1000;
+  min-width: 140px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  padding: 4px;
+}
+.shell-menu button {
+  width: 100%;
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: var(--radius-button);
+}
+.shell-menu button:hover {
+  background: var(--glow);
+}
+.shell-activity {
+  grid-area: act;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+.shell-activity button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--glow);
+}
+.shell-main {
+  grid-area: main;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+.rig-dock {
+  position: absolute;
+  inset: 0;
+}
+.dock-panel {
+  height: 100%;
+  overflow: auto;
+}
+.rig-dock.dockview-theme-dark {
+  --dv-group-view-background-color: var(--bg);
+  --dv-tabs-and-actions-container-background-color: var(--panel);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--bg);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--panel);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--bg);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--panel);
+  --dv-tab-divider-color: var(--line);
+  --dv-activegroup-visiblepanel-tab-color: var(--fg);
+  --dv-activegroup-hiddenpanel-tab-color: var(--muted);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--fg);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--muted);
+  --dv-separator-border: var(--line);
+  --dv-paneview-header-border-color: var(--line);
+  --dv-tabs-and-actions-container-height: 32px;
+  --dv-tabs-and-actions-container-font-size: 12px;
+}
+.shell-status {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 12px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.shell-live {
+  display: inline-flex;
+  align-items: center;
+}
+.shell-status-right {
+  margin-left: auto;
+}
+.shell-splash {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  height: 100vh;
+  color: var(--muted);
+}
