@@ -14,7 +14,7 @@ export interface SavedView {
 }
 
 function load(): SavedView[] {
-  let raw: string | null = null;
+  let raw: string | null;
   try {
     raw = localStorage.getItem(VIEWS_KEY);
   } catch {
