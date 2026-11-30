@@ -1,0 +1,77 @@
+.views-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.views-add {
+  margin-top: 4px;
+}
+.views-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--rig-danger, #c33);
+}
+.reports,
+.tasks {
+  padding: 8px;
+  font-size: 13px;
+  overflow: auto;
+  height: 100%;
+}
+.reports-heading {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--rig-text-muted);
+}
+.views-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.views-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+}
+.views-name {
+  flex: 1;
+  text-align: left;
+}
+.tasks-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.tasks-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.tasks-table th,
+.tasks-table td {
+  padding: 3px 8px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--rig-border, #333);
+}
+.tasks-table th button {
+  border: 0;
+  background: transparent;
+  color: var(--rig-text-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+.tasks-table tbody tr {
+  cursor: pointer;
+}
+.tasks-table tbody tr:hover,
+.tasks-table tbody tr[aria-selected='true'] {
+  background: var(--rig-surface);
+}
