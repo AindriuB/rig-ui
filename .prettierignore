@@ -1,5 +1,5 @@
 dist
-reports
+/reports
 logs
 test-results
 playwright-report
