@@ -1,6 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Avatar, Button, IconButton, Mark, SignalDots, StateChip } from '.';
-import { act } from '@testing-library/react';
 import { developerColour, initials, stateColour, useTheme } from '../theme';
 
 function css(prop: 'background' | 'color', value: string): string {
