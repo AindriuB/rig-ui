@@ -1,0 +1,88 @@
+.ui-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-weight: 600;
+  font-size: 11px;
+  flex: none;
+}
+.ui-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-button);
+  background: var(--glow);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.ui-chip::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ui-dots {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.ui-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  opacity: 0.45;
+}
+.ui-dot[data-active='true'] {
+  opacity: 1;
+  outline: 2px solid var(--glow);
+}
+.ui-btn,
+.ui-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  background: var(--panel2);
+  color: var(--fg);
+  transition: background-color 120ms;
+}
+.ui-btn {
+  padding: 4px 12px;
+}
+.ui-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+.ui-btn:hover,
+.ui-icon-btn:hover {
+  background: var(--glow);
+}
+.ui-btn[data-variant='primary'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.ui-btn:disabled,
+.ui-icon-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ui-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: 0.01em;
+}
