@@ -358,4 +358,44 @@ describe('stream/store merge', () => {
     await p;
     expect(store().lastEventAt.get('cyd')).toBe(T2);
   });
+
+  it('close mid-load with a buffered frame reconnects with its cursor and keeps later frames', async () => {
+    const p = bootstrap();
+    es().open();
+    await vi.waitFor(() => expect(env.pages).toHaveLength(1));
+    es().frame('c1', tr('t', 2, 'implementing', 'reviewed'));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const n = FakeES.instances.length;
+    es().fail();
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.waitFor(() => expect(FakeES.instances).toHaveLength(n + 1));
+    expect(es().url).toContain('since=c1');
+    es().open();
+    await flush();
+    expect(tasksSent()).toBe(1); // no reload: the buffer is intact
+    es().frame('c2', tr('t', 3, 'reviewed', 'verified', T2));
+    env.pages[0]!.resolve(page([mk('t', 'implementing')]));
+    await p;
+    expect(store().tasks.get(taskKey(repo, 't'))!.state).toBe('verified');
+    expect(emits.map((e) => e.cursor)).toEqual(['c1', 'c2']);
+  });
+
+  it('close mid-load with nothing buffered reopens without a cursor and reloads', async () => {
+    const p = bootstrap();
+    es().open();
+    await vi.waitFor(() => expect(env.pages).toHaveLength(1));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const n = FakeES.instances.length;
+    es().fail();
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.waitFor(() => expect(FakeES.instances).toHaveLength(n + 1));
+    expect(es().url).not.toContain('since=');
+    es().open();
+    await vi.waitFor(() => expect(env.pages).toHaveLength(2));
+    env.pages[1]!.resolve(page([mk('t', 'reviewed')]));
+    await vi.waitFor(() => expect(store().loadState).toBe('ready'));
+    env.pages[0]!.resolve(page([mk('t', 'planned')]));
+    await p;
+    expect(store().tasks.get(taskKey(repo, 't'))!.state).toBe('reviewed');
+  });
 });

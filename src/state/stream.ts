@@ -92,9 +92,16 @@ const isSessionError = (e: unknown) =>
   e.status === 401 &&
   (e.code === 'NO_SESSION' || e.code === 'SESSION_EXPIRED');
 
+function lastBufferedCursor(): string | null {
+  for (let i = buffer.length - 1; i >= 0; i--) if (buffer[i].cursor) return buffer[i].cursor;
+  return null;
+}
+
 function connect(): void {
   closeStream();
-  const { cursor } = useStore.getState();
+  // While a load buffers, frames have not reached the store: resume from the
+  // last buffered cursor so a close mid-load loses nothing (merge step 5).
+  const cursor = useStore.getState().cursor ?? (buffering ? lastBufferedCursor() : null);
   const es = new EventSource(streamUrl(cursor));
   source = es;
   es.onopen = () => {
@@ -106,7 +113,7 @@ function connect(): void {
       w();
       return;
     }
-    if (useStore.getState().cursor === null && !loadInFlight && reloadHook) {
+    if (cursor === null && reloadHook) {
       buffering = true;
       buffer = [];
       reloadHook();
