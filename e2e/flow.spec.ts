@@ -43,3 +43,40 @@ test('a planned to implementing transition moves the counts within 2 seconds', a
   });
   await expect(panel.locator(count('planned'))).toHaveText(String(planned - 1), { timeout: 2000 });
 });
+
+test('a token emitted after the first seconds still travels its edge', async ({
+  signedIn: page,
+  emit,
+}) => {
+  const panel = page.getByTestId('panel-flow');
+  await expect(panel.getByTestId('flow-node-planned')).toBeVisible();
+  // Past the svg timeline's first 1.2 s: a begin-less animateMotion would never move.
+  await page.waitForTimeout(2500);
+  const task = tasksFixture.find((t) => t.state === 'planned')!;
+  const base = sampleFeedItem();
+  await emit({
+    ...base,
+    repo: task.repo,
+    task: task.id,
+    developer: 'ada',
+    event: {
+      ...base.event,
+      kind: 'transition',
+      data: { from: 'planned', to: 'implementing' },
+    } as typeof base.event,
+  });
+  const token = panel.getByTestId('flow-token').last();
+  await expect(token).toBeAttached();
+  // Sample inside the page so Playwright round-trips do not eat the 1200 ms token life.
+  const dist = await token.locator('circle').evaluate(async (c) => {
+    const at = () => {
+      const r = c.getBoundingClientRect();
+      return [r.x, r.y] as const;
+    };
+    const first = at();
+    await new Promise((r) => setTimeout(r, 250));
+    const second = at();
+    return Math.hypot(second[0] - first[0], second[1] - first[1]);
+  });
+  expect(dist).toBeGreaterThan(1);
+});

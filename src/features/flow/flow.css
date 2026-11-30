@@ -22,7 +22,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  border: 1.5px solid var(--rig-border);
+  border: 1px solid var(--rig-border);
   border-radius: var(--radius-card);
   background: var(--rig-surface);
   color: var(--rig-text);

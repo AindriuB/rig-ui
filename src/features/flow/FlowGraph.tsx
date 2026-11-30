@@ -131,6 +131,21 @@ interface Token {
   developer: string;
 }
 
+/**
+ * begin="indefinite" + beginElement(): a bare animateMotion resolves begin=0 against the
+ * persistent svg's timeline start, so tokens added later would skip their travel.
+ */
+function TokenMotion({ path }: { path: string }) {
+  const ref = useRef<SVGAnimateMotionElement>(null);
+  useEffect(() => {
+    const el = ref.current as (SVGAnimateMotionElement & { beginElement?: () => void }) | null;
+    el?.beginElement?.();
+  }, []);
+  return (
+    <animateMotion ref={ref} begin="indefinite" dur={`${TOKEN_MS}ms`} path={path} fill="freeze" />
+  );
+}
+
 export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
   const { theme } = useTheme();
   const reduced = usePrefersReducedMotion();
@@ -391,7 +406,7 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
                   data-from={t.from}
                   data-to={t.to}
                 >
-                  <animateMotion dur={`${TOKEN_MS}ms`} path={d} fill="freeze" />
+                  <TokenMotion path={d} />
                   <circle
                     r={11}
                     fill={developerColour(t.developer)}
