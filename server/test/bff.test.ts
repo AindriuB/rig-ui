@@ -64,11 +64,17 @@ describe('session and cookie (AC1)', () => {
     h = await startHarness();
     const c = new Client(h);
     await c.login();
+    const oldSid = c.cookies.get('rigui_sid')!;
+    expect(oldSid).toBeTruthy();
     const out = await c.fetch('/auth/logout', { method: 'POST' });
     expect(out.status).toBe(303);
     expect(out.headers.get('location')).toBe('/auth/login');
     expect(c.cookies.has('rigui_sid')).toBe(false);
     expect((await c.fetch('/auth/me')).status).toBe(401);
+    // Replay the old cookie: the server must have dropped the session itself.
+    const replay = await fetch(`${h.base}/auth/me`, { headers: { cookie: `rigui_sid=${oldSid}` } });
+    expect(replay.status).toBe(401);
+    expect(h.app.bounds().sessions).toBe(0);
   });
 
   it('logout redirects to the issuer end-session endpoint without an id_token_hint', async () => {
