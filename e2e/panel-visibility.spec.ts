@@ -18,11 +18,9 @@ test('AC1 switching from Flow to Tasks hides every flow node', async ({ signedIn
   for (const state of states) await expect(page.getByTestId(`flow-node-${state}`)).toBeVisible();
   await openTab(page, 'Tasks');
   await expectFlowHidden(page);
-  const visibilities = await page
-    .locator('.react-flow__node')
-    .evaluateAll((els) => els.map((e) => getComputedStyle(e).visibility));
-  expect(visibilities.length).toBeGreaterThan(0);
-  for (const v of visibilities) expect(v).toBe('hidden');
+  const rf = page.locator('.react-flow__node');
+  expect(await rf.count()).toBeGreaterThan(0);
+  for (const node of await rf.all()) await expect(node).toHaveCSS('visibility', 'hidden');
 });
 
 test('AC2 loading /tasks directly shows no flow node', async ({ signedIn: page }) => {

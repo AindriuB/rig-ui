@@ -132,3 +132,10 @@
   height: 100vh;
   color: var(--muted);
 }
+
+/* Dockview hides an inactive panel with inherited visibility, which a descendant
+   that sets visibility: visible inline (React Flow nodes) overrides. */
+.dock-panel-hidden,
+.dock-panel-hidden * {
+  visibility: hidden !important;
+}
