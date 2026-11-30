@@ -1,0 +1,203 @@
+import { create } from 'zustand';
+import type {
+  Developer,
+  FeedItem,
+  FlowStates,
+  Repo,
+  RigEvent,
+  TaskKey,
+  TaskSummary,
+  Team,
+  WorkflowGraph,
+} from '../api/types';
+import { closeStream, openStream } from './stream';
+
+export const EVENT_CAP = 500;
+
+export interface StoredEvent {
+  cursor: string;
+  item: FeedItem;
+  event: RigEvent;
+}
+
+export interface Filters {
+  team?: string;
+  repos: string[];
+  developers: string[];
+  states: string[];
+  from?: string;
+  to?: string;
+}
+
+export type Selection =
+  | { kind: 'none' }
+  | { kind: 'state'; workflow: string; state: string }
+  | { kind: 'task'; key: TaskKey };
+
+export type PortalTab = 'flow' | 'metrics' | 'run' | 'tasks' | 'reports';
+export type FlowMode = 'combined' | 'byDeveloper';
+export type EventsTab = 'events' | 'audit' | 'findings';
+export type StreamStatus = 'connecting' | 'live' | 'paused' | 'down';
+
+export interface MetricsQuery {
+  from: string;
+  to: string;
+  groupBy?: string;
+  bucket?: string;
+}
+
+export interface TransitionEmit {
+  key: TaskKey;
+  workflow: string;
+  from: string;
+  to: string;
+  developer: string;
+  at: string;
+}
+
+export interface AppState {
+  // data
+  tasks: Map<TaskKey, TaskSummary>;
+  stateSince: Map<TaskKey, string>;
+  developers: Developer[];
+  teams: Team[];
+  repos: Repo[];
+  workflows: WorkflowGraph[] | 'unavailable';
+  stateAges: FlowStates;
+  events: StoredEvent[];
+  lastEventAt: Map<string, string>;
+  lastActor: Map<TaskKey, string>;
+  user: { subject: string; name: string } | null;
+  serverInfo: { uiVersion: string | null; hqVersion: string | null };
+  loadState: 'loading' | 'ready' | 'error';
+  loadError: string | null;
+  // stream
+  streamStatus: StreamStatus;
+  cursor: string | null;
+  paused: boolean;
+  setPaused: (paused: boolean) => void;
+  // view
+  filters: Filters;
+  setFilters: (partial: Partial<Filters>) => void;
+  toggleRepo: (repo: string) => void;
+  toggleDeveloper: (developer: string) => void;
+  clearFilters: () => void;
+  selection: Selection;
+  setSelection: (s: Selection) => void;
+  portalTab: PortalTab;
+  setPortalTab: (t: PortalTab) => void;
+  runTask: TaskKey | null;
+  setRunTask: (k: TaskKey | null) => void;
+  flowMode: FlowMode;
+  setFlowMode: (m: FlowMode) => void;
+  workflow: string | null;
+  setWorkflow: (w: string | null) => void;
+  metricsQuery: MetricsQuery;
+  setMetricsQuery: (q: MetricsQuery) => void;
+  eventsTab: EventsTab;
+  setEventsTab: (t: EventsTab) => void;
+  openRun: (key: TaskKey) => void;
+}
+
+const emptyFilters = (): Filters => ({
+  repos: [],
+  developers: [],
+  states: [],
+});
+
+const toggle = (list: string[], v: string) =>
+  list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+
+const defaultMetricsQuery = (): MetricsQuery => {
+  const to = new Date();
+  return {
+    from: new Date(to.getTime() - 30 * 86_400_000).toISOString(),
+    to: to.toISOString(),
+  };
+};
+
+const initialData = () => ({
+  tasks: new Map<TaskKey, TaskSummary>(),
+  stateSince: new Map<TaskKey, string>(),
+  developers: [] as Developer[],
+  teams: [] as Team[],
+  repos: [] as Repo[],
+  workflows: 'unavailable' as WorkflowGraph[] | 'unavailable',
+  stateAges: { generatedAt: '', states: [] } as FlowStates,
+  events: [] as StoredEvent[],
+  lastEventAt: new Map<string, string>(),
+  lastActor: new Map<TaskKey, string>(),
+  user: null as AppState['user'],
+  serverInfo: { uiVersion: null, hqVersion: null } as AppState['serverInfo'],
+  loadState: 'loading' as AppState['loadState'],
+  loadError: null as string | null,
+  streamStatus: 'connecting' as StreamStatus,
+  cursor: null as string | null,
+  paused: false,
+});
+
+const initialView = () => ({
+  filters: emptyFilters(),
+  selection: { kind: 'none' } as Selection,
+  portalTab: 'flow' as PortalTab,
+  runTask: null as TaskKey | null,
+  flowMode: 'combined' as FlowMode,
+  workflow: null as string | null,
+  metricsQuery: defaultMetricsQuery(),
+  eventsTab: 'events' as EventsTab,
+});
+
+export const useStore = create<AppState>()((set) => ({
+  ...initialData(),
+  ...initialView(),
+  setPaused: (paused) => {
+    if (paused) {
+      closeStream();
+      set({ paused: true, streamStatus: 'paused' });
+    } else {
+      set({ paused: false, streamStatus: 'connecting' });
+      openStream();
+    }
+  },
+  setFilters: (partial) => set((s) => ({ filters: { ...s.filters, ...partial } })),
+  toggleRepo: (repo) =>
+    set((s) => ({
+      filters: { ...s.filters, repos: toggle(s.filters.repos, repo) },
+    })),
+  toggleDeveloper: (d) =>
+    set((s) => ({
+      filters: { ...s.filters, developers: toggle(s.filters.developers, d) },
+    })),
+  clearFilters: () => set({ filters: emptyFilters() }),
+  setSelection: (selection) => set({ selection }),
+  setPortalTab: (portalTab) => set({ portalTab }),
+  setRunTask: (runTask) => set({ runTask }),
+  setFlowMode: (flowMode) => set({ flowMode }),
+  setWorkflow: (workflow) => set({ workflow }),
+  setMetricsQuery: (metricsQuery) => set({ metricsQuery }),
+  setEventsTab: (eventsTab) => set({ eventsTab }),
+  openRun: (key) => {
+    set({ runTask: key, selection: { kind: 'task', key }, portalTab: 'run' });
+  },
+}));
+
+/** Test helper: back to a pristine store. */
+export function resetStore(): void {
+  useStore.setState({ ...initialData(), ...initialView() });
+}
+
+type Listener = (t: TransitionEmit) => void;
+const listeners = new Set<Listener>();
+
+export const transitions$ = {
+  subscribe(fn: Listener): () => void {
+    listeners.add(fn);
+    return () => {
+      listeners.delete(fn);
+    };
+  },
+};
+
+export function emitTransition(t: TransitionEmit): void {
+  for (const fn of [...listeners]) fn(t);
+}

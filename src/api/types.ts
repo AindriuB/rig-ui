@@ -1,0 +1,237 @@
+// Hand-written types for the rig-hq API (docs/openapi.json) as the BFF serves it.
+
+export type TaskKey = `${string}/${string}`;
+
+export const taskKey = (repo: string, id: string): TaskKey => `${repo}/${id}`;
+
+export interface WorkflowRef {
+  name: string;
+  version: number;
+}
+
+export interface TaskSummary {
+  id: string;
+  repo: string;
+  short: string;
+  slug: string;
+  title: string;
+  state: string;
+  previous: string | null;
+  workflow: WorkflowRef;
+  parent: string | null;
+  external: string | null;
+  /** Untyped in the contract. */
+  pr?: unknown;
+  openFindings: number;
+  openBlocking: number;
+  rounds: number;
+  developers: string[];
+  created: string;
+  updated: string;
+  ingestedAt: string;
+  href: string;
+}
+
+export interface TaskPage {
+  items: TaskSummary[];
+  next: string | null;
+}
+
+export interface TaskDetail extends TaskSummary {
+  task?: unknown;
+  findings?: unknown[];
+  notes?: unknown[];
+  children?: TaskSummary[];
+}
+
+interface EventBase {
+  v: number;
+  id: string;
+  seq: number;
+  time: string;
+  actor: string;
+}
+
+export interface TransitionData {
+  from: string;
+  to: string;
+  sha?: string;
+  pr?: unknown;
+  reason?: string;
+}
+
+export type RigEvent =
+  | (EventBase & { kind: 'transition'; data: TransitionData })
+  | (EventBase & { kind: 'field'; data: { name: string; value: unknown } })
+  | (EventBase & { kind: 'count'; data: { name: string; value: number } })
+  | (EventBase & {
+      kind: 'finding-status';
+      data: { finding: string; status: string };
+    })
+  | (EventBase & { kind: 'external'; data: { ref: string } })
+  | (EventBase & {
+      kind:
+        | 'created'
+        | 'finding'
+        | 'note'
+        | 'parent'
+        | 'tracker-sync'
+        | 'tracker-report'
+        | 'tracker-push';
+      data: unknown;
+    });
+
+export type RigEventKind = RigEvent['kind'];
+
+export interface FeedItem {
+  repo: string;
+  task: string | null;
+  developer: string;
+  clone: string;
+  receivedAt: string;
+  event: RigEvent;
+}
+
+export interface FeedPage {
+  items: FeedItem[];
+  next: string;
+}
+
+export interface TaskEventsPage {
+  items: FeedItem[];
+  next: string | null;
+}
+
+export interface Developer {
+  subject: string;
+  teams: string[];
+  firstSeen: string | null;
+  /** Ingest time. */
+  lastSeen: string | null;
+  /** Time of the developer's newest event; rig-hq 0.3.0 and later. */
+  lastEventAt?: string | null;
+}
+
+export interface DeveloperList {
+  items: Developer[];
+}
+
+export interface Team {
+  name: string;
+  members: string[];
+  repos: string[];
+  createdAt: string;
+}
+
+export interface TeamList {
+  items: Team[];
+}
+
+export interface Repo {
+  key: string;
+  teams: string[];
+  firstSeen: string | null;
+  lastSeen: string | null;
+}
+
+export interface RepoList {
+  items: Repo[];
+}
+
+export interface FlowStats {
+  count: number;
+  p50: number | null;
+  p85: number | null;
+  p95: number | null;
+  mean: number | null;
+}
+
+export interface TimeInState {
+  p50: number;
+  total: number;
+}
+
+export interface FlowGroup {
+  key: string;
+  throughput: number;
+  cycleTime: FlowStats;
+  leadTime: FlowStats;
+  timeInState: Record<string, TimeInState>;
+}
+
+export interface FlowMetrics {
+  window: { from: string; to: string };
+  total: Omit<FlowGroup, 'key'>;
+  groups?: FlowGroup[];
+  buckets?: {
+    start: string;
+    end: string;
+    throughput: number;
+    cycleTime: FlowStats;
+    leadTime: FlowStats;
+  }[];
+}
+
+export interface FlowStates {
+  generatedAt: string;
+  states: {
+    state: string;
+    count: number;
+    age: { p50: number; p85: number; p95: number; max: number };
+  }[];
+}
+
+export interface SummaryItem {
+  id: string;
+  repo: string;
+  slug: string;
+  state: string;
+  updated: string;
+  href: string;
+}
+
+export interface SummaryBucket {
+  count: number;
+  items: SummaryItem[];
+}
+
+export interface Summary {
+  team: string | null;
+  generatedAt: string;
+  total: number;
+  inFlight: number;
+  byState: Record<string, number>;
+  inFlightByDeveloper: Record<string, number>;
+  blocked: SummaryBucket;
+  stale: SummaryBucket;
+  nearRoundLimit: SummaryBucket;
+}
+
+export interface Problem {
+  type: string;
+  title: string;
+  status: number;
+  detail: string;
+  code: string;
+}
+
+export interface Me {
+  subject: string;
+  name: string;
+}
+
+export interface Healthz {
+  status?: string;
+  version?: string;
+}
+
+export interface WorkflowGraph {
+  name: string;
+  version: number | null;
+  states: { name: string; final: boolean; count: number }[];
+  edges: { from: string; to: string; count: number }[];
+}
+
+export interface WorkflowList {
+  items: WorkflowGraph[];
+}
