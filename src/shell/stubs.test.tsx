@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { PANELS } from './panels';
-import { CommandPalette, PaletteTrigger } from '../features/palette';
+import { CommandPalette } from '../features/palette';
 import { Lanes } from '../features/lanes';
 import { SavedViewsSection } from '../features/reports';
 
@@ -15,7 +15,6 @@ describe('stubs', () => {
       <>
         <Lanes />
         <CommandPalette />
-        <PaletteTrigger />
         <SavedViewsSection />
       </>,
     );
