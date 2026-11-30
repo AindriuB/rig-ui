@@ -1,15 +1,12 @@
 import { useMemo } from 'react';
-import type { RigEvent, TaskKey } from '../../api/types';
+import type { TaskKey } from '../../api/types';
 import { formatDuration, useNow } from '../../lib';
 import { PrChip, TrackerChip, type PrRef } from '../../links';
 import { FALLBACK_FINAL, useStore } from '../../state';
 import { Avatar, StateChip } from '../../ui';
-import { buildStays, type Stay } from './model';
+import { buildStays, byOrder, type Stay } from './model';
 import { useRun } from './useRun';
 import './run.css';
-
-const byOrder = (a: RigEvent, b: RigEvent) =>
-  a.seq - b.seq || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 function Box({ stay, current }: { stay: Stay; current: boolean }) {
   const via = stay.via;
@@ -38,9 +35,11 @@ function Connector({ stay }: { stay: Stay }) {
       className="run-link"
       data-testid="run-connector"
       data-dashed={stay.visit > 1 ? 'true' : 'false'}
-      aria-hidden={reason ? undefined : true}
+      data-gap={stay.gap ? 'true' : undefined}
+      aria-hidden={reason || stay.gap ? undefined : true}
     >
       <span className="run-line" />
+      {stay.gap && <span className="run-gap">gap: earlier history missing</span>}
       {reason && <span className="run-reason">{reason}</span>}
     </li>
   );
@@ -52,14 +51,15 @@ function Run({ taskKey }: { taskKey: TaskKey }) {
   const workflows = useStore((s) => s.workflows);
   const now = useNow(15_000);
   const sorted = useMemo(() => [...(run?.events ?? [])].sort(byOrder), [run?.events]);
+  const t = run?.detail ?? stored;
+  const workflowName = t?.workflow.name;
   const finals = useMemo(() => {
     if (workflows === 'unavailable') return FALLBACK_FINAL;
-    return [
-      ...new Set(workflows.flatMap((w) => w.states.filter((st) => st.final).map((st) => st.name))),
-    ];
-  }, [workflows]);
+    const own = workflows.find((w) => w.name === workflowName);
+    if (!own) return FALLBACK_FINAL;
+    return own.states.filter((st) => st.final).map((st) => st.name);
+  }, [workflows, workflowName]);
   const stays = useMemo(() => buildStays(sorted, now, finals), [sorted, now, finals]);
-  const t = run?.detail ?? stored;
 
   return (
     <>
@@ -68,7 +68,7 @@ function Run({ taskKey }: { taskKey: TaskKey }) {
           <h3>{t.title}</h3>
           <div className="run-meta">
             <span>{`${t.repo}/${t.id}`}</span>
-            <StateChip state={t.state} />
+            <StateChip state={stored?.state ?? t.state} />
             <TrackerChip external={t.external} />
             <PrChip repo={t.repo} pr={t.pr as PrRef} />
             {t.developers.map((d) => (
@@ -80,6 +80,16 @@ function Run({ taskKey }: { taskKey: TaskKey }) {
         </header>
       ) : (
         <p className="run-hint">Loading {taskKey}…</p>
+      )}
+      {run?.truncated && (
+        <p className="run-notice" data-testid="run-truncated">
+          History truncated at 5000 events; earlier or later stays may be missing.
+        </p>
+      )}
+      {run?.failedPage && (
+        <p className="run-notice" data-testid="run-failed-page">
+          A history page failed to load; some stays may be missing.
+        </p>
       )}
       <ol className="run-graph" data-testid="run-graph">
         {stays.flatMap((stay, i) => {

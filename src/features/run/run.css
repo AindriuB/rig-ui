@@ -71,3 +71,9 @@
 .run-link[data-dashed='true'] .run-line {
   border-top-style: dashed;
 }
+
+.run-gap,
+.run-notice {
+  font-size: 12px;
+  color: var(--warn, currentColor);
+}

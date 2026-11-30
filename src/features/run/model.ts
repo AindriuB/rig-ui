@@ -11,7 +11,12 @@ export interface Stay {
   visit: number;
   actor: string;
   via: TransitionData | null;
+  /** The entering transition's `from` was not the previous stay's state: history is missing. */
+  gap: boolean;
 }
+
+export const byOrder = (a: RigEvent, b: RigEvent): number =>
+  a.seq - b.seq || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 const secondsBetween = (from: string, to: string): number =>
   Math.max(0, (Date.parse(to) - Date.parse(from)) / 1000);
@@ -29,10 +34,11 @@ export function buildStays(
     enteredAt: string,
     actor: string,
     via: TransitionData | null,
+    gap = false,
   ): void => {
     const visit = (visits.get(state) ?? 0) + 1;
     visits.set(state, visit);
-    stays.push({ state, enteredAt, leftAt: null, durationSeconds: 0, visit, actor, via });
+    stays.push({ state, enteredAt, leftAt: null, durationSeconds: 0, visit, actor, via, gap });
   };
   const close = (at: string): void => {
     const last = stays[stays.length - 1];
@@ -47,8 +53,10 @@ export function buildStays(
       if (data && typeof data.state === 'string') open(data.state, e.time, e.actor, null);
     } else if (e.kind === 'transition') {
       if (stays.length === 0) open(e.data.from, e.time, e.actor, null);
+      const prev = stays[stays.length - 1];
+      const gap = prev !== undefined && prev.state !== e.data.from;
       close(e.time);
-      open(e.data.to, e.time, e.actor, e.data);
+      open(e.data.to, e.time, e.actor, e.data, gap);
     }
   }
 
