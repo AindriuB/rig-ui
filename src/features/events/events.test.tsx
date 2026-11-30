@@ -95,6 +95,23 @@ describe('Events tab', () => {
     expect(screen.getByText('1 events')).toBeInTheDocument();
   });
 
+  it('keeps existing row nodes when a new event arrives', () => {
+    const a = tr();
+    const b = item('note', {});
+    useStore.setState({ events: [{ cursor: 'c1', item: a, event: a.event }] });
+    render(<EventsPanel />);
+    const before = screen.getAllByRole('listitem')[0];
+    act(() =>
+      useStore.setState({
+        events: [
+          { cursor: 'c2', item: b, event: b.event },
+          { cursor: 'c1', item: a, event: a.event },
+        ],
+      }),
+    );
+    expect(screen.getAllByRole('listitem')[1]).toBe(before);
+  });
+
   it('opens the run on click only for rows with a task', () => {
     useStore.setState({ events: stored([item('note', {}, { task: null }), tr()]) });
     render(<EventsPanel />);

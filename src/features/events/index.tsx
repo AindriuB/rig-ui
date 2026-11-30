@@ -37,10 +37,14 @@ export function EventsPanel() {
   const reduced = usePrefersReducedMotion();
   const audit = useAudit();
 
-  const live = useMemo(
-    () => stored.map((e) => e.item).filter((i) => matchesStoreFilters(i, filters, teams)),
+  const liveRows = useMemo(
+    () =>
+      stored
+        .filter((e) => matchesStoreFilters(e.item, filters, teams))
+        .map((e) => ({ key: e.cursor, item: e.item })),
     [stored, filters, teams],
   );
+  const live = useMemo(() => liveRows.map((r) => r.item), [liveRows]);
   const findings = useMemo(() => {
     const seen = new Set<string>();
     const out: FeedItem[] = [];
@@ -53,6 +57,16 @@ export function EventsPanel() {
   }, [live, audit.items]);
 
   const rows = tab === 'events' ? live : tab === 'audit' ? audit.items : findings;
+  // Keys must not depend on list position: new live events would remount every row.
+  const keyed = useMemo(() => {
+    if (tab === 'events') return liveRows;
+    const seen = new Map<string, number>();
+    return rows.map((item) => {
+      const n = seen.get(item.event.id) ?? 0;
+      seen.set(item.event.id, n + 1);
+      return { key: n ? `${item.event.id}:${n}` : item.event.id, item };
+    });
+  }, [tab, liveRows, rows]);
   const noun = tab === 'findings' ? 'findings' : tab === 'audit' ? 'results' : 'events';
   const initial: AuditQuery = {
     developer: filters.developers[0] ?? '',
@@ -97,8 +111,8 @@ export function EventsPanel() {
           </>
         )}
         <ul className="ev-list" aria-live="polite">
-          {rows.map((item, n) => (
-            <EventRow key={`${item.event.id}:${n}`} item={item} />
+          {keyed.map((r) => (
+            <EventRow key={r.key} item={r.item} />
           ))}
         </ul>
         {tab === 'audit' && audit.more !== null && !audit.loading && (
