@@ -51,7 +51,7 @@
   width: 100%;
   text-align: left;
   padding: 4px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-button);
   align-items: center;
   background: none;
   border: 0;
