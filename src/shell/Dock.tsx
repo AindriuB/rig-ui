@@ -1,7 +1,8 @@
-import { createDockview, themeDark, type DockviewApi } from 'dockview';
+import { createDockview, themeDark, themeLight, type DockviewApi } from 'dockview';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../state';
+import { useTheme, type Theme } from '../theme';
 import { activatePanel, buildDefaultLayout, restoreLayout, saveLayout } from './layout';
 import { CENTRE_IDS, PANEL_IDS, panelDef, runTitle, type PanelId } from './panels';
 
@@ -22,6 +23,8 @@ function populate(api: DockviewApi): void {
   saveLayout(api);
 }
 
+const dockTheme = (t: Theme) => (t === 'light' ? themeLight : themeDark);
+
 export interface DockHandle {
   api: DockviewApi;
   /** Restore the default layout and overwrite the stored one. */
@@ -31,6 +34,9 @@ export interface DockHandle {
 export function Dock({ onApi }: { onApi: (handle: DockHandle | null) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState<Mounted[]>([]);
+  const { theme } = useTheme();
+  const themeRef = useRef(theme);
+  const apiRef = useRef<DockviewApi | null>(null);
   const onApiRef = useRef(onApi);
   useEffect(() => {
     onApiRef.current = onApi;
@@ -41,7 +47,7 @@ export function Dock({ onApi }: { onApi: (handle: DockHandle | null) => void }) 
     let ready = false; // no saving while the layout is being built
     let quiet = true; // no store writes from dock events while the dock follows the store
     const api = createDockview(el, {
-      theme: themeDark,
+      theme: dockTheme(themeRef.current),
       disableAutoResizing: false,
       createComponent: ({ id, name }) => {
         const element = document.createElement('div');
@@ -82,6 +88,7 @@ export function Dock({ onApi }: { onApi: (handle: DockHandle | null) => void }) 
       }),
     ];
 
+    apiRef.current = api;
     populate(api);
     ready = true;
     quiet = false;
@@ -116,6 +123,7 @@ export function Dock({ onApi }: { onApi: (handle: DockHandle | null) => void }) 
 
     return () => {
       unsub();
+      apiRef.current = null;
       subs.forEach((d) => d.dispose());
       onApiRef.current(null);
       api.dispose();
@@ -123,9 +131,14 @@ export function Dock({ onApi }: { onApi: (handle: DockHandle | null) => void }) 
     };
   }, []);
 
+  useEffect(() => {
+    themeRef.current = theme;
+    apiRef.current?.updateOptions({ theme: dockTheme(theme) });
+  }, [theme]);
+
   return (
     <>
-      <div ref={host} className="rig-dock dockview-theme-dark" data-testid="dock" />
+      <div ref={host} className="rig-dock" data-testid="dock" />
       {mounted.map(({ element, id }) => {
         const Comp = panelDef(id)!.component;
         return createPortal(<Comp />, element, id);

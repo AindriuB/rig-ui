@@ -1,10 +1,22 @@
-/* rig-ui variables on top of rig-site's tokens.css. Selected by html[data-theme].
-   tokens.css still sets the --rig-* variables from prefers-color-scheme, and this
-   file does not override them, so pane CSS must use the variables defined here,
-   not the --rig-* colours. */
+/* rig-ui variables on top of rig-site's tokens.css. Selected by html[data-theme],
+   the one theme source. tokens.css sets the --rig-* variables from
+   prefers-color-scheme; the blocks below override them from the app theme, so the
+   --rig-* colours and these variables agree whatever the OS scheme is. */
 
 html[data-theme='dark']:root {
   color-scheme: dark;
+  --rig-bg: #15171b;
+  --rig-surface: #1e2127;
+  --rig-border: #667080;
+  --rig-text: #e8eaed;
+  --rig-text-muted: #a4abb6;
+  --rig-link: #ffc765;
+  --rig-accent: #f5a623;
+  --rig-on-accent: #15171b;
+  --rig-signal-red: #ff6b5e;
+  --rig-signal-amber: #f5a623;
+  --rig-signal-green: #3ecf8e;
+  --rig-code-bg: #101216;
   --bg: #15171b;
   --panel: #1e2127;
   --panel2: #23272e;
@@ -30,6 +42,18 @@ html[data-theme='dark']:root {
 
 html[data-theme='light']:root {
   color-scheme: light;
+  --rig-bg: #f7f6f3;
+  --rig-surface: #ffffff;
+  --rig-border: #858b95;
+  --rig-text: #1b1e23;
+  --rig-text-muted: #4a515b;
+  --rig-link: #8a5300;
+  --rig-accent: #8f5800;
+  --rig-on-accent: #ffffff;
+  --rig-signal-red: #c9372c;
+  --rig-signal-amber: #8f5800;
+  --rig-signal-green: #177a4c;
+  --rig-code-bg: #eceae5;
   --bg: #f7f6f3;
   --panel: #ffffff;
   --panel2: #f1efea;
