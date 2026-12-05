@@ -347,6 +347,10 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const p = pan.current;
     if (!p || p.id !== e.pointerId) return;
+    if ((e.buttons & 1) === 0) {
+      endPan();
+      return;
+    }
     const dx = e.clientX - p.x;
     const dy = e.clientY - p.y;
     if (!p.on) {

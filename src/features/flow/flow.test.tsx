@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FIXTURE_NOW, tasksFixture, workflowsFixture } from '../../api/fixtures';
 import { taskKey } from '../../api/types';
@@ -712,5 +712,32 @@ describe('zoom controls', () => {
     });
     expect(ctrl.defaultPrevented).toBe(true);
     expect(Number(canvas.getAttribute('data-scale'))).toBeGreaterThan(1);
+  });
+
+  it('a pan ends when the button was released outside the canvas', async () => {
+    const dims = { scrollWidth: 2000, scrollHeight: 2000, clientWidth: 500, clientHeight: 300 };
+    for (const [k, v] of Object.entries(dims))
+      Object.defineProperty(HTMLElement.prototype, k, { configurable: true, get: () => v });
+    try {
+      const canvas = await canvasReady();
+      fireEvent.click(screen.getByTestId('flow-zoom-in'));
+      await waitFor(() => expect(canvas).toHaveAttribute('data-pan', 'ready'));
+      const before = canvas.scrollLeft;
+      fireEvent.pointerDown(canvas, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 10,
+        clientY: 10,
+      });
+      // released outside: the next hover has no button held
+      fireEvent.pointerMove(canvas, { buttons: 0, pointerId: 1, clientX: 200, clientY: 10 });
+      fireEvent.pointerMove(canvas, { buttons: 0, pointerId: 1, clientX: 300, clientY: 10 });
+      expect(canvas).toHaveAttribute('data-pan', 'ready');
+      expect(canvas.scrollLeft).toBe(before);
+    } finally {
+      for (const k of Object.keys(dims))
+        delete (HTMLElement.prototype as never as Record<string, unknown>)[k];
+    }
   });
 });

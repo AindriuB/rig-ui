@@ -213,6 +213,8 @@ for (const scale of [2, 0.5]) {
     await expect(token).toBeAttached();
     const path = await token.locator('animateMotion').getAttribute('path');
     expect(path).toBeTruthy();
+    const edge = await page.getByTestId('flow-edge-planned-implementing').getAttribute('d');
+    expect(path).toBe(edge);
     await expect(page.getByTestId('flow-count-implementing')).toHaveText(String(implementing + 1), {
       timeout: 2000,
     });
