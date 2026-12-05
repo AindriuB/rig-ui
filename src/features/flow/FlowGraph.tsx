@@ -281,7 +281,7 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
         active: true,
         row: (s) => froms.has(s) || tos.has(s),
         edge: (id) => edges.has(id),
-        stub: () => false,
+        stub: (to) => edges.has(focusEdgeId('*', to)),
         counts: null,
         avatars: false,
         developers: new Set(),
