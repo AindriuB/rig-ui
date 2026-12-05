@@ -571,7 +571,7 @@ describe('fit to the panel', () => {
   });
 
   it('AC3 AC10 compacts to the panel, and a token follows the rendered layout', async () => {
-    measured(1400, 330);
+    measured(1400, 300);
     await ready();
     const canvas = screen.getByTestId('flow-canvas');
     const pitch = Number(canvas.getAttribute('data-row-pitch'));
