@@ -142,3 +142,47 @@ button.ev-main:hover {
 .ev-more {
   margin-top: 8px;
 }
+.ev-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: none;
+}
+.ev-to {
+  display: inline-flex;
+  align-items: center;
+  background: none;
+  border: 0;
+  padding: 2px;
+  cursor: pointer;
+}
+.ev-to:hover {
+  background: var(--glow);
+}
+.ev-tag {
+  color: var(--sig-amber);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-button);
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.ev-row[data-focus='dim'] {
+  opacity: 0.45;
+}
+.ev-flash {
+  background: var(--glow);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ev-flash {
+    animation: ev-flash 1.5s ease-out;
+  }
+}
+@keyframes ev-flash {
+  from {
+    background: var(--accent);
+  }
+  to {
+    background: transparent;
+  }
+}
