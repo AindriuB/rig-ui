@@ -205,15 +205,12 @@ export function selectLit(state: AppState, graph: WorkflowGraph | null): Lit {
       break;
     }
     case 'event': {
-      const e = events.find((x) => x.id === f.eventId);
-      if (!e) break;
+      // The Events panel is not workflow-scoped: resolve from unfiltered events.
+      const found = state.events.find((x) => x.event.id === f.eventId);
+      if (!found) break;
+      const e = toEv(found);
       r.events.add(e.id);
-      if (e.from !== null && e.to !== null) {
-        addEdge(e.from, e.to);
-        r.states.add(e.from);
-        r.states.add(e.to);
-        r.primary = e.to;
-      }
+      if (e.from !== null && e.to !== null && addEdge(e.from, e.to)) r.primary = e.to;
       if (e.key) r.tasks.add(e.key);
       r.developers.add(e.developer);
       r.repos.add(e.repo);

@@ -165,6 +165,16 @@ describe('selectLit', () => {
     expect(l.tasks.has(FL)).toBe(true);
     expect(l.avatars).toBe(true);
   });
+  it('event on a task in another workflow still lights event, task, developer, repo', () => {
+    const item = fixLoopHistoryFixture.find((i) => i.event.kind === 'transition')!;
+    const other = { ...graph, name: 'other-workflow' };
+    useStore.getState().setFocus({ kind: 'event', eventId: item.event.id });
+    const l = selectLit(useStore.getState(), other);
+    expect(arr(l.events)).toEqual([item.event.id]);
+    expect(l.tasks.has(FL)).toBe(true);
+    expect(l.developers.has(item.developer)).toBe(true);
+    expect(l.repos.has(item.repo)).toBe(true);
+  });
   it('AC5 kpi fix-loop', () => {
     const l = lit({ kind: 'kpi', kpi: 'fix-loop' });
     expect(arr(l.edges)).toEqual(['reviewed->implementing', 'verified->implementing']);
