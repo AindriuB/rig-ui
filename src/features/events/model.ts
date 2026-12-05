@@ -21,6 +21,12 @@ export function transitionPr(event: RigEvent): unknown {
   return pr === null || pr === undefined ? undefined : pr;
 }
 
+/** The from and to states of a plain transition row, else null. */
+export function transitionStates(event: RigEvent): { from: string; to: string } | null {
+  if (event.kind !== 'transition' || transitionPr(event) !== undefined) return null;
+  return { from: String(event.data.from), to: String(event.data.to) };
+}
+
 export function displayKind(item: FeedItem): DisplayKind {
   const { event } = item;
   switch (event.kind) {

@@ -112,7 +112,7 @@ export function EventsPanel() {
         )}
         <ul className="ev-list" aria-live="polite">
           {keyed.map((r) => (
-            <EventRow key={r.key} item={r.item} />
+            <EventRow key={r.key} item={r.item} live={tab === 'events'} />
           ))}
         </ul>
         {tab === 'audit' && audit.more !== null && !audit.loading && (

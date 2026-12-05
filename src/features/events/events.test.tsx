@@ -265,3 +265,120 @@ describe('Audit tab', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('down');
   });
 });
+
+describe('graph linking', () => {
+  const wf = {
+    name: 'kit',
+    version: 1,
+    states: [
+      { name: 'planned', final: false, count: 0 },
+      { name: 'implementing', final: false, count: 0 },
+      { name: 'reviewing', final: false, count: 0 },
+    ],
+    edges: [
+      { from: 'planned', to: 'implementing', count: 0 },
+      { from: 'implementing', to: 'reviewing', count: 0 },
+      { from: 'reviewing', to: 'implementing', count: 0 },
+    ],
+  };
+  const withWf = () => useStore.setState({ workflows: [wf], workflow: 'kit' });
+  const rowOf = (id: string) => screen.getByTestId(`ev-to-${id}`).closest('li')!;
+
+  it('shows swatches for from and to', () => {
+    withWf();
+    const a = tr();
+    useStore.setState({ events: stored([a]) });
+    render(<EventsPanel />);
+    const li = rowOf(a.event.id);
+    const sw = li.querySelectorAll<HTMLElement>('.ev-swatch');
+    expect(sw).toHaveLength(2);
+    expect(sw[0]!.style.background).not.toBe('');
+    expect(sw[0]!.style.background).not.toBe(sw[1]!.style.background);
+    expect(li).toHaveTextContent('planned → implementing');
+  });
+
+  it('tags rework transitions as sent back', () => {
+    withWf();
+    useStore.setState({
+      events: stored([tr({}, { from: 'reviewing', to: 'implementing' }), tr()]),
+    });
+    render(<EventsPanel />);
+    expect(screen.getAllByText('sent back')).toHaveLength(1);
+  });
+
+  it('sets event focus on hover and clears it on leave; not for other rows', () => {
+    const a = tr();
+    const n = item('note', {});
+    useStore.setState({ events: stored([a, n]) });
+    render(<EventsPanel />);
+    const [first, second] = screen.getAllByRole('listitem');
+    fireEvent.mouseEnter(first!);
+    expect(useStore.getState().focus).toEqual({ kind: 'event', eventId: a.event.id });
+    fireEvent.mouseLeave(first!);
+    expect(useStore.getState().focus).toEqual({ kind: 'none' });
+    fireEvent.mouseEnter(second!);
+    expect(useStore.getState().focus).toEqual({ kind: 'none' });
+  });
+
+  it('Audit rows set no focus on hover and carry no data-focus', async () => {
+    const a = tr();
+    const spy = vi
+      .spyOn(api, 'getEvents')
+      .mockResolvedValueOnce({ items: [a], next: 'c' })
+      .mockResolvedValueOnce({ items: [], next: 'c' });
+    useStore.setState({ eventsTab: 'audit' });
+    render(<EventsPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    await screen.findByRole('button', { name: 'Search' });
+    const li = (await screen.findAllByRole('listitem'))[0]!;
+    fireEvent.mouseEnter(li);
+    expect(useStore.getState().focus).toEqual({ kind: 'none' });
+    act(() => useStore.getState().setFocus({ kind: 'event', eventId: a.event.id }));
+    expect(li).not.toHaveAttribute('data-focus');
+  });
+
+  it('selects the destination state without opening the run', () => {
+    withWf();
+    const a = tr();
+    useStore.setState({ events: stored([a]) });
+    render(<EventsPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Select state implementing' }));
+    expect(useStore.getState().selection).toEqual({
+      kind: 'state',
+      workflow: 'kit',
+      state: 'implementing',
+    });
+    expect(useStore.getState().runTask).toBeNull();
+  });
+
+  it('marks rows lit or dim from the focus, and none without focus', () => {
+    withWf();
+    const a = tr();
+    const b = tr({}, { from: 'implementing', to: 'reviewing' });
+    useStore.setState({ events: stored([a, b]) });
+    render(<EventsPanel />);
+    const [r1, r2] = screen.getAllByRole('listitem');
+    expect(r1).not.toHaveAttribute('data-focus');
+    act(() => useStore.getState().setFocus({ kind: 'event', eventId: a.event.id }));
+    expect(r1).toHaveAttribute('data-focus', 'lit');
+    expect(r2).toHaveAttribute('data-focus', 'dim');
+  });
+
+  it('flashes the landing row for about 1.5 s', () => {
+    vi.useFakeTimers();
+    try {
+      const a = tr();
+      useStore.setState({ events: stored([a]) });
+      render(<EventsPanel />);
+      const li = screen.getByRole('listitem');
+      expect(li).not.toHaveClass('ev-flash');
+      act(() => useStore.getState().land(a.event.id));
+      expect(li).toHaveClass('ev-flash');
+      act(() => void vi.advanceTimersByTime(1600));
+      expect(li).not.toHaveClass('ev-flash');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
