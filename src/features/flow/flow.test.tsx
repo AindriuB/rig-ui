@@ -160,14 +160,30 @@ describe('flow graph', () => {
       );
       expect(screen.getByTestId(`flow-edge-${id}`)).toHaveAttribute('marker-end');
     }
-    expect(screen.getByTestId('flow-edge-count-implementing-reviewed')).toHaveTextContent('18 ↓');
-    expect(screen.getByTestId('flow-edge-count-reviewed-implementing')).toHaveTextContent('4 ↑');
+    expect(screen.getByTestId('flow-edge-count-implementing-reviewed')).toHaveTextContent(
+      /18 ↓.*· 4 ↑.*sent back/,
+    );
     expect(screen.getByTestId('flow-edge-count-planned-implementing')).toHaveTextContent('20');
     act(() => emitTransition(transition(0)));
     expect(screen.getByTestId('flow-edge-planned-implementing')).toHaveAttribute(
       'data-count',
       '21',
     );
+  });
+
+  it('AC14 a two-way spine pair is one rework-coloured text line', async () => {
+    await ready();
+    const label = screen.getByTestId('flow-edge-count-implementing-reviewed');
+    expect(screen.queryByTestId('flow-edge-count-reviewed-implementing')).toBeNull();
+    expect(label.querySelectorAll('text')).toHaveLength(1);
+    expect(label.querySelector('[dy], tspan[y]')).toBeNull();
+    expect(label).toHaveTextContent('18 ↓');
+    expect(label).toHaveTextContent('4 ↑');
+    expect(label).toHaveTextContent('sent back');
+    const back = label.querySelector('tspan.flow-rework')!;
+    expect(back).toHaveTextContent('4 ↑');
+    expect(back).toHaveTextContent('sent back');
+    expect(label.querySelector('tspan.flow-num:not(.flow-rework)')).toHaveTextContent('18 ↓');
   });
 
   it('AC2 buses, taps with junction dots and their arrows follow the layout', async () => {
@@ -227,7 +243,7 @@ describe('flow graph', () => {
     expect(screen.getByTestId('flow-edge-implementing-reviewed')).not.toHaveAttribute(
       'stroke-dasharray',
     );
-    expect(screen.getByTestId('flow-edge-count-reviewed-implementing')).toHaveTextContent(
+    expect(screen.getByTestId('flow-edge-count-implementing-reviewed')).toHaveTextContent(
       'sent back',
     );
     expect(screen.getByTestId('flow-tap-verified-implementing')).toHaveClass('flow-rework');
@@ -594,7 +610,7 @@ describe('fit to the panel', () => {
   });
 
   it('AC3 scales the svg size by data-scale and AC4 disconnects on unmount', async () => {
-    measured(1400, 200);
+    measured(1400, 100);
     const disconnect = vi.fn();
     vi.stubGlobal(
       'ResizeObserver',

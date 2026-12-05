@@ -85,7 +85,11 @@ export function SpineEdges({ layout, view, count, hover, prefix }: EdgeProps) {
         const mid = ((y.get(e.from) ?? 0) + (y.get(e.to) ?? 0)) / 2;
         const two = twoWay(e);
         const arrow = e.dir === 'down' ? '↓' : '↑';
-        const by = two ? (e.dir === 'down' ? mid - 4 : mid + 10) : mid + 4;
+        const by = mid + 4;
+        // A two-way pair is one label line, written by its down edge.
+        const back = two ? layout.spine.find((o) => o.from === e.to && o.to === e.from) : undefined;
+        const nb = back ? count(back.from, back.to, back.count) : 0;
+        const labelLit = lit || (back ? view.edge(back.id) : false);
         const h = hover({
           focus: { kind: 'edge', from: e.from, to: e.to },
           tip: { kind: 'edge', from: e.from, to: e.to },
@@ -104,17 +108,27 @@ export function SpineEdges({ layout, view, count, hover, prefix }: EdgeProps) {
               markerEnd={markerUrl(prefix, arrowKind(e.rework, lit, view, 's'))}
             />
             <path className="flow-hit" d={e.path} {...h} />
-            <g
-              className={`flow-lbl${e.rework ? ' flow-rework' : ''}`}
-              data-testid={`flow-edge-count-${e.from}-${e.to}`}
-              data-focus={focusAttr(view, lit)}
-            >
-              <text x={layout.spineX + 16} y={by}>
-                <tspan className="flow-num">{two ? `${n} ${arrow}` : n}</tspan>
-                {e.gate !== undefined && <tspan dx={8}>{e.gate}</tspan>}
-                {e.rework && <tspan dx={8}>sent back</tspan>}
-              </text>
-            </g>
+            {(!two || back === undefined || e.dir === 'down') && (
+              <g
+                className={`flow-lbl${e.rework && !back ? ' flow-rework' : ''}`}
+                data-testid={`flow-edge-count-${e.from}-${e.to}`}
+                data-focus={focusAttr(view, labelLit)}
+              >
+                <text x={layout.spineX + 16} y={by}>
+                  <tspan className={`flow-num${e.rework && back ? ' flow-rework' : ''}`}>
+                    {two ? `${n} ${arrow}` : n}
+                  </tspan>
+                  {e.gate !== undefined && <tspan dx={8}>{e.gate}</tspan>}
+                  {e.rework && !back && <tspan dx={8}>sent back</tspan>}
+                  {back && (
+                    <tspan className={back.rework ? 'flow-rework' : undefined} dx={8}>
+                      <tspan className="flow-num">{`· ${nb} ↑`}</tspan>
+                      {back.rework && <tspan dx={8}>sent back</tspan>}
+                    </tspan>
+                  )}
+                </text>
+              </g>
+            )}
           </g>
         );
       })}

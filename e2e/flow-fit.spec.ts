@@ -150,3 +150,35 @@ test('AC11 AC12 at scale below 1 hover, tip, ring and legend still work', async 
   expect(lb.y).toBeGreaterThanOrEqual(sb - 0.5);
   expect(await fontSize(page, '[data-testid="flow-legend"]')).toBe('12px');
 });
+
+test('AC14 a two-way spine pair is a single text line', async ({ signedIn: page }) => {
+  await kitLoopAt(page, 1600, 700);
+  const pairs = page.locator('[data-testid^="flow-edge-count-"]').filter({ hasText: '↑' });
+  expect(await pairs.count()).toBeGreaterThan(0);
+  const heights = await pairs
+    .locator('text')
+    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+  for (const h of heights) expect(h).toBeLessThan(16);
+});
+
+test('AC15 MIN_PITCH is 38 with a bar of about 24', async ({ signedIn: page }) => {
+  await kitLoopAt(page, 1600, 600);
+  expect(await pitchAt(page)).toBe(MIN_PITCH);
+  expect(MIN_PITCH).toBe(38);
+  expect(await num(page, 'data-bar-height')).toBe(24);
+});
+
+test('AC16 kit-loop at 1600x1000 keeps full size', async ({ signedIn: page }) => {
+  await kitLoopAt(page, 1600, 1000);
+  expect(await scaleAt(page)).toBe(1);
+});
+
+test('AC16 kit-loop at 1280x800 settles on the scale floor', async ({ signedIn: page }) => {
+  await kitLoopAt(page, 1280, 800);
+  // 0.85 is out of reach: the flow panel is only about 430px tall at 800px
+  // (chrome and the events panel take the rest) and 12 rows at MIN_PITCH need
+  // more, so it sits on the 0.75 floor. Measured 2026-12-05 (0.82 when the
+  // window shrinks from 1600x1000 and dockview keeps its proportions).
+  await expect.poll(() => scaleAt(page)).toBe(0.75);
+  expect(await pitchAt(page)).toBe(MIN_PITCH);
+});

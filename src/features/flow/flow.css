@@ -208,6 +208,10 @@
   fill: var(--bad);
   stroke: none;
 }
+.flow-lbl tspan.flow-rework,
+.flow-lbl tspan.flow-rework .flow-num {
+  fill: var(--bad);
+}
 .flow-pill {
   pointer-events: none;
 }
