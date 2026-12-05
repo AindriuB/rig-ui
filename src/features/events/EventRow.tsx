@@ -38,7 +38,7 @@ export function formatClock(iso: string): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
-export function EventRow({ item }: { item: FeedItem }) {
+export function EventRow({ item, live = false }: { item: FeedItem; live?: boolean }) {
   const key = itemKey(item);
   const short = useStore((s) => (key ? s.tasks.get(key)?.short : undefined));
   const kind = displayKind(item);
@@ -57,7 +57,7 @@ export function EventRow({ item }: { item: FeedItem }) {
   });
   const sentBack =
     states !== null && workflow !== null && isFixLoop(workflow, states.from, states.to);
-  const focus = lit.active ? (lit.events.has(item.event.id) ? 'lit' : 'dim') : undefined;
+  const focus = live && lit.active ? (lit.events.has(item.event.id) ? 'lit' : 'dim') : undefined;
   const swatch = (name: string) => (
     <span
       className="ev-swatch"
@@ -84,11 +84,13 @@ export function EventRow({ item }: { item: FeedItem }) {
       data-kind={kind}
       data-focus={focus}
       onMouseEnter={
-        states
+        live && states
           ? () => useStore.getState().setFocus({ kind: 'event', eventId: item.event.id })
           : undefined
       }
-      onMouseLeave={states ? () => useStore.getState().setFocus({ kind: 'none' }) : undefined}
+      onMouseLeave={
+        live && states ? () => useStore.getState().setFocus({ kind: 'none' }) : undefined
+      }
     >
       {key ? (
         <button type="button" className="ev-main" onClick={() => useStore.getState().openRun(key)}>

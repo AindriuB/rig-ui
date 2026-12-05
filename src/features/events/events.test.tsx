@@ -320,6 +320,19 @@ describe('graph linking', () => {
     expect(useStore.getState().focus).toEqual({ kind: 'none' });
   });
 
+  it('Audit rows set no focus on hover and carry no data-focus', async () => {
+    const a = tr();
+    vi.spyOn(api, 'getEvents').mockResolvedValue({ items: [a], next: null });
+    useStore.setState({ eventsTab: 'audit' });
+    render(<EventsPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    const li = (await screen.findAllByRole('listitem'))[0]!;
+    fireEvent.mouseEnter(li);
+    expect(useStore.getState().focus).toEqual({ kind: 'none' });
+    act(() => useStore.getState().setFocus({ kind: 'event', eventId: a.event.id }));
+    expect(li).not.toHaveAttribute('data-focus');
+  });
+
   it('selects the destination state without opening the run', () => {
     withWf();
     const a = tr();
