@@ -138,7 +138,7 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
     const over =
       canvas.scrollWidth > canvas.clientWidth + 1 || canvas.scrollHeight > canvas.clientHeight + 1;
     setPannable((cur) => (cur === over ? cur : over));
-  });
+  }, [rowPitch, barHeight, scale, box, natural]);
   const layout = useMemo(
     () => busLayout(input, { rowPitch, barHeight }),
     [input, rowPitch, barHeight],
@@ -385,7 +385,9 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
         const box = stageRef.current?.getBoundingClientRect();
         if (!box) return;
         let x = e.clientX - box.left + 14;
-        if (x + 290 > box.width) x = e.clientX - box.left - 290;
+        // Flip against the visible canvas, not the stage: a zoomed graph scrolls inside it.
+        const visibleRight = canvasRef.current?.getBoundingClientRect().right ?? box.right;
+        if (e.clientX + 14 + 290 > visibleRight) x = e.clientX - box.left - 290;
         setTip({ target: h.tip, x: Math.max(0, x), y: e.clientY - box.top + 14 });
       },
       onFocus: () => setFocus(h.focus),
