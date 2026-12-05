@@ -1,0 +1,190 @@
+import { describe, expect, it } from 'vitest';
+import { workflowsFixture } from '../../../api/fixtures/workflows';
+import { isFixLoop } from '../../../lib/workflow';
+import type { WorkflowGraph } from '../../../api/types';
+import { kitLoopFixture, kitLoopWildcardFixture } from './fixtures';
+import { busLayout, edgeId, toBusInput, type BusInput } from './layout';
+
+const KIT_ORDER = [
+  'intake',
+  'planned',
+  'implementing',
+  'reviewed',
+  'verified',
+  'pr_open',
+  'ci_green',
+  'ready',
+  'merged',
+  'changes',
+  'stopped',
+  'resumed',
+];
+
+const asGraph = (i: BusInput): WorkflowGraph => ({
+  name: i.name,
+  version: null,
+  states: i.states.map((s) => ({ name: s.name, final: s.final, count: 0 })),
+  edges: i.edges.filter((e) => e.from !== '*'),
+});
+
+const kit = busLayout(kitLoopFixture);
+const wild = busLayout(kitLoopWildcardFixture);
+const rowIdx = (l: typeof kit, s: string) => l.rows.findIndex((r) => r.state === s);
+
+describe('busLayout', () => {
+  it('AC1 orders rows for kit-loop and the default fixture', () => {
+    expect(kit.rows.map((r) => r.state)).toEqual(KIT_ORDER);
+    expect(kit.rows.filter((r) => r.start).map((r) => r.state)).toEqual(['planned']);
+    const def = busLayout(toBusInput(workflowsFixture[0]!));
+    expect(def.rows.map((r) => r.state)).toEqual([
+      'planned',
+      'implementing',
+      'reviewed',
+      'verified',
+      'merged',
+    ]);
+    expect(def.rows[0]!.start).toBe(true);
+    expect(def.rows.filter((r) => r.start)).toHaveLength(1);
+  });
+
+  it('AC2 puts adjacent edges on the spine and the rest on one bus per destination', () => {
+    for (const l of [kit, wild]) {
+      const input = l === kit ? kitLoopFixture : kitLoopWildcardFixture;
+      const nonSelf = input.edges.filter((e) => e.from !== '*' && e.from !== e.to);
+      const adjacent = nonSelf.filter((e) => Math.abs(rowIdx(l, e.from) - rowIdx(l, e.to)) === 1);
+      expect(l.spine.map((s) => s.id).sort()).toEqual(
+        adjacent.map((e) => edgeId(e.from, e.to)).sort(),
+      );
+      const tapped = l.buses.flatMap((b) => b.taps.map((t) => edgeId(t.from, b.to)));
+      const others = nonSelf.filter((e) => !adjacent.includes(e)).map((e) => edgeId(e.from, e.to));
+      expect(tapped.sort()).toEqual(others.sort());
+      expect(new Set(l.buses.map((b) => b.id)).size).toBe(l.buses.length);
+    }
+  });
+
+  it('AC3 a bus is left iff every source is below its destination', () => {
+    for (const b of kit.buses) {
+      const below = b.taps.every((t) => rowIdx(kit, t.from) > rowIdx(kit, b.to));
+      expect(b.side === 'left').toBe(below);
+    }
+    expect(kit.buses.find((b) => b.to === 'implementing')!.side).toBe('left');
+    expect(kit.buses.find((b) => b.to === 'merged')!.side).toBe('right');
+  });
+
+  it('AC4 numbers lanes by span ascending, lane 0 nearest the rows', () => {
+    for (const side of ['left', 'right'] as const) {
+      const bs = kit.buses.filter((b) => b.side === side).sort((a, b) => a.lane - b.lane);
+      expect(bs.map((b) => b.lane)).toEqual(bs.map((_, i) => i));
+      for (let i = 1; i < bs.length; i++) {
+        expect(bs[i]!.y1 - bs[i]!.y0).toBeGreaterThanOrEqual(bs[i - 1]!.y1 - bs[i - 1]!.y0);
+      }
+      const xs = bs.map((b) => b.x);
+      expect(xs).toEqual([...xs].sort((a, b) => (side === 'left' ? b - a : a - b)));
+    }
+    const right = kit.buses.filter((b) => b.side === 'right');
+    expect(right.find((b) => b.to === 'merged')!.lane).toBeLessThan(
+      right.find((b) => b.to === 'changes')!.lane,
+    );
+  });
+
+  it('AC5 emits gaps exactly where a tap lies strictly inside an inner lane', () => {
+    const expected: string[] = [];
+    for (const b of kit.buses)
+      for (const o of kit.buses) {
+        if (o === b || o.side !== b.side || o.lane >= b.lane) continue;
+        for (const t of b.taps) if (t.y > o.y0 && t.y < o.y1) expected.push(`${o.id}@${t.y}`);
+      }
+    expect(kit.gaps.map((g) => `${g.bus}@${g.y}`).sort()).toEqual(expected.sort());
+    expect(kit.gaps.length).toBeGreaterThan(0);
+    for (const g of kit.gaps) {
+      const o = kit.buses.find((b) => b.id === g.bus)!;
+      expect(g.x).toBe(o.x);
+      expect(g.y).toBeGreaterThan(o.y0);
+      expect(g.y).toBeLessThan(o.y1);
+    }
+  });
+
+  it('AC6 turns a * edge into one stub and no taps', () => {
+    expect(wild.stubs).toHaveLength(1);
+    const stub = wild.stubs[0]!;
+    expect(stub.to).toBe('stopped');
+    expect(stub.from).toEqual(KIT_ORDER.filter((s) => s !== 'merged' && s !== 'stopped'));
+    expect(stub.gate).toBe('decide');
+    expect(wild.buses.flatMap((b) => b.taps).some((t) => t.from === '*')).toBe(false);
+    expect(wild.buses.some((b) => b.to === 'stopped')).toBe(false);
+    expect(wild.spine.some((s) => s.from === '*')).toBe(false);
+    expect(kit.stubs).toEqual([]);
+  });
+
+  it('AC7 rework equals isFixLoop on every spine edge and tap', () => {
+    for (const [l, input] of [
+      [kit, kitLoopFixture],
+      [wild, kitLoopWildcardFixture],
+    ] as const) {
+      const g = asGraph(input);
+      for (const s of l.spine) expect(s.rework).toBe(isFixLoop(g, s.from, s.to));
+      for (const b of l.buses)
+        for (const t of b.taps) expect(t.rework).toBe(isFixLoop(g, t.from, b.to));
+    }
+    expect(kit.buses.find((b) => b.to === 'implementing')!.taps.every((t) => t.rework)).toBe(true);
+  });
+
+  it('AC8 has a route per non-self edge, from the source to the destination arrow', () => {
+    for (const l of [kit, wild]) {
+      const input = l === kit ? kitLoopFixture : kitLoopWildcardFixture;
+      for (const e of input.edges) {
+        if (e.from === e.to) continue;
+        const d = l.routes.get(edgeId(e.from, e.to));
+        expect(d, edgeId(e.from, e.to)).toBeDefined();
+        if (e.from === '*') continue;
+        const nums = (d as string).match(/-?\d+(\.\d+)?/g)!.map(Number);
+        const y = (s: string) => l.rows[rowIdx(l, s)]!.y;
+        const sy = nums[1]!;
+        const adj = Math.abs(rowIdx(l, e.from) - rowIdx(l, e.to)) === 1;
+        const ey = adj ? nums[nums.length - 1]! : nums[nums.length - 2]!;
+        expect(Math.abs(sy - y(e.from))).toBeLessThanOrEqual(10);
+        if (Math.abs(rowIdx(l, e.from) - rowIdx(l, e.to)) === 1) {
+          expect(Math.abs(ey - y(e.to))).toBeLessThanOrEqual(11);
+        } else {
+          expect(sy).toBe(y(e.from));
+          expect(ey).toBe(y(e.to));
+        }
+      }
+      expect(l.routes.size).toBe(input.edges.filter((e) => e.from !== e.to).length);
+    }
+  });
+
+  it('AC9 fixtures model observed edges and a * variant', () => {
+    expect(kitLoopFixture.edges.some((e) => e.from === '*')).toBe(false);
+    expect(kitLoopFixture.edges).toContainEqual(
+      expect.objectContaining({ from: 'implementing', to: 'stopped' }),
+    );
+    expect(kitLoopWildcardFixture.edges.some((e) => e.from === '*')).toBe(true);
+    expect(kitLoopWildcardFixture.edges.some((e) => e.gate)).toBe(true);
+    expect(kitLoopWildcardFixture.states.some((s) => s.action)).toBe(true);
+    expect(wild.rows.map((r) => r.state)).toEqual(KIT_ORDER);
+    expect(wild.rows.find((r) => r.state === 'planned')!.action).toBe('fanout');
+  });
+
+  it('is deterministic, lists self-loops and marks two-way spine pairs', () => {
+    expect(busLayout(kitLoopFixture)).toEqual(busLayout(structuredClone(kitLoopFixture)));
+    const l = busLayout({
+      name: 'x',
+      states: [
+        { name: 'a', final: false },
+        { name: 'b', final: true },
+      ],
+      edges: [
+        { from: 'a', to: 'b', count: 3 },
+        { from: 'b', to: 'a', count: 1 },
+        { from: 'a', to: 'a', count: 2 },
+      ],
+    });
+    expect(l.loops).toEqual([{ state: 'a', count: 2 }]);
+    expect(l.spine.map((s) => [s.dir, s.offset]).sort()).toEqual([
+      ['down', 1],
+      ['up', -1],
+    ]);
+    expect(l.routes.has(edgeId('a', 'a'))).toBe(false);
+  });
+});
