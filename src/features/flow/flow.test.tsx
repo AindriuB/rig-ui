@@ -540,3 +540,82 @@ describe('flow graph', () => {
     expect(screen.queryByTestId('flow-canvas')).toBeNull();
   });
 });
+
+describe('fit to the panel', () => {
+  const size = { w: 0, h: 0 };
+  const restore: (() => void)[] = [];
+  function measured(w: number, h: number) {
+    const set = (k: 'clientWidth' | 'clientHeight', v: number) => {
+      Object.defineProperty(HTMLElement.prototype, k, { configurable: true, get: () => v });
+      restore.push(() => delete (HTMLElement.prototype as unknown as Record<string, unknown>)[k]);
+    };
+    size.w = w;
+    size.h = h;
+    set('clientWidth', w);
+    set('clientHeight', h);
+  }
+  afterEach(() => {
+    restore.splice(0).forEach((f) => f());
+  });
+
+  it('AC3 AC4 renders at 60/34/1 when nothing is measured', async () => {
+    await ready();
+    const canvas = screen.getByTestId('flow-canvas');
+    expect(canvas).toHaveAttribute('data-row-pitch', '60');
+    expect(canvas).toHaveAttribute('data-bar-height', '34');
+    expect(canvas).toHaveAttribute('data-scale', '1');
+    const l = busLayout(toBusInput(workflow));
+    const svg = canvas.querySelector('svg.flow-svg')!;
+    expect(svg).toHaveAttribute('width', String(l.width));
+    expect(svg).toHaveAttribute('height', String(l.height));
+  });
+
+  it('AC3 AC10 compacts to the panel, and a token follows the rendered layout', async () => {
+    measured(1400, 330);
+    await ready();
+    const canvas = screen.getByTestId('flow-canvas');
+    const pitch = Number(canvas.getAttribute('data-row-pitch'));
+    const bar = Number(canvas.getAttribute('data-bar-height'));
+    expect(pitch).toBeLessThan(60);
+    expect(canvas).toHaveAttribute('data-scale', '1');
+    const l = busLayout(toBusInput(workflow), { rowPitch: pitch, barHeight: bar });
+    const svg = canvas.querySelector('svg.flow-svg')!;
+    expect(svg).toHaveAttribute('height', String(l.height));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    act(() =>
+      emitTransition(transition(0, { developer: 'ben', from: 'verified', to: 'implementing' })),
+    );
+    const token = screen.getByTestId('flow-token');
+    expect(svg).toContainElement(token);
+    expect(token.querySelector('animateMotion')).toHaveAttribute(
+      'path',
+      l.routes.get('verified->implementing'),
+    );
+  });
+
+  it('AC3 scales the svg size by data-scale and AC4 disconnects on unmount', async () => {
+    measured(1400, 200);
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect = disconnect;
+      },
+    );
+    const { unmount } = render(<FlowPanel />);
+    await screen.findByTestId('flow-node-planned');
+    const canvas = screen.getByTestId('flow-canvas');
+    const scale = Number(canvas.getAttribute('data-scale'));
+    expect(scale).toBe(0.75);
+    const l = busLayout(toBusInput(workflow), {
+      rowPitch: Number(canvas.getAttribute('data-row-pitch')),
+      barHeight: Number(canvas.getAttribute('data-bar-height')),
+    });
+    expect(canvas.querySelector('svg.flow-svg')).toHaveAttribute('width', String(l.width * scale));
+    unmount();
+    expect(disconnect).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});

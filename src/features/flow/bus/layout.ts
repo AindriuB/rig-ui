@@ -35,6 +35,10 @@ export interface BusInput {
 
 export interface BusOptions {
   barWidth?: number;
+  /** Distance between row centres. Default `ROW`. */
+  rowPitch?: number;
+  /** Bar height. Default `BH`. */
+  barHeight?: number;
 }
 
 export interface BusRow {
@@ -230,6 +234,8 @@ function rowOrder(input: BusInput, edges: BusEdge[], initial: string | undefined
 
 export function busLayout(input: BusInput, opts: BusOptions = {}): BusLayout {
   const barW = opts.barWidth ?? BAR_W;
+  const pitch = opts.rowPitch ?? ROW;
+  const bh = opts.barHeight ?? BH;
   const known = new Set(input.states.map((s) => s.name));
   const edges = input.edges.filter((e) => known.has(e.to) && (e.from === '*' || known.has(e.from)));
   const plain = edges.filter((e) => e.from !== '*');
@@ -237,7 +243,7 @@ export function busLayout(input: BusInput, opts: BusOptions = {}): BusLayout {
   const order = rowOrder(input, plain, initial).filter((n) => known.has(n));
   const rowOf = new Map(order.map((n, i) => [n, i]));
   const row = (s: string) => rowOf.get(s) ?? 0;
-  const cy = (s: string) => HEAD + row(s) * ROW + BH / 2;
+  const cy = (s: string) => HEAD + row(s) * pitch + bh / 2;
   const graph = asGraph(input, plain);
   const rework = (from: string, to: string) => isFixLoop(graph, from, to);
   const stateByName = new Map(input.states.map((s) => [s.name, s]));
@@ -304,7 +310,7 @@ export function busLayout(input: BusInput, opts: BusOptions = {}): BusLayout {
   const barX = spineX + 16;
   const barR = barX + barW;
   const width = barR + 20 + nr * LANE + (stubEdges.length > 0 ? 150 : 24);
-  const height = HEAD + order.length * ROW - (ROW - BH) + 10;
+  const height = HEAD + order.length * pitch - (pitch - bh) + 10;
   const routes = new Map<string, string>();
 
   const spine: SpineEdge[] = spineEdges.map((e) => {
@@ -349,8 +355,8 @@ export function busLayout(input: BusInput, opts: BusOptions = {}): BusLayout {
       side: d.side,
       lane: d.lane,
       x,
-      y0: HEAD + d.lo * ROW + BH / 2,
-      y1: HEAD + d.hi * ROW + BH / 2,
+      y0: HEAD + d.lo * pitch + bh / 2,
+      y1: HEAD + d.hi * pitch + bh / 2,
       taps,
       arrowPath: `M${x} ${yd} H${xEnd}`,
       total: d.edges.reduce((n, e) => n + e.count, 0),
