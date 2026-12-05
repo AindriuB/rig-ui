@@ -7,6 +7,7 @@ import {
   since,
   taskOwner,
   transitions$,
+  selectLit,
   useLit,
   useStore,
   type AppState,
@@ -44,8 +45,22 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
   const setSelection = useStore((s) => s.setSelection);
   const setFocus = useStore((s) => s.setFocus);
   const land = useStore((s) => s.land);
-  const focus = useStore((s) => s.focus);
-  const lit = useLit();
+  const hoverFocus = useStore((s) => s.focus);
+  const litFromFocus = useLit();
+  // With no hover focus, the pinned state selection lights the graph as hover would.
+  const pinned =
+    hoverFocus.kind === 'none' && selection.kind === 'state' && selection.workflow === graph.name
+      ? selection.state
+      : null;
+  const focus = useMemo(
+    () => (pinned === null ? hoverFocus : ({ kind: 'state', state: pinned } as const)),
+    [hoverFocus, pinned],
+  );
+  const lit = useMemo(
+    () => (pinned === null ? litFromFocus : selectLit({ ...useStore.getState(), focus }, graph)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pinned, litFromFocus, focus, graph, tasks, events, teams],
+  );
 
   const layout = useMemo(() => busLayout(toBusInput(graph)), [graph]);
   const routeOf = layout.routes;

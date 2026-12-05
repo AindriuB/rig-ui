@@ -80,7 +80,7 @@ test('AC2 app dark with OS light: canvas and developer names use the dark theme'
 }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await setApp(page, 'dark');
-  const canvas = page.locator('.flow-canvas .react-flow').first();
+  const canvas = page.getByTestId('flow-canvas').first();
   await expect(canvas).toBeVisible();
   await expect(canvas).toHaveCSS('background-color', rgb('#15171b'));
   const name = page

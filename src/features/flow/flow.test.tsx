@@ -286,6 +286,23 @@ describe('flow graph', () => {
     });
   });
 
+  it('AC14 with focus none, the pinned state selection lights its routes with bus counts', async () => {
+    await ready();
+    expect(screen.getByTestId('flow-node-merged')).not.toHaveAttribute('data-focus');
+    act(() =>
+      useStore.getState().setSelection({ kind: 'state', workflow: 'default', state: 'reviewed' }),
+    );
+    expect(screen.getByTestId('flow-node-reviewed')).toHaveAttribute('data-focus', 'lit');
+    expect(screen.getByTestId('flow-node-merged')).toHaveAttribute('data-focus', 'dim');
+    expect(screen.getByTestId('flow-edge-reviewed-verified')).toHaveAttribute('data-focus', 'lit');
+    act(() => useStore.getState().setFocus({ kind: 'state', state: 'merged' }));
+    expect(screen.getByTestId('flow-node-merged')).toHaveAttribute('data-focus', 'lit');
+    expect(screen.getByTestId('flow-node-reviewed')).toHaveAttribute('data-focus', 'dim');
+    act(() => useStore.getState().setFocus({ kind: 'none' }));
+    act(() => useStore.getState().setSelection({ kind: 'none' }));
+    expect(screen.getByTestId('flow-node-merged')).not.toHaveAttribute('data-focus');
+  });
+
   it('AC5 developer focus reads N of M and rings that developer', async () => {
     await ready();
     act(() => useStore.getState().setFocus({ kind: 'developer', subject: 'ada' }));
