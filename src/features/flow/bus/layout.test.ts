@@ -187,4 +187,46 @@ describe('busLayout', () => {
     ]);
     expect(l.routes.has(edgeId('a', 'a'))).toBe(false);
   });
+
+  describe('row order follows rig', () => {
+    const mk = (names: string[], edges: [string, string][], fin: string[] = []): BusInput => ({
+      name: 't',
+      states: names.map((name) => ({ name, final: fin.includes(name) })),
+      edges: edges.map(([from, to]) => ({ from, to, count: 1 })),
+    });
+    const order = (i: BusInput) => busLayout(i).rows.map((r) => r.state);
+
+    it('puts a sink-ending longest path on the spine even when a shortcut has a higher count', () => {
+      const i = mk(
+        ['a', 'b', 'c', 'd'],
+        [['a', 'b'], ['b', 'c'], ['c', 'd'], ['a', 'd']],
+        ['d'],
+      );
+      i.edges[3]!.count = 9;
+      expect(order(i)).toEqual(['a', 'b', 'c', 'd']);
+    });
+
+    it('hoists only a state with edges both to and from the initial state', () => {
+      const i = mk(
+        ['planned', 'implementing', 'merged', 'stopped', 'resumed'],
+        [
+          ['planned', 'implementing'],
+          ['implementing', 'merged'],
+          ['implementing', 'stopped'],
+          ['stopped', 'resumed'],
+          ['resumed', 'planned'],
+        ],
+        ['merged'],
+      );
+      expect(order(i)[0]).toBe('planned');
+      const j = mk(['a', 'b', 'c'], [['a', 'b'], ['b', 'c'], ['c', 'a'], ['a', 'c']]);
+      expect(order(j)[0]).toBe('a');
+    });
+
+    it('does not treat a state reached only from * as the start', () => {
+      const { initial: _drop, ...rest } = kitLoopWildcardFixture;
+      void _drop;
+      expect(busLayout(rest).rows.find((r) => r.start)?.state).toBe('planned');
+    });
+  });
 });

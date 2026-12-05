@@ -140,9 +140,12 @@ function initialState(names: string[], edges: BusEdge[]): string | undefined {
 }
 
 /**
- * Row order: depth-first preorder from the initial state, successors by count
- * descending then name, then from each `*` target, then the rest by name.
- * An entry state (its only way out leads to the initial state) goes first.
+ * Row order, after rig's drawGraph: the initial state, then the main path (the
+ * longest simple path from it; ties go to one ending in a state with no way
+ * out, then to the lower successor ranks). Remaining states follow in
+ * depth-first preorder (from the initial state, then each `*` target), with the
+ * first one that has edges both to and from the initial state hoisted above it.
+ * Unreachable states come last by name. Successors: count descending, then name.
  */
 function rowOrder(input: BusInput, edges: BusEdge[], initial: string | undefined): string[] {
   const names = input.states.map((s) => s.name);
@@ -169,14 +172,51 @@ function rowOrder(input: BusInput, edges: BusEdge[], initial: string | undefined
     .map((e) => e.to)
     .sort();
   for (const t of starTargets) if (names.includes(t)) visit(t);
-  const rest = names.filter((n) => !seen.has(n)).sort();
+  const unreachable = names.filter((n) => !seen.has(n)).sort();
+  if (initial === undefined) return [...pre, ...unreachable];
 
-  const isEntry = (n: string) => {
-    const out = succ.get(n) ?? [];
-    return n !== initial && out.length > 0 && out.every((o) => o.to === initial);
+  let best: string[] = [];
+  let bestRanks: number[] = [];
+  const cur: string[] = [];
+  const ranks: number[] = [];
+  const onPath = new Set([initial]);
+  const sink = (n: string) => (succ.get(n) ?? []).length === 0;
+  const better = () => {
+    if (cur.length !== best.length) return cur.length > best.length;
+    if (cur.length === 0) return false;
+    const sc = sink(cur[cur.length - 1]!);
+    const sb = sink(best[best.length - 1]!);
+    if (sc !== sb) return sc;
+    for (let i = 0; i < cur.length; i++) {
+      if (ranks[i] !== bestRanks[i]) return ranks[i]! < bestRanks[i]!;
+    }
+    return false;
   };
-  const entries = pre.filter(isEntry).sort();
-  return [...entries, ...pre.filter((n) => !isEntry(n)), ...rest];
+  const walkPath = (u: string) => {
+    if (better()) {
+      best = cur.slice();
+      bestRanks = ranks.slice();
+    }
+    (succ.get(u) ?? []).forEach(({ to }, rank) => {
+      if (onPath.has(to)) return;
+      onPath.add(to);
+      cur.push(to);
+      ranks.push(rank);
+      walkPath(to);
+      cur.pop();
+      ranks.pop();
+      onPath.delete(to);
+    });
+  };
+  walkPath(initial);
+
+  const rows = [initial, ...best];
+  const inRows = new Set(rows);
+  const rest = pre.filter((n) => !inRows.has(n));
+  const has = (a: string, b: string) => (succ.get(a) ?? []).some((o) => o.to === b);
+  const hoist = rest.findIndex((n) => has(initial, n) && has(n, initial));
+  if (hoist >= 0) rows.unshift(...rest.splice(hoist, 1));
+  return [...rows, ...rest, ...unreachable];
 }
 
 export function busLayout(input: BusInput, opts: BusOptions = {}): BusLayout {
@@ -184,7 +224,7 @@ export function busLayout(input: BusInput, opts: BusOptions = {}): BusLayout {
   const known = new Set(input.states.map((s) => s.name));
   const edges = input.edges.filter((e) => known.has(e.to) && (e.from === '*' || known.has(e.from)));
   const plain = edges.filter((e) => e.from !== '*');
-  const initial = input.initial ?? initialState([...known], plain);
+  const initial = input.initial ?? initialState([...known], edges);
   const order = rowOrder(input, plain, initial).filter((n) => known.has(n));
   const rowOf = new Map(order.map((n, i) => [n, i]));
   const row = (s: string) => rowOf.get(s) ?? 0;
