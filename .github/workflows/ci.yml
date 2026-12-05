@@ -1,7 +1,9 @@
 name: ci
 on:
   push:
+    branches: ['**']
   pull_request:
+  workflow_call:
 jobs:
   web:
     runs-on: ubuntu-latest
@@ -55,3 +57,12 @@ jobs:
           push: false
           build-args: |
             VERSION=${{ github.sha }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: rig-ui:ci
+          build-args: |
+            VERSION=${{ github.sha }}
+      - run: scripts/smoke-image.sh rig-ui:ci ${{ github.sha }}

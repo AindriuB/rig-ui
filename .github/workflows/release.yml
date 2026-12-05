@@ -21,19 +21,7 @@ jobs:
           fi
   test:
     needs: check-tag
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm ci
-        working-directory: server
-      - run: npm test
-        working-directory: server
+    uses: ./.github/workflows/ci.yml
   image:
     needs: [check-tag, test]
     runs-on: ubuntu-latest
