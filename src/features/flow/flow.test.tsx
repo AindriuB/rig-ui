@@ -557,6 +557,59 @@ describe('flow graph', () => {
   });
 });
 
+describe('declared shape', () => {
+  const declared = {
+    ...workflow,
+    initial: 'planned',
+    states: [
+      ...workflow.states,
+      { name: 'stopped', final: false, count: 0 },
+      { name: 'parked', final: false, count: 0 },
+    ],
+    edges: [
+      { from: '*', to: 'stopped', count: 2 },
+      { from: 'implementing', to: 'verified', count: 0 },
+      ...workflow.edges,
+    ],
+  };
+
+  it('AC9 a transition folded into *->X bumps the stub count and flies the stub route', async () => {
+    useStore.setState({ workflows: [declared] });
+    await ready();
+    expect(screen.getByTestId('flow-stub-stopped')).toHaveAttribute('data-count', '2');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    act(() => emitTransition(transition(0, { from: 'reviewed', to: 'stopped' })));
+    expect(screen.getByTestId('flow-stub-stopped')).toHaveAttribute('data-count', '3');
+    const route = busLayout(toBusInput(declared)).routes.get('*->stopped')!;
+    expect(screen.getByTestId('flow-token').querySelector('animateMotion')).toHaveAttribute(
+      'path',
+      route,
+    );
+  });
+
+  it('AC9 a transition with no edge at all adds no count', async () => {
+    useStore.setState({ workflows: [declared] });
+    await ready();
+    act(() => emitTransition(transition(0, { from: 'merged', to: 'planned' })));
+    expect(screen.getByTestId('flow-stub-stopped')).toHaveAttribute('data-count', '2');
+  });
+
+  it('AC10 zero-count states and edges render 0 and are never the longest wait', async () => {
+    useStore.setState({ workflows: [declared] });
+    await ready();
+    expect(screen.getByTestId('flow-count-parked')).toHaveTextContent('0');
+    expect(screen.getByTestId('flow-count-stopped')).toHaveTextContent('0');
+    expect(screen.getByTestId('flow-link-implementing-verified')).toHaveAttribute(
+      'data-count',
+      '0',
+    );
+    expect(screen.getAllByTestId('flow-longest')).toHaveLength(1);
+    for (const n of ['parked', 'stopped']) {
+      expect(within(screen.getByTestId(`flow-node-${n}`)).queryByTestId('flow-longest')).toBeNull();
+    }
+  });
+});
+
 describe('fit to the panel', () => {
   const size = { w: 0, h: 0 };
   const restore: (() => void)[] = [];

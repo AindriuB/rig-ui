@@ -46,4 +46,32 @@ describe('flow KPIs', () => {
     fireEvent.mouseLeave(b);
     expect(useStore.getState().focus).toEqual({ kind: 'none' });
   });
+
+  it('AC10 read the same with extra zero-count edges and states', () => {
+    const base = workflowsFixture[0]!;
+    useStore.setState({
+      workflows: [
+        {
+          ...base,
+          initial: 'planned',
+          states: [...base.states, { name: 'parked', final: false, count: 0 }],
+          edges: [
+            { from: '*', to: 'parked', count: 0 },
+            { from: 'planned', to: 'parked', count: 0 },
+            ...base.edges,
+          ],
+        },
+      ],
+    });
+    render(<FlowPanel />);
+    const open = tasksFixture.filter((t) => t.state !== 'merged').length;
+    const fix = tasksFixture.filter((t) => t.rounds > 1).length;
+    const n = tasksFixture.length;
+    expect(screen.getByTestId('flow-kpi-in-progress').closest('.flow-kpi')).toHaveTextContent(
+      `In progress · ${open} tasks`,
+    );
+    expect(screen.getByTestId('flow-kpi-fix-loop').closest('.flow-kpi')).toHaveTextContent(
+      `In a fix loop · ${Math.round((fix / n) * 100)}% (${fix} of ${n} tasks)`,
+    );
+  });
 });

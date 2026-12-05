@@ -23,8 +23,9 @@ const KIT_ORDER = [
 const asGraph = (i: BusInput): WorkflowGraph => ({
   name: i.name,
   version: null,
+  ...(i.initial !== undefined ? { initial: i.initial } : {}),
   states: i.states.map((s) => ({ name: s.name, final: s.final, count: 0 })),
-  edges: i.edges.filter((e) => e.from !== '*'),
+  edges: i.edges,
 });
 
 const kit = busLayout(kitLoopFixture);

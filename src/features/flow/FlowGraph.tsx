@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react';
 import type { WorkflowGraph } from '../../api/types';
-import { orderStates } from '../../lib';
+import { orderStates, resolveEdge } from '../../lib';
 import {
   edgeId as focusEdgeId,
   filterTasks,
@@ -171,10 +171,6 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
   }, []);
 
   const nodeNames = useMemo(() => new Set(graph.states.map((s) => s.name)), [graph]);
-  const edgeIds = useMemo(
-    () => new Set(graph.edges.map((e) => focusEdgeId(e.from, e.to))),
-    [graph],
-  );
 
   useEffect(() => {
     const arrive = (to: string, task: string, eventId: string) => {
@@ -187,8 +183,10 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
     };
     const onTransition = (t: TransitionEmit) => {
       if (t.workflow !== graph.name) return;
-      const eid = focusEdgeId(t.from, t.to);
-      if (edgeIds.has(eid)) {
+      // A transition with no explicit edge is carried by the `*` edge to its target.
+      const edge = resolveEdge(graph, t.from, t.to);
+      const eid = edge ? focusEdgeId(edge.from, edge.to) : focusEdgeId(t.from, t.to);
+      if (edge) {
         setLiveCounts((cur) => {
           const counts = new Map(cur.workflow === graph.name ? cur.counts : []);
           counts.set(eid, (counts.get(eid) ?? 0) + 1);
@@ -221,7 +219,7 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
       }, TOKEN_MS);
     };
     return transitions$.subscribe(onTransition);
-  }, [graph.name, nodeNames, edgeIds, routeOf, land, later]);
+  }, [graph, nodeNames, routeOf, land, later]);
   useEffect(() => {
     const set = timers.current;
     return () => {

@@ -44,6 +44,24 @@ export const kitLoopWorkflow: WorkflowGraph = {
   ],
 };
 
+/**
+ * kit-loop as rig-hq serves it with a definition: `initial`, `implementing -> stopped`
+ * folded into a `*` edge, a declared edge nobody has taken and a state nobody has reached.
+ * Edges sort by from then to in byte order, so `*` comes first.
+ */
+export const kitLoopDeclaredWorkflow: WorkflowGraph = {
+  ...kitLoopWorkflow,
+  initial: 'planned',
+  states: [...kitLoopWorkflow.states, { name: 'parked', final: false, count: 0 }].sort((a, b) =>
+    a.name < b.name ? -1 : 1,
+  ),
+  edges: [
+    ...kitLoopWorkflow.edges.filter((e) => !(e.from === 'implementing' && e.to === 'stopped')),
+    { from: '*', to: 'stopped', count: 1 },
+    { from: 'implementing', to: 'changes', count: 0 },
+  ].sort((a, b) => (a.from === b.from ? (a.to < b.to ? -1 : 1) : a.from < b.from ? -1 : 1)),
+};
+
 /** An n-state linear workflow: s00 -> s01 -> ... */
 export function chainWorkflow(n: number): WorkflowGraph {
   const names = Array.from({ length: n }, (_, i) => `s${String(i).padStart(2, '0')}`);

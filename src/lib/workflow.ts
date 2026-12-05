@@ -7,14 +7,43 @@ interface Walk {
 
 const edgeId = (from: string, to: string) => `${from}\u0000${to}`;
 
-function walk(graph: WorkflowGraph): Walk {
+/**
+ * The one start rule. `graph.initial` when it names a state; else, in order:
+ * the first root by name (no incoming edge, a `*` edge's target counts as
+ * having one) with a plain edge out to another state; `planned`, if it is a
+ * state; the first root; the first state.
+ */
+export function startState(graph: WorkflowGraph): string | undefined {
   const names = graph.states.map((s) => s.name);
+  if (graph.initial !== undefined && names.includes(graph.initial)) return graph.initial;
   const incoming = new Set(graph.edges.map((e) => e.to));
   const roots = names.filter((n) => !incoming.has(n)).sort();
-  const start = roots[0] ?? (names.includes('planned') ? 'planned' : names[0]);
+  const live = roots.find((n) => graph.edges.some((e) => e.from === n && e.to !== n));
+  if (live !== undefined) return live;
+  if (names.includes('planned')) return 'planned';
+  return roots[0] ?? names[0];
+}
+
+/** The explicit (from, to) edge, else the `*` edge to `to`, else null. */
+export function resolveEdge(
+  graph: WorkflowGraph,
+  from: string,
+  to: string,
+): WorkflowGraph['edges'][number] | null {
+  return (
+    graph.edges.find((e) => e.from === from && e.to === to) ??
+    graph.edges.find((e) => e.from === '*' && e.to === to) ??
+    null
+  );
+}
+
+function walk(graph: WorkflowGraph): Walk {
+  const names = graph.states.map((s) => s.name);
+  const start = startState(graph);
 
   const succ = new Map<string, { to: string; count: number }[]>();
   for (const e of graph.edges) {
+    if (e.from === '*') continue;
     const list = succ.get(e.from) ?? [];
     list.push({ to: e.to, count: e.count });
     succ.set(e.from, list);
@@ -58,5 +87,5 @@ export function orderStates(graph: WorkflowGraph): string[] {
 }
 
 export function isFixLoop(graph: WorkflowGraph, from: string, to: string): boolean {
-  return from === to || walk(graph).back.has(edgeId(from, to));
+  return from === to || (from !== '*' && walk(graph).back.has(edgeId(from, to)));
 }

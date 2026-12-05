@@ -228,7 +228,10 @@ export interface Healthz {
 export interface WorkflowGraph {
   name: string;
   version: number | null;
+  /** The declared start state; absent when rig-hq holds no definition. */
+  initial?: string;
   states: { name: string; final: boolean; count: number }[];
+  /** `from` is a state name, or `'*'` for traffic only a wildcard rule allows. */
   edges: { from: string; to: string; count: number }[];
 }
 

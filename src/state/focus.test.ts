@@ -209,3 +209,58 @@ describe('selectLit', () => {
     expect(l.counts).toBeNull();
   });
 });
+
+describe('* edges', () => {
+  const wild = {
+    ...graph,
+    states: [...graph.states, { name: 'stopped', final: false, count: 0 }],
+    edges: [{ from: '*', to: 'stopped', count: 2 }, ...graph.edges],
+  };
+  const base = fixLoopHistoryFixture.find((i) => i.event.kind === 'transition')!;
+  const ev = {
+    ...base.event,
+    id: 'e-stop',
+    data: { from: 'reviewed', to: 'stopped' },
+  } as typeof base.event;
+  const withStop = () =>
+    useStore.setState({
+      events: [{ cursor: ev.id, item: { ...base, event: ev } as typeof base, event: ev }],
+    });
+  const litW = (focus: Focus) => {
+    useStore.getState().setFocus(focus);
+    return selectLit(useStore.getState(), wild);
+  };
+
+  it('AC7 an event with no explicit edge lights *->X and its concrete states', () => {
+    withStop();
+    const l = litW({ kind: 'event', eventId: ev.id });
+    expect(arr(l.edges)).toEqual(['*->stopped']);
+    expect(arr(l.states)).toEqual(['reviewed', 'stopped']);
+    expect(l.states.has('*')).toBe(false);
+  });
+  it('AC7 state focus lights *->X without adding * to states', () => {
+    const l = litW({ kind: 'state', state: 'stopped' });
+    expect(arr(l.edges)).toEqual(['*->stopped']);
+    expect(arr(l.states)).toEqual(['stopped']);
+  });
+  it('AC7 edge focus on *->X lights the events that resolve to it', () => {
+    withStop();
+    const l = litW({ kind: 'edge', from: '*', to: 'stopped' });
+    expect(arr(l.edges)).toEqual(['*->stopped']);
+    expect(arr(l.events)).toEqual(['e-stop']);
+    expect(l.states.has('*')).toBe(false);
+  });
+  it('AC7 developer focus lights *->X for folded transitions', () => {
+    withStop();
+    const l = litW({ kind: 'developer', subject: base.developer });
+    expect(l.edges.has('*->stopped')).toBe(true);
+    expect(l.states.has('*')).toBe(false);
+  });
+  it('AC7 an explicit edge wins over *->X', () => {
+    const both = { ...wild, edges: [...wild.edges, { from: 'reviewed', to: 'stopped', count: 1 }] };
+    withStop();
+    useStore.getState().setFocus({ kind: 'event', eventId: ev.id });
+    const l = selectLit(useStore.getState(), both);
+    expect(arr(l.edges)).toEqual(['reviewed->stopped']);
+  });
+});
