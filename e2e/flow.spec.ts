@@ -80,3 +80,37 @@ test('a token emitted after the first seconds still travels its edge', async ({
   });
   expect(dist).toBeGreaterThan(1);
 });
+
+test('hovering a row dims the rest of the graph and leaving restores it', async ({
+  signedIn: page,
+}) => {
+  const panel = page.getByTestId('panel-flow');
+  const reviewed = panel.getByTestId('flow-node-reviewed');
+  const merged = panel.getByTestId('flow-node-merged');
+  await expect(merged).not.toHaveAttribute('data-focus', /.+/);
+  await reviewed.hover();
+  await expect(reviewed).toHaveAttribute('data-focus', 'lit');
+  await expect(merged).toHaveAttribute('data-focus', 'dim');
+  await expect(merged).toHaveCSS('opacity', /^0\.1\d*$/);
+  await expect(reviewed).toHaveCSS('opacity', '1');
+  await page.mouse.move(0, 0);
+  await expect(merged).not.toHaveAttribute('data-focus', /.+/);
+});
+
+test('the selected row has a ring in the foreground colour', async ({ signedIn: page }) => {
+  const panel = page.getByTestId('panel-flow');
+  await panel.getByTestId('flow-node-verified').click();
+  const ring = panel.getByTestId('flow-ring-verified');
+  await expect(ring).toHaveCSS('opacity', '1');
+  const [stroke, fg] = (await page.evaluate(`(() => {
+    const el = document.querySelector('[data-testid="flow-ring-verified"]');
+    const probe = document.createElement('div');
+    probe.style.color = 'var(--fg)';
+    document.body.appendChild(probe);
+    const fg = getComputedStyle(probe).color;
+    probe.remove();
+    return [getComputedStyle(el).stroke, fg];
+  })()`)) as string[];
+  expect(stroke).toBe(fg);
+  await expect(panel.getByTestId('flow-ring-planned')).toHaveCSS('opacity', '0');
+});

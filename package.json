@@ -16,10 +16,8 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@xyflow/react": "^13.0.3",
     "cmdk": "^1.1.1",
     "dockview": "^8.11.0",
-    "elkjs": "^0.12.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.11.3",

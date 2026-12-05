@@ -6,7 +6,10 @@ import { formatDuration, orderStates } from '../../lib';
 import { emitTransition, resetStore, useStore, type TransitionEmit } from '../../state';
 import { developerColour, initials, stateColour } from '../../theme';
 import { FlowPanel, UNAVAILABLE_MESSAGE } from './index';
-import { MAX_TOKENS, TOKEN_MS } from './layout';
+import { busLayout, toBusInput } from './bus';
+import { kitLoopFixture } from './bus/fixtures';
+import { FlowGraph } from './FlowGraph';
+import { ARRIVED_MS, MAX_TOKENS, TOKEN_MS } from './graph/constants';
 
 const reduced = vi.hoisted(() => ({ value: false }));
 vi.mock('../../theme', async (orig) => ({
@@ -58,20 +61,38 @@ afterEach(() => {
 });
 
 describe('flow graph', () => {
-  it('AC1 renders one node per state in order and one edge per edge, two dashed', async () => {
+  it('AC1 renders one row per state in order under column headings, with markers', async () => {
     await ready();
     const nodes = screen.getAllByTestId(/^flow-node-/).map((n) => n.dataset.testid);
     expect(nodes).toEqual(states.map((s) => `flow-node-${s}`));
-    const edges = screen.getAllByTestId(/^flow-edge-/);
-    expect(edges).toHaveLength(workflow.edges.length);
-    const dashed = edges.filter((e) => e.getAttribute('stroke-dasharray'));
-    expect(dashed.map((e) => e.dataset.testid).sort()).toEqual([
-      'flow-edge-reviewed-implementing',
-      'flow-edge-verified-implementing',
-    ]);
+    const canvas = screen.getByTestId('flow-canvas');
+    for (const h of ['State', 'Tasks here', 'Oldest has waited', 'Holding tasks']) {
+      expect(within(canvas).getByText(h)).toBeInTheDocument();
+    }
+    expect(within(canvas).queryByText('Next step')).toBeNull();
+    expect(screen.getByTestId('flow-node-planned')).toHaveTextContent('start');
+    expect(screen.getByTestId('flow-node-merged')).toHaveTextContent('done');
+    expect(screen.getByTestId('flow-node-implementing')).not.toHaveTextContent('start');
   });
 
-  it('AC2 node count and oldest wait match a hand computation, and follow the repo filter', async () => {
+  it('AC1 exactly one non-final row carries the longest tag, on the longest wait', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(FIXTURE_NOW) });
+    await ready();
+    const tags = screen.getAllByTestId('flow-longest');
+    expect(tags).toHaveLength(1);
+    const row = tags[0]!.closest('[data-testid^="flow-node-"]')!;
+    const waits = states
+      .map((s) => screen.queryByTestId(`flow-wait-${s}`))
+      .filter((n): n is HTMLElement => n !== null);
+    const oldest = Math.min(
+      ...tasksFixture.filter((t) => t.state !== 'merged').map((t) => Date.parse(t.updated)),
+    );
+    const state = tasksFixture.find((t) => Date.parse(t.updated) === oldest)!.state;
+    expect(row).toHaveAttribute('data-testid', `flow-node-${state}`);
+    expect(waits.length).toBeGreaterThan(0);
+  });
+
+  it('AC1 node count and oldest wait match a hand computation, and follow the repo filter', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(FIXTURE_NOW) });
     await ready();
     const mine = (repos: string[]) =>
@@ -91,13 +112,11 @@ describe('flow graph', () => {
     act(() => useStore.getState().setFilters({ repos: ['rig-ui'] }));
     expectNode(['rig-ui']);
     expect(screen.getByTestId('flow-count-implementing').textContent).not.toBe(before);
-    expect(screen.getByTestId('flow-node-implementing')).toHaveAttribute('title', '5 total');
   });
 
   it('final states show no wait; owners are capped at 5 plus a remainder', async () => {
     await ready();
     expect(screen.queryByTestId('flow-wait-merged')).toBeNull();
-    const owners = [...new Set(tasksFixture.map((t) => t.developers.at(-1)!))];
     const merged = tasksFixture.filter((t) => t.state === 'merged');
     act(() =>
       useStore.setState({
@@ -109,9 +128,8 @@ describe('flow graph', () => {
         ),
       }),
     );
-    expect(owners.length).toBeGreaterThan(0);
     const box = screen.getByTestId('flow-owners-merged');
-    expect(box.querySelectorAll('.ui-avatar')).toHaveLength(4);
+    expect(box.querySelectorAll('[data-avatar]')).toHaveLength(4);
     act(() =>
       useStore.setState({
         tasks: new Map(
@@ -126,97 +144,139 @@ describe('flow graph', () => {
         ),
       }),
     );
-    expect(box.querySelectorAll('.ui-avatar')).toHaveLength(5);
+    expect(box.querySelectorAll('[data-avatar]')).toHaveLength(5);
     expect(box).toHaveTextContent('+2');
   });
 
-  it('AC3 stroke width never decreases with traffic, and a live transition adds one', async () => {
+  it('AC2 spine arrows show their counts, a two-way pair reads n down and n up', async () => {
     await ready();
-    const edges = () =>
-      screen.getAllByTestId(/^flow-edge-/).map((e) => ({
-        count: Number(e.dataset.count),
-        width: Number(e.getAttribute('stroke-width')),
-        id: e.dataset.testid!,
-      }));
-    const check = () => {
-      const all = edges();
-      for (const a of all)
-        for (const b of all) {
-          if (a.count > b.count) expect(a.width).toBeGreaterThanOrEqual(b.width);
-          expect(a.width).toBeGreaterThanOrEqual(1);
-          expect(a.width).toBeLessThanOrEqual(6);
-        }
-    };
-    check();
-    const before = edges().find((e) => e.id === 'flow-edge-planned-implementing')!;
+    const spine = ['planned-implementing', 'implementing-reviewed', 'reviewed-verified'];
+    for (const id of spine) {
+      const [from, to] = id.split('-');
+      const edge = workflow.edges.find((e) => e.from === from && e.to === to)!;
+      expect(screen.getByTestId(`flow-edge-${id}`)).toHaveAttribute(
+        'data-count',
+        String(edge.count),
+      );
+      expect(screen.getByTestId(`flow-edge-${id}`)).toHaveAttribute('marker-end');
+    }
+    expect(screen.getByTestId('flow-edge-count-implementing-reviewed')).toHaveTextContent('18 ↓');
+    expect(screen.getByTestId('flow-edge-count-reviewed-implementing')).toHaveTextContent('4 ↑');
+    expect(screen.getByTestId('flow-edge-count-planned-implementing')).toHaveTextContent('20');
     act(() => emitTransition(transition(0)));
-    const after = edges().find((e) => e.id === 'flow-edge-planned-implementing')!;
-    expect(after.count).toBe(before.count + 1);
-    check();
+    expect(screen.getByTestId('flow-edge-planned-implementing')).toHaveAttribute(
+      'data-count',
+      '21',
+    );
   });
 
-  it('AC4 a transition adds one token with the developer colour and initial, removed after the animation', async () => {
+  it('AC2 buses, taps with junction dots and their arrows follow the layout', async () => {
     await ready();
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    act(() => emitTransition(transition(0, { developer: 'ben' })));
-    const token = screen.getByTestId('flow-token');
-    expect(screen.getAllByTestId('flow-token')).toHaveLength(1);
-    const circle = token.querySelector('circle')!;
-    expect(circle).toHaveAttribute('fill', developerColour('ben'));
-    expect(circle).toHaveAttribute('stroke', stateColour('implementing', 'dark'));
-    expect(token).toHaveTextContent(initials('ben'));
-    act(() => {
-      vi.advanceTimersByTime(TOKEN_MS + 10);
+    const layout = busLayout(toBusInput(workflow));
+    expect(layout.buses.length).toBeGreaterThan(0);
+    for (const b of layout.buses) {
+      const bus = screen.getByTestId(`flow-bus-${b.to}`);
+      expect(bus).toHaveAttribute('data-side', b.side);
+      expect(bus.querySelector('path[marker-end]')).not.toBeNull();
+      for (const t of b.taps) {
+        const tap = screen.getByTestId(`flow-tap-${t.from}-${b.to}`);
+        expect(tap.querySelector('[data-testid="flow-junction"]')).not.toBeNull();
+      }
+    }
+  });
+
+  it('AC2 bus counts show only while lit', async () => {
+    await ready();
+    expect(screen.queryAllByTestId(/^flow-buscount-/)).toHaveLength(0);
+    fireEvent.mouseEnter(screen.getByTestId('flow-node-implementing'));
+    expect(screen.getByTestId('flow-buscount-verified->implementing')).toHaveTextContent(
+      '2 sent back',
+    );
+    fireEvent.mouseLeave(screen.getByTestId('flow-node-implementing'));
+    expect(screen.queryAllByTestId(/^flow-buscount-/)).toHaveLength(0);
+  });
+
+  it('AC2 gaps and stubs are drawn where the layout puts them', () => {
+    const g = {
+      name: 'kit-loop',
+      version: null,
+      states: kitLoopFixture.states.map((s) => ({ name: s.name, final: s.final, count: 1 })),
+      edges: [...kitLoopFixture.edges, { from: '*', to: 'stopped', count: 3 }],
+    };
+    const expected = busLayout(toBusInput(g));
+    expect(expected.gaps.length).toBeGreaterThan(0);
+    expect(expected.stubs).toHaveLength(1);
+    render(<FlowGraph graph={g} now={new Date(FIXTURE_NOW)} />);
+    expect(screen.getAllByTestId('flow-gap')).toHaveLength(expected.gaps.length);
+    expect(screen.getByTestId('flow-stub-stopped')).toHaveTextContent('from any active state');
+    fireEvent.mouseEnter(screen.getByTestId('flow-stub-stopped').querySelector('.flow-hit')!);
+    expect(useStore.getState().focus).toMatchObject({ kind: 'wildcard', to: 'stopped' });
+    expect(screen.getByTestId('flow-stub-stopped')).toHaveAttribute('data-focus', 'lit');
+  });
+
+  it('AC3 rework edges are dashed, use the rework class and read sent back', async () => {
+    await ready();
+    const dashed = [...document.querySelectorAll('[stroke-dasharray]')].filter((e) =>
+      e.classList.contains('flow-rework'),
+    );
+    expect(dashed.length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByTestId('flow-edge-reviewed-implementing')).toHaveAttribute(
+      'stroke-dasharray',
+    );
+    expect(screen.getByTestId('flow-edge-reviewed-implementing')).toHaveClass('flow-rework');
+    expect(screen.getByTestId('flow-edge-implementing-reviewed')).not.toHaveAttribute(
+      'stroke-dasharray',
+    );
+    expect(screen.getByTestId('flow-edge-count-reviewed-implementing')).toHaveTextContent(
+      'sent back',
+    );
+    expect(screen.getByTestId('flow-tap-verified-implementing')).toHaveClass('flow-rework');
+    expect(
+      screen.getByTestId('flow-tap-verified-implementing').querySelector('[stroke-dasharray]'),
+    ).not.toBeNull();
+  });
+
+  it('AC4 hovering a row sets state focus, leaving clears it, lit and dim follow', async () => {
+    await ready();
+    expect(screen.getByTestId('flow-node-merged')).not.toHaveAttribute('data-focus');
+    fireEvent.mouseEnter(screen.getByTestId('flow-node-reviewed'));
+    expect(useStore.getState().focus).toEqual({ kind: 'state', state: 'reviewed' });
+    expect(screen.getByTestId('flow-node-reviewed')).toHaveAttribute('data-focus', 'lit');
+    expect(screen.getByTestId('flow-node-implementing')).toHaveAttribute('data-focus', 'lit');
+    expect(screen.getByTestId('flow-node-merged')).toHaveAttribute('data-focus', 'dim');
+    expect(screen.getByTestId('flow-edge-planned-implementing')).toHaveAttribute(
+      'data-focus',
+      'dim',
+    );
+    expect(screen.getByTestId('flow-edge-reviewed-verified')).toHaveAttribute('data-focus', 'lit');
+    fireEvent.mouseLeave(screen.getByTestId('flow-node-reviewed'));
+    expect(useStore.getState().focus).toEqual({ kind: 'none' });
+    expect(screen.getByTestId('flow-node-merged')).not.toHaveAttribute('data-focus');
+  });
+
+  it('AC4 hovering a spine edge or a bus sets edge and bus focus', async () => {
+    await ready();
+    const spine = screen.getByTestId('flow-edge-planned-implementing').nextElementSibling!;
+    fireEvent.mouseEnter(spine);
+    expect(useStore.getState().focus).toEqual({
+      kind: 'edge',
+      from: 'planned',
+      to: 'implementing',
     });
-    expect(screen.queryByTestId('flow-token')).toBeNull();
-  });
-
-  it('AC4 reduced motion adds no token but the count still moves', async () => {
-    reduced.value = true;
-    await ready();
-    const before = Number(screen.getByTestId('flow-count-planned').textContent);
-    const t = tasksFixture[0]!;
-    act(() => {
-      useStore.setState({
-        tasks: new Map(useStore.getState().tasks).set(taskKey(t.repo, t.id), {
-          ...t,
-          state: 'implementing',
-        }),
-      });
-      emitTransition(transition(0));
+    fireEvent.mouseLeave(spine);
+    expect(useStore.getState().focus).toEqual({ kind: 'none' });
+    const bus = screen.getByTestId('flow-bus-implementing');
+    fireEvent.mouseEnter(bus.querySelector('.flow-hit')!);
+    expect(useStore.getState().focus).toEqual({
+      kind: 'bus',
+      to: 'implementing',
+      from: ['verified'],
     });
-    expect(screen.queryByTestId('flow-token')).toBeNull();
-    expect(screen.getByTestId('flow-count-planned')).toHaveTextContent(String(before - 1));
+    expect(bus).toHaveAttribute('data-focus', 'lit');
+    expect(screen.getByTestId('flow-node-verified')).toHaveAttribute('data-focus', 'lit');
   });
 
-  it('AC4 a 41st concurrent token is not rendered', async () => {
-    await ready();
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    act(() => {
-      for (let i = 0; i < MAX_TOKENS + 1; i++) emitTransition(transition(i % tasksFixture.length));
-    });
-    expect(screen.getAllByTestId('flow-token')).toHaveLength(MAX_TOKENS);
-  });
-
-  it('AC5 a transition for a task outside the filters adds no token', async () => {
-    await ready();
-    const out = tasksFixture.find((t) => t.repo !== 'rig-ui')!;
-    act(() => useStore.getState().setFilters({ repos: ['rig-ui'] }));
-    const idx = tasksFixture.indexOf(out);
-    act(() => emitTransition(transition(idx)));
-    expect(screen.queryByTestId('flow-token')).toBeNull();
-    const inside = tasksFixture.findIndex((t) => t.repo === 'rig-ui');
-    act(() => emitTransition(transition(inside)));
-    expect(screen.getAllByTestId('flow-token')).toHaveLength(1);
-  });
-
-  it('transitions of another workflow add no token', async () => {
-    await ready();
-    act(() => emitTransition(transition(0, { workflow: 'other' })));
-    expect(screen.queryByTestId('flow-token')).toBeNull();
-  });
-
-  it('AC6 clicking a node sets the state selection', async () => {
+  it('AC4 clicking a row sets the state selection', async () => {
     await ready();
     fireEvent.click(screen.getByTestId('flow-node-reviewed'));
     expect(useStore.getState().selection).toEqual({
@@ -226,7 +286,214 @@ describe('flow graph', () => {
     });
   });
 
-  it('AC6 the switch sets flowMode and By developer renders Lanes', async () => {
+  it('AC5 developer focus reads N of M and rings that developer', async () => {
+    await ready();
+    act(() => useStore.getState().setFocus({ kind: 'developer', subject: 'ada' }));
+    for (const s of states) {
+      const here = tasksFixture.filter((t) => t.state === s);
+      const mine = here.filter((t) => t.developers.includes('ada'));
+      expect(screen.getByTestId(`flow-count-${s}`)).toHaveTextContent(
+        `${mine.length} of ${here.length}`,
+      );
+    }
+    const avatars = [...document.querySelectorAll<HTMLElement>('[data-avatar]')];
+    expect(avatars.some((a) => a.dataset.ring === 'true')).toBe(true);
+    for (const a of avatars) {
+      expect(a.dataset.ring === 'true').toBe(a.dataset.avatar === 'ada');
+      expect(a.dataset.fade === 'true').toBe(a.dataset.avatar !== 'ada');
+    }
+    act(() => useStore.getState().setFocus({ kind: 'none' }));
+    expect(screen.getByTestId('flow-count-planned')).toHaveTextContent(/^\d+$/);
+  });
+
+  it('AC6 the selected row has a ring in the foreground colour, no other does', async () => {
+    await ready();
+    expect(screen.getByTestId('flow-ring-reviewed')).toHaveStyle({ opacity: '0' });
+    act(() =>
+      useStore.getState().setSelection({ kind: 'state', workflow: 'default', state: 'reviewed' }),
+    );
+    const ring = screen.getByTestId('flow-ring-reviewed');
+    expect(ring.style.stroke).toBe('var(--fg)');
+    expect(ring).toHaveStyle({ opacity: '1' });
+    expect(screen.getByTestId('flow-node-reviewed')).toHaveAttribute('data-selected', 'true');
+    expect(screen.getByTestId('flow-ring-planned')).toHaveStyle({ opacity: '0' });
+  });
+
+  it('AC7 no native titles; custom tooltips for state, edge, bus and stub', async () => {
+    await ready();
+    expect(document.querySelectorAll('[title], title')).toHaveLength(0);
+    expect(screen.queryByTestId('flow-tip')).toBeNull();
+    const row = screen.getByTestId('flow-node-implementing');
+    fireEvent.mouseMove(row);
+    const oldest = tasksFixture
+      .filter((t) => t.state === 'implementing')
+      .sort((a, b) => Date.parse(a.updated) - Date.parse(b.updated))[0]!;
+    expect(screen.getByTestId('flow-tip')).toHaveTextContent(`The oldest, ${oldest.id}`);
+    fireEvent.mouseLeave(row);
+    expect(screen.queryByTestId('flow-tip')).toBeNull();
+
+    const edgeHit = screen.getByTestId('flow-edge-reviewed-implementing').nextElementSibling!;
+    fireEvent.mouseMove(edgeHit);
+    expect(screen.getByTestId('flow-tip')).toHaveTextContent('Sent back for fixes 4 times');
+    fireEvent.mouseLeave(edgeHit);
+
+    const busHit = screen.getByTestId('flow-bus-implementing').querySelector('.flow-hit')!;
+    fireEvent.mouseMove(busHit);
+    expect(screen.getByTestId('flow-tip')).toHaveTextContent('verified (2)');
+    expect(screen.getByTestId('flow-tip')).toHaveTextContent('2 in total');
+  });
+
+  it('AC7 an edge tooltip carries the latest move from loaded events', () => {
+    const g = {
+      name: 'kit-loop',
+      version: null,
+      states: kitLoopFixture.states.map((s) => ({ name: s.name, final: s.final, count: 1 })),
+      edges: [...kitLoopFixture.edges, { from: '*', to: 'stopped', count: 3 }],
+    };
+    useStore.setState({
+      events: [
+        {
+          cursor: '1',
+          item: {
+            repo: 'rig',
+            task: 't-0001',
+            developer: 'ada',
+            clone: 'c',
+            receivedAt: FIXTURE_NOW,
+            event: {
+              v: 1,
+              id: 'e1',
+              seq: 1,
+              time: FIXTURE_NOW,
+              actor: 'ada',
+              kind: 'transition',
+              data: { from: 'intake', to: 'planned' },
+            },
+          },
+          event: {
+            v: 1,
+            id: 'e1',
+            seq: 1,
+            time: FIXTURE_NOW,
+            actor: 'ada',
+            kind: 'transition',
+            data: { from: 'intake', to: 'planned' },
+          },
+        },
+      ] as never,
+    });
+    render(<FlowGraph graph={g} now={new Date(FIXTURE_NOW)} />);
+    const hit = screen.getByTestId('flow-edge-intake-planned').nextElementSibling!;
+    fireEvent.mouseMove(hit);
+    expect(screen.getByTestId('flow-tip')).toHaveTextContent('Latest: t-0001 by ada');
+    fireEvent.mouseLeave(hit);
+    fireEvent.mouseMove(screen.getByTestId('flow-stub-stopped').querySelector('.flow-hit')!);
+    expect(screen.getByTestId('flow-tip')).toHaveTextContent('Any active state → stopped');
+  });
+
+  it('AC8 a legend sits under the graph', async () => {
+    await ready();
+    const legend = screen.getByTestId('flow-legend');
+    expect(legend).toHaveTextContent('sent back for fixes');
+    expect(legend).toHaveTextContent('passes under');
+    expect(legend).toHaveTextContent('joins a bus');
+    const canvas = screen.getByTestId('flow-canvas');
+    expect(canvas.lastElementChild).toBe(legend);
+  });
+
+  it('AC9 a transition moves one token along its route, dims the rest, then lands', async () => {
+    await ready();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const emitted = transition(0, { developer: 'ben', from: 'verified', to: 'implementing' });
+    act(() => emitTransition(emitted));
+    const token = screen.getByTestId('flow-token');
+    expect(screen.getAllByTestId('flow-token')).toHaveLength(1);
+    const circle = token.querySelector('circle')!;
+    expect(circle).toHaveAttribute('fill', developerColour('ben'));
+    expect(circle).toHaveAttribute('stroke', stateColour('implementing', 'dark'));
+    expect(token).toHaveTextContent(initials('ben'));
+    const route = busLayout(toBusInput(workflow)).routes.get('verified->implementing')!;
+    expect(token.querySelector('animateMotion')).toHaveAttribute('path', route);
+    expect(screen.getByTestId('flow-token-caption')).toHaveTextContent(
+      `${tasksFixture[0]!.id} verified → implementing`,
+    );
+    expect(screen.getByTestId('flow-delta-out-verified')).toHaveTextContent('−1');
+    expect(screen.getByTestId('flow-delta-in-implementing')).toHaveTextContent('+1');
+    expect(screen.getByTestId('flow-node-verified')).toHaveAttribute('data-focus', 'lit');
+    expect(screen.getByTestId('flow-node-reviewed')).toHaveAttribute('data-focus', 'dim');
+    expect(screen.getByTestId('flow-edge-planned-implementing')).toHaveAttribute(
+      'data-focus',
+      'dim',
+    );
+    expect(screen.getByTestId('flow-buscount-verified->implementing')).toBeInTheDocument();
+    expect(useStore.getState().landing).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(TOKEN_MS + 10);
+    });
+    expect(screen.queryByTestId('flow-token')).toBeNull();
+    expect(screen.queryByTestId('flow-delta-out-verified')).toBeNull();
+    expect(useStore.getState().landing?.eventId).toBe(emitted.eventId);
+    expect(screen.getByTestId('flow-arrived-implementing')).toHaveTextContent(
+      `${tasksFixture[0]!.id} arrived`,
+    );
+    expect(screen.getByTestId('flow-node-implementing')).toHaveAttribute('data-pulse', 'true');
+    expect(screen.getByTestId('flow-node-merged')).not.toHaveAttribute('data-focus');
+    act(() => {
+      vi.advanceTimersByTime(ARRIVED_MS + 10);
+    });
+    expect(screen.queryByTestId('flow-arrived-implementing')).toBeNull();
+    expect(screen.getByTestId('flow-node-implementing')).not.toHaveAttribute('data-pulse');
+  });
+
+  it('AC9 a 41st concurrent token is not rendered', async () => {
+    await ready();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    act(() => {
+      for (let i = 0; i < MAX_TOKENS + 1; i++) emitTransition(transition(i % tasksFixture.length));
+    });
+    expect(screen.getAllByTestId('flow-token')).toHaveLength(MAX_TOKENS);
+  });
+
+  it('AC9 a transition for a task outside the filters adds no token', async () => {
+    await ready();
+    const out = tasksFixture.find((t) => t.repo !== 'rig-ui')!;
+    act(() => useStore.getState().setFilters({ repos: ['rig-ui'] }));
+    act(() => emitTransition(transition(tasksFixture.indexOf(out))));
+    expect(screen.queryByTestId('flow-token')).toBeNull();
+    const inside = tasksFixture.findIndex((t) => t.repo === 'rig-ui');
+    act(() => emitTransition(transition(inside)));
+    expect(screen.getAllByTestId('flow-token')).toHaveLength(1);
+  });
+
+  it('AC9 transitions of another workflow add no token', async () => {
+    await ready();
+    act(() => emitTransition(transition(0, { workflow: 'other' })));
+    expect(screen.queryByTestId('flow-token')).toBeNull();
+    expect(useStore.getState().landing).toBeNull();
+  });
+
+  it('AC10 reduced motion: no token, the count moves and land is called at once', async () => {
+    reduced.value = true;
+    await ready();
+    const before = Number(screen.getByTestId('flow-count-planned').textContent);
+    const t = tasksFixture[0]!;
+    const emitted = transition(0);
+    act(() => {
+      useStore.setState({
+        tasks: new Map(useStore.getState().tasks).set(taskKey(t.repo, t.id), {
+          ...t,
+          state: 'implementing',
+        }),
+      });
+      emitTransition(emitted);
+    });
+    expect(screen.queryByTestId('flow-token')).toBeNull();
+    expect(screen.getByTestId('flow-count-planned')).toHaveTextContent(String(before - 1));
+    expect(useStore.getState().landing?.eventId).toBe(emitted.eventId);
+  });
+
+  it('AC12 the switch sets flowMode and By developer renders Lanes', async () => {
     await ready();
     expect(screen.queryByTestId('lanes-stub')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'By developer' }));
@@ -248,12 +515,11 @@ describe('flow graph', () => {
     );
   });
 
-  it('AC7 unavailable workflows show the message and no canvas', () => {
+  it('AC12 unavailable workflows show the message and no canvas', () => {
     useStore.setState({ workflows: 'unavailable' });
     render(<FlowPanel />);
     const panel = screen.getByTestId('panel-flow');
     expect(within(panel).getByText(UNAVAILABLE_MESSAGE)).toBeInTheDocument();
-    expect(panel.querySelector('.react-flow')).toBeNull();
     expect(screen.queryByTestId('flow-canvas')).toBeNull();
   });
 });
