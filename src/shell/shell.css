@@ -89,7 +89,8 @@
   height: 100%;
   overflow: auto;
 }
-.rig-dock.dockview-theme-dark {
+.rig-dock .dockview-theme-dark,
+.rig-dock .dockview-theme-light {
   --dv-group-view-background-color: var(--bg);
   --dv-tabs-and-actions-container-background-color: var(--panel);
   --dv-activegroup-visiblepanel-tab-background-color: var(--bg);

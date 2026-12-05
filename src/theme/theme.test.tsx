@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
 import { act, renderHook } from '@testing-library/react';
 import bootSrc from '../../public/theme-boot.js?raw';
 import {
@@ -130,5 +132,30 @@ describe('useTheme with blocked storage', () => {
     expect(result.current.theme).toBe('dark');
     spy.mockRestore();
     act(() => result.current.setTheme('dark')); // clears the in-memory fallback
+  });
+});
+
+describe('app.css --rig-* overrides', () => {
+  // Vitest empties CSS imports, so read the files.
+  const appCss = readFileSync('src/theme/app.css', 'utf8');
+  const tokensCss = readFileSync('src/theme/tokens.css', 'utf8');
+  const decls = (css: string, open: string) => {
+    const start = css.indexOf(open);
+    const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
+    return Object.fromEntries(
+      [...body.matchAll(/(--rig-(?!font)[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]),
+    );
+  };
+  const dark = decls(tokensCss, ':root,');
+  const light = decls(tokensCss, '[data-md-color-scheme="default"]');
+
+  it('sets the dark tokens.css values under html[data-theme=dark]', () => {
+    expect(Object.keys(dark).length).toBeGreaterThan(8);
+    expect(decls(appCss, "html[data-theme='dark']:root")).toMatchObject(dark);
+  });
+
+  it('sets the light tokens.css values under html[data-theme=light]', () => {
+    expect(Object.keys(light).length).toBeGreaterThan(8);
+    expect(decls(appCss, "html[data-theme='light']:root")).toMatchObject(light);
   });
 });
