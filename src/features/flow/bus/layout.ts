@@ -1,5 +1,5 @@
 import type { WorkflowGraph } from '../../../api/types';
-import { isFixLoop } from '../../../lib/workflow';
+import { isFixLoop, startState } from '../../../lib/workflow';
 
 /** Geometry constants, ported from the design mockup's `layout()`. */
 export const ROW = 60;
@@ -122,6 +122,9 @@ export const edgeId = (from: string, to: string) => `${from}->${to}`;
 export function toBusInput(graph: WorkflowGraph): BusInput {
   return {
     name: graph.name,
+    ...(graph.initial !== undefined && graph.states.some((s) => s.name === graph.initial)
+      ? { initial: graph.initial }
+      : {}),
     states: graph.states.map((s) => ({ name: s.name, final: s.final, count: s.count })),
     edges: graph.edges.map((e) => ({ from: e.from, to: e.to, count: e.count })),
   };
@@ -131,25 +134,10 @@ function asGraph(input: BusInput, edges: BusEdge[]): WorkflowGraph {
   return {
     name: input.name,
     version: null,
+    ...(input.initial !== undefined ? { initial: input.initial } : {}),
     states: input.states.map((s) => ({ name: s.name, final: s.final, count: s.count ?? 0 })),
     edges: edges.map((e) => ({ from: e.from, to: e.to, count: e.count })),
   };
-}
-
-/**
- * Start state when rig-hq sends no `initial`, in order:
- * 1. the first root by name (no incoming edge) that has a plain edge out to
- *    another state (`*` edges and self-loops do not count);
- * 2. else `planned`, if it is a state;
- * 3. else the first root by name, else the first state.
- */
-function initialState(names: string[], edges: BusEdge[]): string | undefined {
-  const incoming = new Set(edges.map((e) => e.to));
-  const roots = names.filter((n) => !incoming.has(n)).sort();
-  const live = roots.find((n) => edges.some((e) => e.from === n && e.to !== n));
-  if (live) return live;
-  if (names.includes('planned')) return 'planned';
-  return roots[0] ?? names[0];
 }
 
 /**
@@ -239,12 +227,12 @@ export function busLayout(input: BusInput, opts: BusOptions = {}): BusLayout {
   const known = new Set(input.states.map((s) => s.name));
   const edges = input.edges.filter((e) => known.has(e.to) && (e.from === '*' || known.has(e.from)));
   const plain = edges.filter((e) => e.from !== '*');
-  const initial = input.initial ?? initialState([...known], edges);
+  const initial = startState(asGraph(input, edges));
   const order = rowOrder(input, plain, initial).filter((n) => known.has(n));
   const rowOf = new Map(order.map((n, i) => [n, i]));
   const row = (s: string) => rowOf.get(s) ?? 0;
   const cy = (s: string) => HEAD + row(s) * pitch + bh / 2;
-  const graph = asGraph(input, plain);
+  const graph = asGraph(input, edges);
   const rework = (from: string, to: string) => isFixLoop(graph, from, to);
   const stateByName = new Map(input.states.map((s) => [s.name, s]));
 

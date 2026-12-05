@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { TaskKey, TaskSummary, WorkflowGraph } from '../api/types';
 import { taskKey } from '../api/types';
-import { isFixLoop } from '../lib/workflow';
+import { isFixLoop, resolveEdge } from '../lib/workflow';
 import type { AppState, StoredEvent } from './store';
 import { useStore } from './store';
 
@@ -87,8 +87,10 @@ export function selectLit(state: AppState, graph: WorkflowGraph | null): Lit {
   const taskByKey = new Map(tasks.map((t) => [taskKey(t.repo, t.id), t]));
   const finals = new Set(graph?.states.filter((s) => s.final).map((s) => s.name) ?? []);
   const isFinal = (s: string) => finals.has(s);
-  const edgeExists = (from: string, to: string) =>
-    graph === null || graph.edges.some((e) => e.from === from && e.to === to);
+  // A transition with no explicit edge resolves to the `*` edge to its target.
+  const resolve = (from: string, to: string) =>
+    graph === null ? { from, to } : resolveEdge(graph, from, to);
+  const edgeExists = (from: string, to: string) => resolve(from, to) !== null;
   // Events of tasks in another workflow are out; events of unknown tasks stay.
   const allTasks = state.tasks;
   const events = state.events
@@ -103,10 +105,11 @@ export function selectLit(state: AppState, graph: WorkflowGraph | null): Lit {
     }
   };
   const addEdge = (from: string, to: string) => {
-    if (!edgeExists(from, to)) return false;
-    r.edges.add(edgeId(from, to));
-    r.states.add(from);
-    r.states.add(to);
+    const e = resolve(from, to);
+    if (e === null) return false;
+    r.edges.add(edgeId(e.from, e.to));
+    if (from !== '*') r.states.add(from);
+    if (to !== '*') r.states.add(to);
     return true;
   };
   const evIds = (pred: (e: Ev) => boolean) => {
@@ -120,9 +123,9 @@ export function selectLit(state: AppState, graph: WorkflowGraph | null): Lit {
   };
   const lightEventEdges = () => {
     for (const e of events) {
-      if (r.events.has(e.id) && e.from !== null && e.to !== null && edgeExists(e.from, e.to)) {
-        r.edges.add(edgeId(e.from, e.to));
-      }
+      if (!r.events.has(e.id) || e.from === null || e.to === null) continue;
+      const edge = resolve(e.from, e.to);
+      if (edge !== null) r.edges.add(edgeId(edge.from, edge.to));
     }
   };
   const touches = (s: string) => (e: Ev) => e.from === s || e.to === s;
@@ -140,7 +143,11 @@ export function selectLit(state: AppState, graph: WorkflowGraph | null): Lit {
     }
     case 'edge': {
       addEdge(f.from, f.to);
-      evIds((e) => e.from === f.from && e.to === f.to);
+      evIds((e) => {
+        if (e.from === null || e.to === null) return false;
+        const edge = resolve(e.from, e.to);
+        return edge !== null && edge.from === f.from && edge.to === f.to;
+      });
       for (const e of events) {
         if (!r.events.has(e.id)) continue;
         const t = e.key ? taskByKey.get(e.key) : undefined;
