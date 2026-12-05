@@ -635,3 +635,82 @@ describe('fit to the panel', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('zoom controls', () => {
+  async function canvasReady() {
+    await ready();
+    return screen.getByTestId('flow-canvas');
+  }
+
+  it('AC1 renders the group inside the canvas with its buttons and level', async () => {
+    const canvas = await canvasReady();
+    const group = within(canvas).getByRole('group', { name: 'Zoom' });
+    expect(group).toBe(screen.getByTestId('flow-zoom'));
+    for (const id of ['fit', 'out', 'in', 'reset']) {
+      expect(within(group).getByTestId(`flow-zoom-${id}`)).toHaveAccessibleName();
+    }
+    expect(screen.getByTestId('flow-zoom-level')).toHaveTextContent('100%');
+    expect(canvas).toHaveAttribute('data-zoom', 'auto');
+  });
+
+  it('AC2 steps by 1.25, goes manual, and 100% sets scale 1', async () => {
+    const canvas = await canvasReady();
+    fireEvent.click(screen.getByTestId('flow-zoom-out'));
+    expect(canvas).toHaveAttribute('data-zoom', 'manual');
+    expect(Number(canvas.getAttribute('data-scale'))).toBeCloseTo(0.8);
+    expect(screen.getByTestId('flow-zoom-level')).toHaveTextContent('80%');
+    fireEvent.click(screen.getByTestId('flow-zoom-reset'));
+    expect(canvas).toHaveAttribute('data-scale', '1');
+    fireEvent.click(screen.getByTestId('flow-zoom-in'));
+    expect(canvas).toHaveAttribute('data-scale', '1.25');
+  });
+
+  it('AC2 disables the buttons at the limits', async () => {
+    const canvas = await canvasReady();
+    for (let i = 0; i < 6; i++) fireEvent.click(screen.getByTestId('flow-zoom-in'));
+    expect(canvas).toHaveAttribute('data-scale', '2');
+    expect(screen.getByTestId('flow-zoom-in')).toBeDisabled();
+    expect(screen.getByTestId('flow-zoom-out')).toBeEnabled();
+    for (let i = 0; i < 12; i++) fireEvent.click(screen.getByTestId('flow-zoom-out'));
+    expect(canvas).toHaveAttribute('data-scale', '0.5');
+    expect(screen.getByTestId('flow-zoom-out')).toBeDisabled();
+  });
+
+  it('AC3 Fit returns to auto', async () => {
+    const canvas = await canvasReady();
+    fireEvent.click(screen.getByTestId('flow-zoom-in'));
+    fireEvent.click(screen.getByTestId('flow-zoom-fit'));
+    expect(canvas).toHaveAttribute('data-zoom', 'auto');
+    expect(canvas).toHaveAttribute('data-scale', '1');
+  });
+
+  it('AC8 the focused canvas takes + - 0 keys', async () => {
+    const canvas = await canvasReady();
+    fireEvent.keyDown(canvas, { key: '+' });
+    expect(canvas).toHaveAttribute('data-scale', '1.25');
+    fireEvent.keyDown(canvas, { key: '-' });
+    fireEvent.keyDown(canvas, { key: '-' });
+    expect(Number(canvas.getAttribute('data-scale'))).toBeCloseTo(0.8);
+    fireEvent.keyDown(canvas, { key: '0' });
+    expect(canvas).toHaveAttribute('data-scale', '1');
+  });
+
+  it('ctrl+wheel zooms and is cancelled; a plain wheel is not', async () => {
+    const canvas = await canvasReady();
+    const plain = new WheelEvent('wheel', { deltaY: -100, cancelable: true, bubbles: true });
+    canvas.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(false);
+    expect(canvas).toHaveAttribute('data-zoom', 'auto');
+    const ctrl = new WheelEvent('wheel', {
+      deltaY: -100,
+      ctrlKey: true,
+      cancelable: true,
+      bubbles: true,
+    });
+    act(() => {
+      canvas.dispatchEvent(ctrl);
+    });
+    expect(ctrl.defaultPrevented).toBe(true);
+    expect(Number(canvas.getAttribute('data-scale'))).toBeGreaterThan(1);
+  });
+});

@@ -3,9 +3,66 @@
   height: 100%;
   min-height: 0; /* a 320px floor pushed the canvas out of .flow-body in short frames */
   overflow: auto;
-  overscroll-behavior-y: contain; /* the canvas ends the wheel; it must not scroll the page */
+  overscroll-behavior: contain; /* the canvas ends the wheel; it must not scroll the page */
   color: var(--fg);
   background: var(--bg);
+}
+.flow-canvas[data-pan] {
+  cursor: grab;
+}
+.flow-canvas[data-pan='active'] {
+  cursor: grabbing;
+  user-select: none;
+}
+.flow-zoom-anchor {
+  position: sticky;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  z-index: 5;
+}
+.flow-zoom {
+  position: absolute;
+  transform: translate(-100%, -100%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.flow-zoom button {
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.flow-zoom button:hover:not(:disabled) {
+  background: var(--bg);
+  border-color: var(--line);
+}
+.flow-zoom button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.flow-zoom button:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+}
+.flow-zoom-level {
+  min-width: 38px;
+  text-align: center;
+  color: var(--muted);
+  font-family: var(--font-mono);
 }
 .flow-stage {
   position: relative;

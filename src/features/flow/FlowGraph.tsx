@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import type { WorkflowGraph } from '../../api/types';
 import { orderStates } from '../../lib';
 import {
@@ -22,6 +31,8 @@ import { type Flight, type Hover, type RowModel, type TipTarget, type View } fro
 import { Row } from './graph/Row';
 import { Tokens } from './graph/Token';
 import { Tooltip } from './graph/Tooltip';
+import { ZoomControls } from './graph/ZoomControls';
+import { ZOOM_STEP, resolveZoom, zoomReducer } from './graph/zoom';
 import { ARRIVED_MS, MAX_TOKENS, PULSE_MS, TOKEN_MS } from './graph/constants';
 import './flow.css';
 
@@ -68,6 +79,7 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const legendRef = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ width: 0, height: 0 });
+  const [box, setBox] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -77,16 +89,56 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
       const width = canvas.clientWidth > 0 ? Math.max(1, canvas.clientWidth - 16) : 0;
       const height = canvas.clientHeight > 0 ? Math.max(1, canvas.clientHeight - 4 - legend) : 0;
       setRoom((cur) => (cur.width === width && cur.height === height ? cur : { width, height }));
+      const bw = canvas.clientWidth;
+      const bh = canvas.clientHeight;
+      setBox((cur) => (cur.width === bw && cur.height === bh ? cur : { width: bw, height: bh }));
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(canvas);
     return () => ro.disconnect();
   }, []);
-  const { rowPitch, barHeight, scale } = useMemo(
+  const fitted = useMemo(
     () => fit({ ...room, rows: natural.rows.length, layoutWidth: natural.width }),
     [room, natural],
   );
+  const [zoom, dispatchZoom] = useReducer(zoomReducer, { mode: 'auto' });
+  const { rowPitch, barHeight, scale } = resolveZoom(zoom, fitted);
+  const shown = useRef({ rowPitch, barHeight, scale });
+  const anchor = useRef<{ cx: number; cy: number; sl: number; st: number; from: number } | null>(
+    null,
+  );
+  // Zoom to `next`, keeping the graph point under (cx, cy) (canvas pixels) where it is.
+  const zoomTo = useCallback((next: number, cx?: number, cy?: number) => {
+    const canvas = canvasRef.current;
+    const base = shown.current;
+    if (canvas) {
+      anchor.current = {
+        cx: cx ?? canvas.clientWidth / 2,
+        cy: cy ?? canvas.clientHeight / 2,
+        sl: canvas.scrollLeft,
+        st: canvas.scrollTop,
+        from: anchor.current?.from ?? base.scale,
+      };
+    }
+    dispatchZoom({ type: 'set', scale: next, base });
+  }, []);
+  const [pannable, setPannable] = useState(false);
+  useLayoutEffect(() => {
+    shown.current = { rowPitch, barHeight, scale };
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const a = anchor.current;
+    anchor.current = null;
+    if (a && a.from !== scale) {
+      const k = scale / a.from;
+      canvas.scrollLeft = (a.sl + a.cx - 8) * k + 8 - a.cx;
+      canvas.scrollTop = (a.st + a.cy - 4) * k + 4 - a.cy;
+    }
+    const over =
+      canvas.scrollWidth > canvas.clientWidth + 1 || canvas.scrollHeight > canvas.clientHeight + 1;
+    setPannable((cur) => (cur === over ? cur : over));
+  });
   const layout = useMemo(
     () => busLayout(input, { rowPitch, barHeight }),
     [input, rowPitch, barHeight],
@@ -253,6 +305,73 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
     };
   }, [flights, lit, focus]);
 
+  // ctrl/cmd+wheel (and trackpad pinch) zooms about the cursor; it needs a non-passive listener.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const r = canvas.getBoundingClientRect();
+      zoomTo(
+        shown.current.scale * Math.exp(-e.deltaY * 0.002),
+        e.clientX - r.left,
+        e.clientY - r.top,
+      );
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, [zoomTo]);
+
+  const pan = useRef<{
+    x: number;
+    y: number;
+    sl: number;
+    st: number;
+    id: number;
+    on: boolean;
+  } | null>(null);
+  const [panning, setPanning] = useState(false);
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const c = e.currentTarget;
+    if (e.button !== 0 || !pannable || (e.target as Element).closest('.flow-zoom')) return;
+    pan.current = {
+      x: e.clientX,
+      y: e.clientY,
+      sl: c.scrollLeft,
+      st: c.scrollTop,
+      id: e.pointerId,
+      on: false,
+    };
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const p = pan.current;
+    if (!p || p.id !== e.pointerId) return;
+    const dx = e.clientX - p.x;
+    const dy = e.clientY - p.y;
+    if (!p.on) {
+      if (Math.hypot(dx, dy) < 4) return;
+      p.on = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setPanning(true);
+    }
+    e.currentTarget.scrollLeft = p.sl - dx;
+    e.currentTarget.scrollTop = p.st - dy;
+  };
+  const endPan = () => {
+    pan.current = null;
+    setPanning(false);
+  };
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
+    const cur = shown.current.scale;
+    if (e.key === '+' || e.key === '=') zoomTo(cur * ZOOM_STEP);
+    else if (e.key === '-') zoomTo(cur / ZOOM_STEP);
+    else if (e.key === '0') zoomTo(1);
+    else return;
+    e.preventDefault();
+  };
+
   const stageRef = useRef<HTMLDivElement>(null);
   const [tip, setTip] = useState<{ target: TipTarget; x: number; y: number } | null>(null);
   const hover = useCallback(
@@ -299,8 +418,26 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
       data-row-pitch={rowPitch}
       data-bar-height={barHeight}
       data-scale={scale}
+      data-zoom={zoom.mode}
+      data-pan={panning ? 'active' : pannable ? 'ready' : undefined}
+      tabIndex={0}
+      aria-label="Workflow graph"
       ref={canvasRef}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endPan}
+      onPointerCancel={endPan}
+      onKeyDown={onKeyDown}
     >
+      <ZoomControls
+        scale={scale}
+        right={box.width - 8}
+        bottom={box.height - 8}
+        onFit={() => dispatchZoom({ type: 'fit' })}
+        onOut={() => zoomTo(scale / ZOOM_STEP)}
+        onIn={() => zoomTo(scale * ZOOM_STEP)}
+        onReset={() => zoomTo(1)}
+      />
       <div className="flow-stage" ref={stageRef}>
         <svg
           className="flow-svg"
