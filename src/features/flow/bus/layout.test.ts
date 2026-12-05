@@ -199,7 +199,12 @@ describe('busLayout', () => {
     it('puts a sink-ending longest path on the spine even when a shortcut has a higher count', () => {
       const i = mk(
         ['a', 'b', 'c', 'd'],
-        [['a', 'b'], ['b', 'c'], ['c', 'd'], ['a', 'd']],
+        [
+          ['a', 'b'],
+          ['b', 'c'],
+          ['c', 'd'],
+          ['a', 'd'],
+        ],
         ['d'],
       );
       i.edges[3]!.count = 9;
@@ -219,7 +224,15 @@ describe('busLayout', () => {
         ['merged'],
       );
       expect(order(i)[0]).toBe('planned');
-      const j = mk(['a', 'b', 'c'], [['a', 'b'], ['b', 'c'], ['c', 'a'], ['a', 'c']]);
+      const j = mk(
+        ['a', 'b', 'c'],
+        [
+          ['a', 'b'],
+          ['b', 'c'],
+          ['c', 'a'],
+          ['a', 'c'],
+        ],
+      );
       expect(order(j)[0]).toBe('a');
     });
 
