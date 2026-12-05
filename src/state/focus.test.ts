@@ -174,6 +174,19 @@ describe('selectLit', () => {
     expect(l.tasks.has(FL)).toBe(true);
     expect(l.developers.has(item.developer)).toBe(true);
     expect(l.repos.has(item.repo)).toBe(true);
+    expect(l.states.size + l.edges.size).toBe(0);
+    expect(l.primary).toBeNull();
+  });
+  it('task-creation event in the shown workflow lights its destination, primary = to', () => {
+    const base = fixLoopHistoryFixture.find((i) => i.event.kind === 'transition')!;
+    const ev = { ...base.event, id: 'e-create', data: { from: '', to: 'planned' } } as typeof base.event;
+    const item = { ...base, event: ev } as typeof base;
+    useStore.setState({ events: [{ cursor: ev.id, item, event: ev }] });
+    const l = lit({ kind: 'event', eventId: ev.id });
+    expect(l.primary).toBe('planned');
+    expect(arr(l.states)).toEqual(['planned']);
+    expect(l.edges.size).toBe(0);
+    expect(l.events.has(ev.id)).toBe(true);
   });
   it('AC5 kpi fix-loop', () => {
     const l = lit({ kind: 'kpi', kpi: 'fix-loop' });

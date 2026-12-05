@@ -210,7 +210,16 @@ export function selectLit(state: AppState, graph: WorkflowGraph | null): Lit {
       if (!found) break;
       const e = toEv(found);
       r.events.add(e.id);
-      if (e.from !== null && e.to !== null && addEdge(e.from, e.to)) r.primary = e.to;
+      const foreign = wf !== null && e.key !== null && allTasks.has(e.key) && !taskByKey.has(e.key);
+      if (!foreign) {
+        const inGraph = (n: string) => graph === null || graph.states.some((x) => x.name === n);
+        if (e.from && inGraph(e.from)) r.states.add(e.from);
+        if (e.to && inGraph(e.to)) {
+          r.states.add(e.to);
+          r.primary = e.to;
+        }
+        if (e.from !== null && e.to !== null) addEdge(e.from, e.to);
+      }
       if (e.key) r.tasks.add(e.key);
       r.developers.add(e.developer);
       r.repos.add(e.repo);
