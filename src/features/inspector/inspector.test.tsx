@@ -263,6 +263,15 @@ describe('InspectorPanel linking', () => {
     expect(useStore.getState().focus).toEqual({ kind: 'none' });
   });
 
+  it('AC3 clicking a hovered task row clears the focus', () => {
+    setup();
+    const row = screen.getAllByRole('button')[0]!;
+    fireEvent.mouseEnter(row);
+    fireEvent.click(row);
+    expect(useStore.getState().selection).toEqual({ kind: 'task', key: 'r/b' });
+    expect(useStore.getState().focus).toEqual({ kind: 'none' });
+  });
+
   it('AC4 rows are lit or dim with the shared focus', () => {
     setup();
     const rows = screen.getAllByRole('button');

@@ -140,7 +140,11 @@ function StateView({ workflow, state }: { workflow: string; state: string }) {
                 data-focus={lit.active ? (lit.tasks.has(key) ? 'lit' : 'dim') : undefined}
                 onMouseEnter={() => setFocus({ kind: 'task', key })}
                 onMouseLeave={() => setFocus({ kind: 'none' })}
-                onClick={() => setSelection({ kind: 'task', key })}
+                onClick={() => {
+                  // The row unmounts on selection, so mouseleave never fires.
+                  setFocus({ kind: 'none' });
+                  setSelection({ kind: 'task', key });
+                }}
               >
                 <Avatar subject={taskOwner(useStore.getState(), key)} />
                 <span>{t.external?.split(':')[1] || t.short}</span>
