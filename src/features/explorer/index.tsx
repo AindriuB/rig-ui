@@ -1,23 +1,66 @@
 import { useState } from 'react';
 import { formatAgo, useNow } from '../../lib';
-import { openCountByRepo, openCountByTeam, presence, useStore, wipCount } from '../../state';
+import {
+  openCountByRepo,
+  openCountByTeam,
+  presence,
+  useLit,
+  useStore,
+  wipCount,
+} from '../../state';
+import type { Focus } from '../../state';
 import { Avatar } from '../../ui';
 import { SavedViewsSection } from '../reports';
 import './explorer.css';
 
 const OTHER = 'Other repos';
+const OWN_KINDS = new Set(['developer', 'repo', 'team']);
+
+/** Hover handlers that set the shared focus and clear it on leave. */
+function useHover(focus: Focus) {
+  const setFocus = useStore((s) => s.setFocus);
+  return {
+    onMouseEnter: () => setFocus(focus),
+    onMouseLeave: () => setFocus({ kind: 'none' }),
+  };
+}
+
+interface Linked {
+  attr: 'lit' | 'dim' | undefined;
+  here: number;
+}
+
+/** Lit/dim state of a developer or repo row while another panel holds focus. */
+function useLinked(match: (t: { repo: string; developers: string[] }) => boolean): Linked {
+  const lit = useLit();
+  const focusKind = useStore((s) => s.focus.kind);
+  const tasks = useStore((s) => s.tasks);
+  if (!lit.active || OWN_KINDS.has(focusKind)) return { attr: undefined, here: 0 };
+  let here = 0;
+  for (const [k, t] of tasks) if (lit.tasks.has(k) && match(t)) here++;
+  return { attr: here > 0 ? 'lit' : 'dim', here };
+}
+
+function Here({ n }: { n: number }) {
+  return n > 0 ? <span className="explorer-here">{n} here</span> : null;
+}
 
 function RepoRow({ repo, count }: { repo: string; count: number }) {
   const selected = useStore((s) => s.filters.repos.includes(repo));
   const toggleRepo = useStore((s) => s.toggleRepo);
+  const hover = useHover({ kind: 'repo', key: repo });
+  const linked = useLinked((t) => t.repo === repo);
   return (
     <button
       type="button"
       className="explorer-row explorer-repo"
       aria-pressed={selected}
+      data-focus={linked.attr}
       onClick={() => toggleRepo(repo)}
+      {...hover}
     >
       <span className="explorer-label">{repo}</span>
+      <Here n={linked.here} />
       <span className="explorer-count">{count}</span>
     </button>
   );
@@ -28,6 +71,7 @@ function TeamGroup({ name, count, repos }: { name: string; count: number; repos:
   const selected = useStore((s) => s.filters.team === name);
   const setFilters = useStore((s) => s.setFilters);
   const repoCounts = openCountByRepo(useStore());
+  const hover = useHover({ kind: 'team', name });
   return (
     <li>
       <div className="explorer-team">
@@ -45,6 +89,7 @@ function TeamGroup({ name, count, repos }: { name: string; count: number; repos:
           className="explorer-row"
           aria-pressed={selected}
           onClick={() => setFilters({ team: selected ? undefined : name })}
+          {...hover}
         >
           <span className="explorer-label">{name}</span>
           <span className="explorer-count">{count}</span>
@@ -95,6 +140,43 @@ function OtherGroup({ repos }: { repos: string[] }) {
   );
 }
 
+function DeveloperRow({
+  subject,
+  active,
+  title,
+}: {
+  subject: string;
+  active: boolean;
+  title: string;
+}) {
+  const state = useStore();
+  const hover = useHover({ kind: 'developer', subject });
+  const linked = useLinked((t) => t.developers.includes(subject));
+  return (
+    <button
+      type="button"
+      className="explorer-row"
+      aria-pressed={state.filters.developers.includes(subject)}
+      data-focus={linked.attr}
+      onClick={() => state.toggleDeveloper(subject)}
+      {...hover}
+    >
+      <Avatar subject={subject} />
+      <span className="explorer-label">{subject}</span>
+      <Here n={linked.here} />
+      <span
+        className={`explorer-dot${active ? ' explorer-dot-active' : ''}`}
+        title={title}
+        role="img"
+        aria-label={title}
+      />
+      <span className="explorer-count" title="work in progress">
+        {wipCount(state, subject)}
+      </span>
+    </button>
+  );
+}
+
 function Developers() {
   const now = useNow(30000);
   const state = useStore();
@@ -108,24 +190,7 @@ function Developers() {
         const title = active ? 'active' : at ? `last seen ${formatAgo(at, now)}` : 'idle';
         return (
           <li key={d.subject}>
-            <button
-              type="button"
-              className="explorer-row"
-              aria-pressed={state.filters.developers.includes(d.subject)}
-              onClick={() => state.toggleDeveloper(d.subject)}
-            >
-              <Avatar subject={d.subject} />
-              <span className="explorer-label">{d.subject}</span>
-              <span
-                className={`explorer-dot${active ? ' explorer-dot-active' : ''}`}
-                title={title}
-                role="img"
-                aria-label={title}
-              />
-              <span className="explorer-count" title="work in progress">
-                {wipCount(state, d.subject)}
-              </span>
-            </button>
+            <DeveloperRow subject={d.subject} active={active} title={title} />
           </li>
         );
       })}

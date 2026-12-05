@@ -87,3 +87,10 @@
   font: inherit;
   cursor: pointer;
 }
+.explorer-row[data-focus='dim'] {
+  opacity: 0.45;
+}
+.explorer-here {
+  font-size: 11px;
+  color: var(--rig-accent);
+}
