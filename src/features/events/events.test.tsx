@@ -322,10 +322,15 @@ describe('graph linking', () => {
 
   it('Audit rows set no focus on hover and carry no data-focus', async () => {
     const a = tr();
-    vi.spyOn(api, 'getEvents').mockResolvedValue({ items: [a], next: null });
+    const spy = vi
+      .spyOn(api, 'getEvents')
+      .mockResolvedValueOnce({ items: [a], next: 'c' })
+      .mockResolvedValueOnce({ items: [], next: 'c' });
     useStore.setState({ eventsTab: 'audit' });
     render(<EventsPanel />);
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    await screen.findByRole('button', { name: 'Search' });
     const li = (await screen.findAllByRole('listitem'))[0]!;
     fireEvent.mouseEnter(li);
     expect(useStore.getState().focus).toEqual({ kind: 'none' });
