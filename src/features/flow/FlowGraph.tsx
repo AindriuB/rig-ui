@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { WorkflowGraph } from '../../api/types';
 import { orderStates } from '../../lib';
 import {
@@ -16,6 +16,7 @@ import {
 import { stateColour, usePrefersReducedMotion, useTheme } from '../../theme';
 import { busLayout, toBusInput } from './bus';
 import { Gaps, BusLines, Markers, SpineEdges, Stubs, Taps } from './graph/Edges';
+import { fit } from './graph/fit';
 import { Legend } from './graph/Legend';
 import { type Flight, type Hover, type RowModel, type TipTarget, type View } from './graph/model';
 import { Row } from './graph/Row';
@@ -62,7 +63,34 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
     [pinned, litFromFocus, focus, graph, tasks, events, teams],
   );
 
-  const layout = useMemo(() => busLayout(toBusInput(graph)), [graph]);
+  const input = useMemo(() => toBusInput(graph), [graph]);
+  const natural = useMemo(() => busLayout(input), [input]);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const legendRef = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const measure = () => {
+      const legend = legendRef.current?.offsetHeight ?? 0;
+      // A canvas with no size yet (or hidden) is unmeasured: 0 keeps the natural layout.
+      const width = canvas.clientWidth > 0 ? Math.max(1, canvas.clientWidth - 16) : 0;
+      const height = canvas.clientHeight > 0 ? Math.max(1, canvas.clientHeight - 4 - legend) : 0;
+      setRoom((cur) => (cur.width === width && cur.height === height ? cur : { width, height }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(canvas);
+    return () => ro.disconnect();
+  }, []);
+  const { rowPitch, barHeight, scale } = useMemo(
+    () => fit({ ...room, rows: natural.rows.length, layoutWidth: natural.width }),
+    [room, natural],
+  );
+  const layout = useMemo(
+    () => busLayout(input, { rowPitch, barHeight }),
+    [input, rowPitch, barHeight],
+  );
   const routeOf = layout.routes;
 
   // Counts of transitions seen since load, on top of the observed totals.
@@ -265,10 +293,19 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
   if (hasAction) heads.push(['Next step', barR - 12, 'end']);
 
   return (
-    <div className="flow-canvas" data-testid="flow-canvas">
+    <div
+      className="flow-canvas"
+      data-testid="flow-canvas"
+      data-row-pitch={rowPitch}
+      data-bar-height={barHeight}
+      data-scale={scale}
+      ref={canvasRef}
+    >
       <div className="flow-stage" ref={stageRef}>
         <svg
           className="flow-svg"
+          width={layout.width * scale}
+          height={layout.height * scale}
           viewBox={`0 0 ${layout.width} ${layout.height}`}
           role="img"
           aria-label="Workflow states and transitions"
@@ -292,6 +329,7 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
                 key={r.state}
                 row={row}
                 y={r.y}
+                barHeight={barHeight}
                 barX={barX}
                 barR={barR}
                 spineX={spineX}
@@ -320,7 +358,7 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
           <Tooltip target={tip.target} x={tip.x} y={tip.y} data={{ rows, layout, count, events }} />
         )}
       </div>
-      <Legend />
+      <Legend ref={legendRef} />
     </div>
   );
 }

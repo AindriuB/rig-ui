@@ -1,6 +1,8 @@
-export function Legend() {
+import type { Ref } from 'react';
+
+export function Legend({ ref }: { ref?: Ref<HTMLDivElement> }) {
   return (
-    <div className="flow-legend" data-testid="flow-legend">
+    <div className="flow-legend" data-testid="flow-legend" ref={ref}>
       <span>
         <svg width="14" height="30" aria-hidden="true">
           <line x1="7" y1="2" x2="7" y2="22" stroke="var(--muted)" strokeWidth="2.5" />

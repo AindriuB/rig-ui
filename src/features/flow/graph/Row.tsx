@@ -6,6 +6,7 @@ import { focusAttr, type Hover, type RowModel, type View } from './model';
 export interface RowProps {
   row: RowModel;
   y: number;
+  barHeight: number;
   barX: number;
   barR: number;
   spineX: number;
@@ -21,10 +22,9 @@ export interface RowProps {
   onSelect: () => void;
 }
 
-const BH = 34;
-
 export function Row(p: RowProps) {
   const { row, y, barX, barR, spineX, view } = p;
+  const BH = p.barHeight;
   const lit = view.row(row.name);
   const shown = row.owners.slice(0, MAX_AVATARS);
   const more = row.owners.length - shown.length;

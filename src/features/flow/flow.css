@@ -13,8 +13,6 @@
 }
 .flow-svg {
   display: block;
-  width: 100%;
-  height: auto;
   overflow: visible;
 }
 .flow-svg text {
@@ -209,6 +207,10 @@
 .flow-lbl.flow-rework text {
   fill: var(--bad);
   stroke: none;
+}
+.flow-lbl tspan.flow-rework,
+.flow-lbl tspan.flow-rework .flow-num {
+  fill: var(--bad);
 }
 .flow-pill {
   pointer-events: none;

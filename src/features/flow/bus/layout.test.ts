@@ -299,4 +299,29 @@ describe('busLayout', () => {
       });
     });
   });
+
+  describe('row pitch and bar height', () => {
+    it('AC1 places rows rowPitch apart and sizes everything from the options', () => {
+      const def = busLayout(kitLoopFixture);
+      const c = busLayout(kitLoopFixture, { rowPitch: 40, barHeight: 28 });
+      expect(c.rows.map((r) => r.state)).toEqual(def.rows.map((r) => r.state));
+      c.rows.forEach((r, i) => expect(r.y).toBe(34 + i * 40 + 14));
+      expect(c.height).toBe(34 + c.rows.length * 40 - 12 + 10);
+      expect(c.width).toBe(def.width);
+      const last = c.rows[c.rows.length - 1]!.y;
+      for (const b of c.buses) {
+        expect(b.y0).toBe(c.rows[Math.round((b.y0 - 48) / 40)]!.y);
+        expect(b.y1).toBeLessThanOrEqual(last);
+      }
+      for (const [id, d] of def.routes) expect(c.routes.get(id)).not.toBe(d);
+      expect(c.routes.size).toBe(def.routes.size);
+    });
+
+    it('AC1 defaults to 60 and 34', () => {
+      const d = busLayout(kitLoopFixture);
+      const e = busLayout(kitLoopFixture, { rowPitch: 60, barHeight: 34 });
+      expect(e).toEqual(d);
+      expect(d.rows[1]!.y - d.rows[0]!.y).toBe(60);
+    });
+  });
 });
