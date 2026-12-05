@@ -84,6 +84,12 @@
 .rig-dock {
   position: absolute;
   inset: 0;
+  /* Dockview parks the render overlay of every panel that is not showing
+     below the dock (absolute, top beyond the frame). .rig-dock is the nearest
+     ancestor that is not a scroll container, so without a clip those overlays
+     add to the document's scrollable overflow and the page scrolls. Clip here,
+     not on html/body. */
+  overflow: hidden;
 }
 .dock-panel {
   height: 100%;
