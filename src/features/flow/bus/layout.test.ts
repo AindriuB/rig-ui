@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { workflowsFixture } from '../../../api/fixtures/workflows';
 import { isFixLoop } from '../../../lib/workflow';
 import type { WorkflowGraph } from '../../../api/types';
-import { kitLoopFixture, kitLoopWildcardFixture } from './fixtures';
+import { kitLoopEdgelessIntakeFixture, kitLoopFixture, kitLoopWildcardFixture } from './fixtures';
 import { busLayout, edgeId, toBusInput, type BusInput } from './layout';
 
 const KIT_ORDER = [
@@ -240,6 +240,63 @@ describe('busLayout', () => {
       const { initial: _drop, ...rest } = kitLoopWildcardFixture;
       void _drop;
       expect(busLayout(rest).rows.find((r) => r.start)?.state).toBe('planned');
+    });
+
+    describe('start state guard (no input.initial)', () => {
+      const start = (i: BusInput) => busLayout(i).rows.find((r) => r.start)?.state;
+
+      it('AC1 skips an edgeless intake for planned', () => {
+        const l = busLayout(kitLoopEdgelessIntakeFixture);
+        expect(l.rows[0]!.state).toBe('planned');
+        expect(l.rows.find((r) => r.state === 'intake')?.start).toBeFalsy();
+        expect(l.spine.length).toBeGreaterThanOrEqual(5);
+      });
+
+      it('AC2 prefers the root with an out-edge', () => {
+        const i = mk(['alpha', 'beta', 'gamma'], [['beta', 'gamma']]);
+        expect(start(i)).toBe('beta');
+      });
+
+      it('AC3 falls back to planned when no root has an out-edge', () => {
+        const i = mk(
+          ['alpha', 'planned', 'b'],
+          [
+            ['planned', 'b'],
+            ['b', 'planned'],
+          ],
+        );
+        expect(start(i)).toBe('planned');
+      });
+
+      it('AC4 keeps the old rule without planned', () => {
+        expect(
+          start(
+            mk(
+              ['zeta', 'alpha', 'b', 'c'],
+              [
+                ['b', 'c'],
+                ['c', 'b'],
+              ],
+            ),
+          ),
+        ).toBe('alpha');
+        expect(
+          start(
+            mk(
+              ['x', 'y'],
+              [
+                ['x', 'y'],
+                ['y', 'x'],
+              ],
+            ),
+          ),
+        ).toBe('x');
+      });
+
+      it('AC5 keeps input.initial even when edgeless', () => {
+        const i = { ...mk(['alpha', 'beta', 'gamma'], [['beta', 'gamma']]), initial: 'alpha' };
+        expect(start(i)).toBe('alpha');
+      });
     });
   });
 });

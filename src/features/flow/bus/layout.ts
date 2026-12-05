@@ -132,11 +132,20 @@ function asGraph(input: BusInput, edges: BusEdge[]): WorkflowGraph {
   };
 }
 
-/** Same rule as src/lib/workflow.ts: first state without incoming edges, else `planned`. */
+/**
+ * Start state when rig-hq sends no `initial`, in order:
+ * 1. the first root by name (no incoming edge) that has a plain edge out to
+ *    another state (`*` edges and self-loops do not count);
+ * 2. else `planned`, if it is a state;
+ * 3. else the first root by name, else the first state.
+ */
 function initialState(names: string[], edges: BusEdge[]): string | undefined {
   const incoming = new Set(edges.map((e) => e.to));
   const roots = names.filter((n) => !incoming.has(n)).sort();
-  return roots[0] ?? (names.includes('planned') ? 'planned' : names[0]);
+  const live = roots.find((n) => edges.some((e) => e.from === n && e.to !== n));
+  if (live) return live;
+  if (names.includes('planned')) return 'planned';
+  return roots[0] ?? names[0];
 }
 
 /**

@@ -58,3 +58,9 @@ export const kitLoopWildcardFixture: BusInput = {
     { from: '*', to: 'stopped', count: 3, gate: 'decide' },
   ],
 };
+
+/** kit-loop where `intake` has been seen but has no observed edges. */
+export const kitLoopEdgelessIntakeFixture: BusInput = {
+  ...kitLoopFixture,
+  edges: kitLoopFixture.edges.filter((e) => e.from !== 'intake' && e.to !== 'intake'),
+};
