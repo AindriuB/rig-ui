@@ -10,6 +10,7 @@ import type {
   Team,
   WorkflowGraph,
 } from '../api/types';
+import type { Focus, Landing } from './focus';
 import { closeStream, openStream, resetStreamState } from './stream';
 
 export const EVENT_CAP = 500;
@@ -88,6 +89,10 @@ export interface AppState {
   clearFilters: () => void;
   selection: Selection;
   setSelection: (s: Selection) => void;
+  focus: Focus;
+  setFocus: (f: Focus) => void;
+  landing: Landing | null;
+  land: (eventId: string) => void;
   portalTab: PortalTab;
   setPortalTab: (t: PortalTab) => void;
   runTask: TaskKey | null;
@@ -144,6 +149,8 @@ const initialData = () => ({
 const initialView = () => ({
   filters: emptyFilters(),
   selection: { kind: 'none' } as Selection,
+  focus: { kind: 'none' } as Focus,
+  landing: null as Landing | null,
   portalTab: 'flow' as PortalTab,
   runTask: null as TaskKey | null,
   flowMode: 'combined' as FlowMode,
@@ -175,6 +182,8 @@ export const useStore = create<AppState>()((set) => ({
     })),
   clearFilters: () => set({ filters: emptyFilters() }),
   setSelection: (selection) => set({ selection }),
+  setFocus: (focus) => set({ focus }),
+  land: (eventId) => set({ landing: { eventId, at: Date.now() } }),
   setPortalTab: (portalTab) => set({ portalTab }),
   setRunTask: (runTask) => set({ runTask }),
   setFlowMode: (flowMode) => set({ flowMode }),
