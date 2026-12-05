@@ -1,0 +1,829 @@
+<title>rig-ui Flow redesign</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: intro, then the mock app (explorer | flow + events | inspector) at desktop width in its own scroller, then the change list. Graph = vertical spine of state rows with side buses, after `rig workflow show --graph`. Tokens are rig-ui's own. */
+:root {
+  color-scheme: dark;
+  --bg: #15171b; --surface: #1e2127; --chrome: #1a1d22; --line: #2f343c; --line-strong: #667080;
+  --text: #e8eaed; --muted: #a4abb6; --faint: #737b87;
+  --accent: #f5a623; --on-accent: #15171b;
+  --focus: #e8eaed; --rework: #ff7a8a; --edge: #7d8693; --bus: #5d6572;
+  --lit-bg: rgba(232,234,237,.075); --tip-bg: #2a2e35;
+  --s-planned: #a4abb6; --s-implementing: #f5a623; --s-reviewed: #a394ff; --s-verified: #6cc5d9; --s-merged: #3ecf8e;
+  --s-other1: #c3b5a0; --s-other2: #9fb3c8;
+  --dev-ink: #15171b;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f7f6f3; --surface: #ffffff; --chrome: #efede8; --line: #dedbd4; --line-strong: #858b95;
+    --text: #1b1e23; --muted: #4a515b; --faint: #7a818b;
+    --accent: #8f5800; --on-accent: #ffffff;
+    --focus: #1b1e23; --rework: #b3264a; --edge: #7a818b; --bus: #a3a8b0;
+    --lit-bg: rgba(27,30,35,.06); --tip-bg: #ffffff;
+    --s-planned: #4a515b; --s-implementing: #8f5800; --s-reviewed: #5b49c9; --s-verified: #1f7f93; --s-merged: #177a4c;
+    --s-other1: #6b5a3c; --s-other2: #3d5a78;
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f7f6f3; --surface: #ffffff; --chrome: #efede8; --line: #dedbd4; --line-strong: #858b95;
+  --text: #1b1e23; --muted: #4a515b; --faint: #7a818b;
+  --accent: #8f5800; --on-accent: #ffffff;
+  --focus: #1b1e23; --rework: #b3264a; --edge: #7a818b; --bus: #a3a8b0;
+  --lit-bg: rgba(27,30,35,.06); --tip-bg: #ffffff;
+  --s-planned: #4a515b; --s-implementing: #8f5800; --s-reviewed: #5b49c9; --s-verified: #1f7f93; --s-merged: #177a4c;
+  --s-other1: #6b5a3c; --s-other2: #3d5a78;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1320px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 56px; display: grid; gap: 28px; }
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.intro { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: end; justify-content: space-between; }
+.intro > div { min-width: 0; max-width: 70ch; }
+h1 { font-size: 26px; font-weight: 600; margin: 0 0 6px; text-wrap: balance; letter-spacing: -0.01em; }
+.intro p { margin: 0; color: var(--muted); }
+.controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 7px; overflow: hidden; }
+.seg button { background: transparent; border: 0; padding: 7px 14px; cursor: pointer; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.btn { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 7px; padding: 8px 14px; font-weight: 500; cursor: pointer; }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 7px; padding: 7px 12px; cursor: pointer; }
+
+.stage { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--chrome); }
+.app { min-width: 1140px; display: grid; grid-template-columns: 196px minmax(0, 1fr) 268px; font-size: 13px; line-height: 1.4; }
+.pane-title { font-size: 12px; color: var(--faint); padding: 10px 14px 6px; }
+.explorer { border-right: 1px solid var(--line); padding-bottom: 12px; background: var(--chrome); }
+.inspector { border-left: 1px solid var(--line); background: var(--chrome); }
+.center { display: grid; grid-template-rows: auto auto auto auto; min-width: 0; background: var(--bg); }
+
+.tree, .devs { list-style: none; margin: 0; padding: 0 6px; }
+.row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; position: relative; transition: background .12s, opacity .12s; }
+.row .n { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.row.team { color: var(--muted); }
+.row.repo { padding-left: 22px; }
+.row .here { font-family: var(--mono); font-size: 11px; color: var(--text); display: none; margin-left: auto; }
+.focusing .row.lit .here:not(:empty) { display: inline; }
+.focusing .row.lit .here:not(:empty) + .n { display: none; }
+.focusing .row.lit { background: var(--lit-bg); }
+.focusing .row.lit::before, .focusing .ev.lit::before { content: ""; position: absolute; left: 0; top: 5px; bottom: 5px; width: 2px; border-radius: 2px; background: var(--focus); }
+.focusing .row.dim, .focusing .ev.dim { opacity: .45; }
+.av { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 9px; font-weight: 600; color: var(--dev-ink); flex: none; }
+.group-gap { height: 10px; }
+
+.flowhead { display: flex; align-items: center; gap: 22px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--chrome); flex-wrap: wrap; }
+.wf { display: grid; }
+.wf small, .kpi small { color: var(--faint); font-size: 11.5px; }
+.wf select { background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 1px 4px; font-weight: 600; font-size: 14px; }
+.wf select option { background: var(--surface); color: var(--text); }
+.kpi { background: transparent; border: 1px solid transparent; border-radius: 7px; padding: 3px 8px; text-align: left; display: grid; }
+.kpi:hover, .kpi.lit { border-color: var(--line-strong); background: var(--lit-bg); }
+.kpi b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kpi b span { font-weight: 400; color: var(--muted); font-size: 12.5px; margin-left: 4px; }
+.modes { margin-left: auto; }
+.modes .seg button { padding: 5px 12px; font-size: 12.5px; }
+.modes .seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+
+.canvas { position: relative; padding: 4px 8px 0; }
+.canvas svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { font-family: var(--sans); }
+.node, .edge, .lbl { transition: opacity .16s; }
+.focusing-g .node:not(.lit), .focusing-g .edge:not(.lit), .focusing-g .lbl:not(.lit) { opacity: .16; }
+.node { cursor: pointer; outline: none; }
+.node .bar { fill: var(--surface); stroke: var(--line); }
+.node.lit.primary .bar, .node:focus-visible .bar { stroke: var(--focus); stroke-width: 1.5; }
+.node .ring { fill: none; stroke: var(--focus); stroke-width: 2; opacity: 0; }
+.node.selected .ring { opacity: 1; }
+.node .name { font-size: 13.5px; font-weight: 600; fill: var(--text); }
+.node .meta { font-size: 11px; fill: var(--faint); font-weight: 400; }
+.node .cnt { font-size: 14px; font-weight: 600; fill: var(--text); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.node .of { font-size: 11.5px; fill: var(--muted); font-family: var(--mono); }
+.node .wait { font-size: 12px; fill: var(--muted); font-family: var(--mono); }
+.node .wait.slow { fill: var(--text); font-weight: 600; }
+.node .action { font-size: 11.5px; fill: var(--muted); text-anchor: end; }
+.node .avc { stroke: var(--surface); stroke-width: 2; transition: opacity .15s; }
+.node .avt { font-size: 8px; font-weight: 600; fill: var(--dev-ink); text-anchor: middle; pointer-events: none; }
+.node .av-dim { opacity: .18; }
+.node .av-hi .avc { stroke: var(--focus); }
+.node .more { font-size: 11px; fill: var(--muted); }
+.node .dot { stroke: var(--bg); stroke-width: 2.5; }
+.node .delta { font-size: 12.5px; font-weight: 600; font-family: var(--mono); opacity: 0; transition: opacity .2s; }
+.node .delta.show { opacity: 1; }
+.node .arrived { font-size: 11.5px; fill: var(--text); font-family: var(--mono); text-anchor: end; opacity: 0; transition: opacity .3s; }
+.node .arrived.show { opacity: 1; }
+.node.landed .action { opacity: 0; }
+.node.pulse .bar { animation: pulse 1.1s ease-out; }
+@keyframes pulse { 0% { stroke: var(--focus); stroke-width: 3; } 100% { stroke-width: 1.5; } }
+.slowtag rect { fill: none; stroke: var(--line-strong); }
+.slowtag text { font-size: 10.5px; fill: var(--text); }
+.colhead { font-size: 11px; fill: var(--faint); }
+
+.edge .ln { fill: none; stroke: var(--bus); stroke-width: 2; stroke-linecap: round; }
+.edge.spine .ln { stroke: var(--edge); stroke-width: 2.5; }
+.edge.rework .ln { stroke: var(--rework); stroke-dasharray: 5 4; opacity: .8; }
+.edge.lit .ln { stroke: var(--text); stroke-width: 3; opacity: 1; }
+.edge.rework.lit .ln { stroke: var(--rework); }
+.edge .jn { fill: var(--bus); }
+.edge.rework .jn { fill: var(--rework); }
+.edge.lit .jn { fill: var(--text); }
+.edge.rework.lit .jn { fill: var(--rework); }
+.edge .hit, .bushit { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
+.gap { fill: var(--bg); }
+.arrow-a { fill: var(--bus); } .arrow-s { fill: var(--edge); } .arrow-lit { fill: var(--text); } .arrow-r { fill: var(--rework); }
+.lbl text { font-size: 11px; fill: var(--muted); }
+.lbl .num { fill: var(--text); font-family: var(--mono); font-weight: 500; }
+.lbl.rework .num { fill: var(--rework); }
+.pill { opacity: 0; transition: opacity .15s; pointer-events: none; }
+.pill.show { opacity: 1; }
+.pill rect { fill: var(--bg); stroke: var(--line-strong); }
+.pill.rework rect { stroke: var(--rework); }
+.pill text { font-size: 10.5px; font-family: var(--mono); fill: var(--text); text-anchor: middle; }
+.wild text { font-size: 11px; fill: var(--muted); }
+.wild .ln { stroke: var(--bus); stroke-dasharray: 2 3; }
+
+.token circle { stroke: var(--bg); stroke-width: 2.5; }
+.token .ini { font-size: 9px; font-weight: 600; fill: var(--dev-ink); text-anchor: middle; }
+.token .trail { fill: none; stroke-linecap: round; }
+.token .cap rect { fill: var(--tip-bg); stroke: var(--line-strong); }
+.token .cap text { font-size: 11.5px; fill: var(--text); font-weight: 500; font-family: var(--mono); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 4px 16px 12px; color: var(--muted); font-size: 12px; align-items: center; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend svg { flex: none; }
+.lanes-note { padding: 80px 24px; text-align: center; color: var(--muted); }
+.tip { position: absolute; z-index: 5; pointer-events: none; background: var(--tip-bg); border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; max-width: 280px; box-shadow: 0 6px 18px rgba(0,0,0,.25); font-size: 12.5px; }
+.tip b { display: block; font-weight: 600; margin-bottom: 2px; }
+.tip span { color: var(--muted); display: block; }
+
+.events { border-top: 1px solid var(--line); background: var(--chrome); min-height: 196px; }
+.evhead { display: flex; gap: 18px; padding: 8px 14px; font-size: 12.5px; color: var(--faint); border-bottom: 1px solid var(--line); }
+.evhead b { color: var(--text); font-weight: 500; }
+.evhead .cnt { margin-left: auto; font-family: var(--mono); }
+.evlist { list-style: none; margin: 0; padding: 4px 6px 8px; font-family: var(--mono); font-size: 12px; }
+.ev { display: grid; grid-template-columns: 50px 70px 58px 1fr auto; gap: 10px; align-items: center; padding: 4px 8px; border-radius: 6px; position: relative; transition: background .12s, opacity .12s; }
+.ev .t { color: var(--faint); }
+.ev .repo { color: var(--muted); }
+.ev .st { display: inline-flex; align-items: center; gap: 5px; }
+.sw { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.ev .back-tag { color: var(--rework); margin-left: 8px; font-family: var(--sans); font-size: 11.5px; }
+.focusing .ev.lit { background: var(--lit-bg); }
+.ev.new { animation: newrow 2.4s ease-out; }
+@keyframes newrow { 0% { background: var(--lit-bg); box-shadow: inset 2px 0 0 var(--accent); } 100% { background: transparent; box-shadow: inset 2px 0 0 transparent; } }
+
+.insp-body { padding: 4px 14px 16px; display: grid; gap: 14px; }
+.insp-empty { color: var(--muted); padding: 4px 0; }
+.insp-head { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; flex-wrap: wrap; }
+.insp-head small { font-weight: 400; color: var(--muted); font-size: 12.5px; }
+.sw-lg { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.insp-sec { display: grid; gap: 2px; }
+.insp-sec h3 { font-size: 12px; font-weight: 400; color: var(--faint); margin: 0 0 4px; }
+.trow { display: grid; grid-template-columns: 20px 58px minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 6px; position: relative; }
+.trow .k { font-family: var(--mono); font-size: 12px; }
+.trow .ti { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trow .age { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.trow.loop .k::after { content: " ↺"; color: var(--rework); }
+.xrow { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; cursor: default; position: relative; }
+.xrow .n { margin-left: auto; font-family: var(--mono); font-size: 12px; }
+.xrow.rework { color: var(--rework); }
+.focusing .trow.lit, .focusing .xrow.lit { background: var(--lit-bg); }
+.focusing .trow.dim { opacity: .45; }
+.trow:hover, .xrow:hover { background: var(--lit-bg); }
+.insp-hint { color: var(--faint); font-size: 12px; }
+
+.today { padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; background: var(--bg); }
+.shot { position: relative; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.shot img { display: block; width: 100%; height: auto; }
+.pin { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 12.5px; display: grid; place-items: center; box-shadow: 0 0 0 3px rgba(0,0,0,.35); }
+.today ol { margin: 0; padding-left: 22px; display: grid; gap: 10px; color: var(--muted); font-size: 14px; }
+.today ol b { color: var(--text); font-weight: 600; }
+@media (max-width: 900px) { .today { grid-template-columns: 1fr; } }
+
+.changes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 28px; }
+.changes section { min-width: 0; }
+.changes h2 { font-size: 17px; font-weight: 600; margin: 0 0 10px; text-wrap: balance; }
+.changes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.changes li { padding: 7px 10px; border-radius: 7px; color: var(--muted); border-left: 2px solid var(--line); }
+.changes li b { color: var(--text); font-weight: 600; }
+.changes li[data-point]:hover { background: var(--lit-bg); border-left-color: var(--focus); }
+.cli-wrap { min-width: 0; }
+.cli { font-family: var(--mono); font-size: 12px; line-height: 1.35; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; color: var(--muted); margin: 0; white-space: pre; }
+.note { color: var(--faint); font-size: 13.5px; max-width: 80ch; }
+@media (prefers-reduced-motion: reduce) { .node.pulse .bar, .ev.new { animation: none; } * { transition-duration: 0s !important; } }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <div>
+      <h1>Flow graph redesign</h1>
+      <p>The Flow graph drawn the way <code>rig workflow show --graph</code> draws it: the main path runs down one spine, and every other transition joins a bus to its destination. Switch the workflow to <b>kit-loop</b> to see a larger one. Hover anything to see what it connects to, click a state to keep it selected, and press "Move a task" to follow one transition.</p>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Which version">
+        <button id="vProposed" aria-pressed="true">Proposed</button>
+        <button id="vToday" aria-pressed="false">Today</button>
+      </div>
+      <button class="btn" id="simBtn">Move a task</button>
+      <button class="btn-ghost" id="resetBtn">Reset</button>
+    </div>
+  </header>
+
+  <div class="stage">
+    <div class="app" id="app">
+      <aside class="explorer">
+        <div class="pane-title">Teams and repos</div>
+        <ul class="tree" id="tree"></ul>
+        <div class="group-gap"></div>
+        <div class="pane-title">Developers</div>
+        <ul class="devs" id="devs"></ul>
+      </aside>
+      <main class="center">
+        <div class="flowhead">
+          <label class="wf"><small>Workflow</small>
+            <select id="wfSel"><option value="default">default</option><option value="kit-loop">kit-loop</option></select>
+          </label>
+          <button class="kpi" id="kpiProgress" data-f="kpi:progress"><small>In progress</small><b id="kpiProgressN"></b></button>
+          <button class="kpi" id="kpiLoop" data-f="kpi:loop"><small>In a fix loop</small><b id="kpiLoopN"></b></button>
+          <div class="modes"><div class="seg" role="group" aria-label="View">
+            <button id="mCombined" aria-pressed="true">Combined</button>
+            <button id="mLanes" aria-pressed="false">By developer</button>
+          </div></div>
+        </div>
+        <div class="canvas" id="canvas">
+          <svg id="graph" role="img" aria-label="Workflow states and transitions"></svg>
+          <div class="tip" id="tip" hidden></div>
+        </div>
+        <div class="lanes-note" id="lanesNote" hidden>The By developer view is unchanged in this mockup, apart from a scroll hint so the last column isn't silently cut off.</div>
+        <div class="legend" id="legend">
+          <span><svg width="14" height="30"><line x1="7" y1="2" x2="7" y2="22" stroke="var(--edge)" stroke-width="2.5"/><path d="M3 21 L7 28 L11 21 Z" fill="var(--edge)"/></svg>main path, with its count and gate</span>
+          <span><svg width="40" height="24"><path d="M2 4 H28 V19 H9" fill="none" stroke="var(--bus)" stroke-width="2"/><circle cx="28" cy="4" r="3" fill="var(--bus)"/><path d="M10 15 L2 19 L10 23 Z" fill="var(--bus)"/></svg>joins a bus at the dot, leaves it at the arrow</span>
+          <span><svg width="34" height="14"><line x1="2" y1="7" x2="32" y2="7" stroke="var(--rework)" stroke-width="2" stroke-dasharray="5 4"/></svg>sent back for fixes</span>
+          <span><svg width="34" height="20"><line x1="17" y1="1" x2="17" y2="19" stroke="var(--bus)" stroke-width="2"/><rect x="13" y="5" width="8" height="10" fill="var(--bg)"/><line x1="2" y1="10" x2="32" y2="10" stroke="var(--bus)" stroke-width="2"/></svg>gap: passes under, doesn't join</span>
+        </div>
+        <section class="events">
+          <div class="evhead"><b>Events</b><span>Audit</span><span>Findings</span><span class="cnt" id="evCount"></span></div>
+          <ul class="evlist" id="evlist"></ul>
+        </section>
+      </main>
+      <aside class="inspector">
+        <div class="pane-title">Inspector</div>
+        <div class="insp-body" id="insp"></div>
+      </aside>
+    </div>
+
+    <div class="today" id="today" hidden>
+      <div class="shot">
+        <img src="today.png" alt="rig-ui today: the Flow graph with the reviewed state selected" width="1600" height="1000">
+        <span class="pin" style="left:49%;top:50.5%">1</span>
+        <span class="pin" style="left:20%;top:44%">2</span>
+        <span class="pin" style="left:49.5%;top:36.5%">3</span>
+        <span class="pin" style="left:72%;top:22%">4</span>
+        <span class="pin" style="left:15%;top:31%">5</span>
+        <span class="pin" style="left:46%;top:86%">6</span>
+        <span class="pin" style="left:28.5%;top:7%">7</span>
+      </div>
+      <ol>
+        <li><b>The two fix-loop edges cross</b> under the nodes, with no arrowheads and no counts.</li>
+        <li><b>The node numbers have no labels.</b> "4" and "5d 11h" don't say what they count.</li>
+        <li><b>Selection is amber,</b> the same colour as implementing.</li>
+        <li><b>Small nodes in a big empty canvas,</b> with text around 10px.</li>
+        <li><b>Developers don't point anywhere</b> in the graph.</li>
+        <li><b>Events don't either,</b> and they colour states differently.</li>
+        <li><b>The fix-loop rate</b> isn't tied to the dashed edges it describes.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="changes">
+    <section>
+      <h2>The bus layout</h2>
+      <ul>
+        <li data-point="kpi:progress"><b>One spine, top to bottom.</b> The main path runs down the left. Each step shows its count and its gate, as in the CLI.</li>
+        <li data-point="bus:changes" data-wf="kit-loop"><b>Everything else rides a bus.</b> A state joins a bus at a dot and leaves it at an arrow into the destination. One bus per destination, however many states feed it.</li>
+        <li data-point="bus:implementing" data-wf="default"><b>Returns run on the left, skips on the right.</b> Going back up the flow is on the spine side; jumping ahead is on the far side.</li>
+        <li data-point="wild:stopped" data-wf="kit-loop"><b>"Any state" is one stub</b> instead of a line from every state.</li>
+        <li data-point="state:ready" data-wf="kit-loop"><b>A gap means it passes under.</b> ready's line to changes crosses the merged bus without joining it, so the merged bus breaks there.</li>
+        <li data-point="state:verified" data-wf="kit-loop"><b>Select a state to see its routes.</b> Its routes in and out light end to end with counts on each bus, and everything else dims.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Reading the rows</h2>
+      <ul>
+        <li data-point="state:planned"><b>Columns with headings:</b> tasks here, oldest has waited, holding tasks, next step. Every number sits under a label.</li>
+        <li data-point="dev:ada"><b>Developers point at their work.</b> Hover one and each row counts "N of M" for them.</li>
+        <li data-point="task:PROJ-5" data-wf="default"><b>A task shows its trail</b> across the spine and the buses.</li>
+        <li data-point="ev:1"><b>Events light their route.</b> The state dots in the feed match the graph.</li>
+        <li data-point="kpi:loop"><b>Header numbers are live keys.</b> "In a fix loop" lights the rework routes.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>The moving dot</h2>
+      <ul>
+        <li><b>It follows the exact route</b>, down the spine or out along a bus and in at the arrow, with everything else dimmed.</li>
+        <li><b>Both ends are marked.</b> The row it leaves shows −1, the one it heads for shows +1, and a label names the move.</li>
+        <li><b>It lands somewhere.</b> The row pulses and keeps "arrived" with the task id, and the event flashes in the feed.</li>
+      </ul>
+      <h2 style="margin-top:22px">Fixed first</h2>
+      <ul>
+        <li><b>One theme switch</b> for the canvas, Explorer and dockview.</li>
+        <li><b>Selection is a neutral ring</b>, never a state colour.</li>
+      </ul>
+    </section>
+  </div>
+  <div class="cli-wrap">
+    <p class="note" style="margin:0 0 8px">For comparison, the CLI's picture of kit-loop (rig 1.1.0):</p>
+<pre class="cli">    ● intake                                plan
+    ⇅    ↓ owns set, spec set
+    ● planned  (start)                      fanout
+    │    deps merged
+┌─┬▶● implementing ───────────────────────┐ review
+│ │ │    no open findings                 │
+│ │ ● reviewed ───────────────────────────┤ verify
+│ │ ● verified ─────────────────────────┬─┤ record
+│ │ ● pr_open ──────────────────────────┤─┤ wait-ci
+│ │ ● ci_green ─────────────────────────┤─┤ pr-review
+│ │ ● ready ────────────────────────────┼─┤ merge  (human)
+│ │ ● merged ◀──────────────────────────┘ │ -  (final)
+│ └─● changes ◀───────────────────────────┘ fanout  (rounds += 1)
+│   ● stopped ◀── any non-final state       decide  (human)
+└───● resumed                               resume  (human)</pre>
+    <p class="note">The default workflow uses rig-ui's e2e fixture data. The kit-loop states, transitions and gates are the real workflow; its counts, tasks and events are examples. The UI merges the CLI's two left lanes into implementing into one bus, since they share a destination, and draws a gap where the CLI prints ┼. Colour checks: rework red and merged green look alike under deuteranopia, so rework always has the dashed line and its label as well, and every state shows its name.</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  const DEV_COL = { ada: '#b5e08c', ben: '#d6c78a', cyd: '#e6b3e6', dee: '#b9a6f0' };
+  const TEAMS = [{ name: 'interface', repos: ['rig-ui'] }, { name: 'platform', repos: ['rig', 'rig-hq'] }];
+  const ini = d => d.slice(0, 2).toUpperCase();
+  const KNOWN = ['planned', 'implementing', 'reviewed', 'verified', 'merged'];
+  const sv = s => KNOWN.includes(s) ? `var(--s-${s})` : (s.length % 2 ? 'var(--s-other1)' : 'var(--s-other2)');
+
+  const DEFS = {
+    default: {
+      order: ['planned', 'implementing', 'reviewed', 'verified', 'merged'],
+      meta: { planned: { initial: true }, merged: { final: true } },
+      edges: [['planned', 'implementing', 20], ['implementing', 'reviewed', 18], ['reviewed', 'verified', 14],
+        ['reviewed', 'implementing', 4], ['verified', 'merged', 12], ['verified', 'implementing', 2]],
+      rework: (e, row) => row(e.to) < row(e.from),
+      tasks: [
+        ['t-0001', 'planned', 'ada', 'rig-ui', 131], ['t-0002', 'planned', 'cyd', 'rig', 120], ['t-0003', 'planned', 'dee', 'rig-hq', 98], ['t-0004', 'planned', 'ben', 'rig', 30],
+        ['t-0005', 'implementing', 'ada', 'rig-hq', 129], ['t-0006', 'implementing', 'cyd', 'rig-ui', 77], ['t-0007', 'implementing', 'ben', 'rig', 50], ['t-0008', 'implementing', 'ada', 'rig-hq', .4],
+        ['PROJ-5', 'implementing', 'ben,ada', 'rig-hq', .8, ['planned>implementing', 'implementing>reviewed', 'reviewed>verified', 'verified>implementing']],
+        ['PROJ-10', 'reviewed', 'cyd', 'rig-ui', 128], ['t-0011', 'reviewed', 'dee', 'rig', 2.6], ['t-0012', 'reviewed', 'ada', 'rig-hq', 60], ['t-0013', 'reviewed', 'ben', 'rig-ui', 1.3],
+        ['t-0014', 'verified', 'cyd', 'rig', 126], ['PROJ-15', 'verified', 'dee', 'rig-hq', 80], ['t-0016', 'verified', 'ada', 'rig-ui', 1.9],
+        ['t-0017', 'merged', 'ben', 'rig', 0], ['t-0018', 'merged', 'cyd', 'rig-hq', 0], ['t-0019', 'merged', 'dee', 'rig-ui', 0], ['t-0020', 'merged', 'ada', 'rig', 0]],
+      events: [['13:36', 't-0008', 'planned', 'implementing', 'ada', 'rig-hq'], ['13:12', 'PROJ-5', 'verified', 'implementing', 'ben', 'rig-hq'],
+        ['12:40', 't-0013', 'implementing', 'reviewed', 'ben', 'rig-ui'], ['12:05', 't-0016', 'reviewed', 'verified', 'ada', 'rig-ui'],
+        ['11:30', 't-0020', 'verified', 'merged', 'ada', 'rig'], ['10:58', 't-0011', 'implementing', 'reviewed', 'dee', 'rig'], ['10:20', 't-0019', 'verified', 'merged', 'dee', 'rig-ui']],
+      moves: [['t-0012', 'implementing'], ['t-0013', 'verified'], ['t-0014', 'merged'], ['t-0004', 'implementing'], ['PROJ-5', 'reviewed'], ['t-0016', 'merged']],
+    },
+    'kit-loop': {
+      order: ['intake', 'planned', 'implementing', 'reviewed', 'verified', 'pr_open', 'ci_green', 'ready', 'merged', 'changes', 'stopped', 'resumed'],
+      meta: {
+        intake: { action: 'plan' }, planned: { action: 'fanout', initial: true }, implementing: { action: 'review' }, reviewed: { action: 'verify' },
+        verified: { action: 'record' }, pr_open: { action: 'wait-ci' }, ci_green: { action: 'pr-review' }, ready: { action: 'merge', human: true },
+        merged: { final: true }, changes: { action: 'fanout' }, stopped: { action: 'decide', human: true }, resumed: { action: 'resume', human: true },
+      },
+      edges: [['planned', 'intake', 3], ['intake', 'planned', 5, 'owns set, spec set'], ['planned', 'implementing', 14, 'deps merged'],
+        ['changes', 'implementing', 6, 'rounds < 4'], ['implementing', 'reviewed', 18, 'no open findings'],
+        ['implementing', 'changes', 4], ['reviewed', 'changes', 3], ['verified', 'changes', 1], ['pr_open', 'changes', 1], ['ci_green', 'changes', 2], ['ready', 'changes', 1],
+        ['reviewed', 'verified', 12, 'sha is head, takes sha'], ['verified', 'pr_open', 11, 'takes pr'], ['pr_open', 'ci_green', 10, 'sha = verified, takes sha'],
+        ['ci_green', 'ready', 8, 'no open findings'], ['verified', 'merged', 1], ['pr_open', 'merged', 1], ['ci_green', 'merged', 1], ['ready', 'merged', 7, 'sha = verified, takes sha'],
+        ['*', 'stopped', 2, 'takes reason'], ['stopped', 'resumed', 1, 'takes reason'], ['resumed', 'implementing', 1]],
+      rework: e => e.to === 'changes' || e.from === 'changes',
+      tasks: [
+        ['k-118', 'intake', 'ada', 'rig', 3], ['k-115', 'planned', 'ben', 'rig-hq', 50], ['k-116', 'planned', 'cyd', 'rig-ui', 20], ['k-117', 'planned', 'dee', 'rig', 2],
+        ['k-109', 'implementing', 'ada', 'rig', 70], ['k-112', 'implementing', 'ben', 'rig-hq', 6],
+        ['k-113', 'implementing', 'cyd', 'rig-ui', 1, ['planned>implementing', 'implementing>reviewed', 'reviewed>changes', 'changes>implementing']],
+        ['k-108', 'reviewed', 'dee', 'rig-hq', 30], ['k-111', 'reviewed', 'ada', 'rig', 4], ['k-107', 'verified', 'ben', 'rig-ui', 9],
+        ['k-105', 'pr_open', 'cyd', 'rig', 26], ['k-106', 'pr_open', 'ada', 'rig-hq', 3], ['k-104', 'ci_green', 'dee', 'rig-ui', 5], ['k-103', 'ready', 'ben', 'rig', 96],
+        ['k-110', 'changes', 'cyd', 'rig-hq', 1, ['planned>implementing', 'implementing>reviewed', 'reviewed>verified', 'verified>pr_open', 'pr_open>ci_green', 'ci_green>changes']],
+        ['k-114', 'changes', 'ada', 'rig-ui', .5, ['planned>implementing', 'implementing>reviewed', 'reviewed>changes']],
+        ['k-102', 'stopped', 'dee', 'rig', 30, ['planned>implementing', '*>stopped']],
+        ['k-097', 'merged', 'ben', 'rig', 0], ['k-098', 'merged', 'cyd', 'rig-hq', 0], ['k-099', 'merged', 'dee', 'rig-ui', 0], ['k-100', 'merged', 'ada', 'rig', 0], ['k-101', 'merged', 'ben', 'rig-hq', 0]],
+      events: [['13:31', 'k-114', 'reviewed', 'changes', 'ada', 'rig-ui'], ['13:02', 'k-113', 'changes', 'implementing', 'cyd', 'rig-ui'],
+        ['12:47', 'k-110', 'ci_green', 'changes', 'cyd', 'rig-hq'], ['12:15', 'k-104', 'pr_open', 'ci_green', 'dee', 'rig-ui'],
+        ['11:50', 'k-101', 'ready', 'merged', 'ben', 'rig-hq'], ['11:20', 'k-106', 'verified', 'pr_open', 'ada', 'rig-hq'], ['10:44', 'k-102', 'implementing', 'stopped', 'dee', 'rig']],
+      moves: [['k-105', 'merged'], ['k-110', 'implementing'], ['k-107', 'changes'], ['k-104', 'ready'], ['k-111', 'verified'], ['k-103', 'merged'], ['k-108', 'changes']],
+    },
+  };
+
+  /* ---------- state ---------- */
+  let wfName = 'default', W, L, selected = null, hover = null, mode = 'combined', flying = null, clock = 13 * 60 + 37;
+  function load(name) {
+    wfName = name; const d = DEFS[name];
+    const order = d.order, row = s => order.indexOf(s);
+    const edges = d.edges.map(([from, to, count, gate]) => ({ from, to, count, gate: gate || '', key: from + '>' + to }));
+    edges.forEach(e => e.rework = e.from !== '*' && d.rework(e, row));
+    const meta = s => d.meta[s] || {};
+    W = { name, order, row, meta, edges, initial: order.find(s => meta(s).initial), moves: d.moves.slice(), moveIdx: 0, final: s => !!meta(s).final };
+    W.tasks = d.tasks.map(([id, state, devs, repo, age, trail], i) => ({ id, title: name === 'default' ? 'Fixture task ' + (i + 1) : 'Example task', state, devs: devs.split(','), repo, age, trailGiven: trail }));
+    W.tasks.forEach(t => { t.trail = t.trailGiven || pathTo(t.state); t.loop = t.trail.some(k => edgeByKey(k)?.rework); });
+    W.events = d.events.map(([t, task, from, to, dev, repo]) => ({ t, task, from, to, dev, repo }));
+    selected = null; hover = null;
+  }
+  function pathTo(target) {
+    const prev = { [W.initial]: null }, q = [W.initial];
+    while (q.length) { const s = q.shift(); if (s === target) break; for (const e of W.edges) if (e.from === s && !(e.to in prev) && !e.rework) { prev[e.to] = e.key; q.push(e.to); } }
+    const out = []; let s = target;
+    while (prev[s]) { out.unshift(prev[s]); s = prev[s].split('>')[0]; }
+    return out;
+  }
+  const byId = id => W.tasks.find(t => t.id === id);
+  const edgeByKey = k => W.edges.find(e => e.key === k);
+  const keyFor = (from, to) => edgeByKey(from + '>' + to) ? from + '>' + to : (edgeByKey('*>' + to) ? '*>' + to : null);
+  const inState = s => W.tasks.filter(t => t.state === s);
+  const fmtAge = h => h < 1 ? Math.max(1, Math.round(h * 60)) + 'm' : h < 24 ? Math.floor(h) + 'h ' + Math.round((h % 1) * 60) + 'm' : Math.floor(h / 24) + 'd ' + Math.round(h % 24) + 'h';
+  const oldest = s => { const ts = inState(s); return ts.length ? ts.reduce((a, b) => (b.age > a.age ? b : a)) : null; };
+  function slowest() { let best = null; for (const s of W.order) { if (W.final(s)) continue; const o = oldest(s); if (o && (!best || o.age > best.age)) best = { s, age: o.age, id: o.id }; } return best; }
+
+  /* ---------- layout ---------- */
+  const ROW = 60, BH = 34, HEAD = 34, BARW = 520, LANE = 22;
+  function layout() {
+    const row = W.row, cy = s => HEAD + row(s) * ROW + BH / 2;
+    const spine = [], buses = {}, wild = [];
+    for (const e of W.edges) {
+      if (e.from === '*') { wild.push(e); continue; }
+      if (Math.abs(row(e.from) - row(e.to)) === 1) spine.push(e);
+      else (buses[e.to] ||= []).push(e);
+    }
+    const busList = Object.entries(buses).map(([dest, es]) => {
+      const rows = es.map(e => row(e.from)).concat(row(dest));
+      return { dest, edges: es, side: es.every(e => row(e.from) > row(dest)) ? 'left' : 'right', lo: Math.min(...rows), hi: Math.max(...rows), span: Math.max(...rows) - Math.min(...rows) };
+    });
+    for (const side of ['left', 'right']) busList.filter(b => b.side === side).sort((a, b) => a.span - b.span).forEach((b, i) => b.lane = i);
+    const nl = busList.filter(b => b.side === 'left').length, nr = busList.filter(b => b.side === 'right').length;
+    const spineX = 22 + nl * LANE + 10, barX = spineX + 16, barR = barX + BARW;
+    busList.forEach(b => { b.x = b.side === 'left' ? spineX - 16 - b.lane * LANE : barR + 20 + b.lane * LANE; b.y0 = HEAD + b.lo * ROW + BH / 2; b.y1 = HEAD + b.hi * ROW + BH / 2; });
+    L = { cy, spine, busList, wild, spineX, barX, barR, width: barR + 20 + nr * LANE + (wild.length ? 150 : 24), height: HEAD + W.order.length * ROW - (ROW - BH) + 10 };
+  }
+
+  /* ---------- svg build ---------- */
+  const svg = document.getElementById('graph'), NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent, text) { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; if (parent) parent.appendChild(n); return n; }
+  let nodeEls = {}, edgeEls = {};
+  function build() {
+    layout();
+    svg.innerHTML = ''; nodeEls = {}; edgeEls = {};
+    svg.setAttribute('viewBox', `0 0 ${L.width} ${L.height}`);
+    const defs = el('defs', {}, svg);
+    for (const [id, cls] of [['a-a', 'arrow-a'], ['a-s', 'arrow-s'], ['a-lit', 'arrow-lit'], ['a-r', 'arrow-r']]) {
+      const m = el('marker', { id, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 3.6, markerHeight: 3.6, orient: 'auto', markerUnits: 'strokeWidth' }, defs);
+      el('path', { d: 'M0 0 L10 5 L0 10 Z', class: cls }, m);
+    }
+    const lV = el('g', {}, svg), lGap = el('g', {}, svg), lT = el('g', {}, svg), lLbl = el('g', {}, svg), lN = el('g', {}, svg), lHit = el('g', {}, svg), lP = el('g', {}, svg);
+    const { spineX, barX, barR, cy } = L;
+    const hasAction = W.order.some(s => W.meta(s).action);
+    const ch = [['State', barX + 14], ['Tasks here', barX + 168], ['Oldest has waited', barX + 236], ['Holding tasks', barX + 372]];
+    if (hasAction) ch.push(['Next step', barR - 12]);
+    ch.forEach(([t, x], i) => el('text', { class: 'colhead', x, y: 16, 'text-anchor': i === 4 ? 'end' : 'start' }, svg, t));
+
+    const mkEdge = (e, cls) => {
+      const c = 'edge ' + cls + (e.rework ? ' rework' : '');
+      const gv = el('g', { class: c, 'data-f': 'edge:' + e.key }, lV), gt = el('g', { class: c, 'data-f': 'edge:' + e.key }, lT);
+      return { gv, gt, parts: [gv, gt], e };
+    };
+    const twoWay = k => { const [a, b] = k.split('>'); return !!edgeByKey(b + '>' + a); };
+    for (const e of L.spine) {
+      const down = W.row(e.to) > W.row(e.from), off = twoWay(e.key) ? (down ? 4 : -4) : 0;
+      const x = spineX + off, d = `M${x} ${cy(e.from) + (down ? 10 : -10)} V${cy(e.to) + (down ? -11 : 11)}`;
+      const E = mkEdge(e, 'spine');
+      E.line = el('path', { d, class: 'ln', 'marker-end': `url(#${e.rework ? 'a-r' : 'a-s'})` }, E.gv);
+      el('path', { d, class: 'hit' }, lHit).setAttribute('data-f', 'edge:' + e.key);
+      E.full = d; E.arrow = 'a-s';
+      const mid = (cy(e.from) + cy(e.to)) / 2 + 4, lbl = el('g', { class: 'lbl' + (e.rework ? ' rework' : '') }, lLbl);
+      if (twoWay(e.key) && !down) { const t = el('text', { x: spineX - 10, y: mid, 'text-anchor': 'end' }, lbl); el('tspan', { class: 'num' }, t, e.count + ' ↑'); }
+      else { const t = el('text', { x: spineX + 16, y: mid }, lbl); el('tspan', { class: 'num' }, t, twoWay(e.key) ? e.count + ' ↓' : String(e.count)); if (e.gate) el('tspan', { dx: 8 }, t, e.gate); }
+      E.lbl = lbl; edgeEls[e.key] = E;
+    }
+    for (const b of L.busList) {
+      const left = b.side === 'left', xEnd = left ? spineX - 10 : barR + 2, xStart = left ? spineX - 9 : barR, yd = cy(b.dest);
+      for (const e of b.edges) {
+        const ys = cy(e.from), E = mkEdge(e, 'busedge');
+        el('path', { d: `M${b.x} ${ys} V${yd}`, class: 'ln' }, E.gv);
+        const tap = `M${xStart} ${ys} H${b.x}`;
+        el('path', { d: tap, class: 'ln' }, E.gt);
+        el('circle', { class: 'jn', cx: b.x, cy: ys, r: 3.4 }, E.gt);
+        E.line = el('path', { d: `M${b.x} ${yd} H${xEnd}`, class: 'ln', 'marker-end': `url(#${e.rework ? 'a-r' : 'a-a'})` }, E.gt);
+        E.arrow = 'a-a';
+        el('path', { d: tap, class: 'hit', 'data-f': 'edge:' + e.key }, lHit);
+        E.full = `M${xStart} ${ys} H${b.x} V${yd} H${xEnd}`;
+        const py = ys + (yd > ys ? 18 : -18), w = String(e.count).length * 7 + 10;
+        const pill = el('g', { class: 'pill' + (e.rework ? ' rework' : '') }, lP);
+        el('rect', { x: b.x - w / 2, y: py - 8, width: w, height: 16, rx: 8 }, pill);
+        el('text', { x: b.x, y: py + 3.5 }, pill, e.count);
+        E.pill = pill; edgeEls[e.key] = E;
+        for (const o of L.busList) {
+          if (o === b || o.side !== b.side || o.lane >= b.lane) continue;
+          if (ys > o.y0 && ys < o.y1 && !o.edges.some(x => x.from === e.from) && o.dest !== e.from) el('rect', { class: 'gap', x: o.x - 4, y: ys - 5, width: 8, height: 10 }, lGap);
+        }
+      }
+      for (const o of L.busList) if (o !== b && o.side === b.side && o.lane < b.lane && yd > o.y0 && yd < o.y1) el('rect', { class: 'gap', x: o.x - 4, y: yd - 5, width: 8, height: 10 }, lGap);
+      el('path', { d: `M${b.x} ${b.y0} V${b.y1} M${b.x} ${yd} H${xEnd}`, class: 'bushit', 'data-f': 'bus:' + b.dest }, lHit);
+    }
+    for (const e of L.wild) {
+      const yd = cy(e.to), x0 = L.width - 140, full = `M${x0} ${yd} H${barR + 2}`;
+      const g = el('g', { class: 'edge wild', 'data-f': 'wild:' + e.to }, lT);
+      el('path', { d: full, class: 'ln', 'marker-end': 'url(#a-a)' }, g);
+      el('text', { x: x0 + 4, y: yd - 7 }, g, 'from any active state');
+      el('path', { d: full, class: 'hit', 'data-f': 'wild:' + e.to }, lHit);
+      edgeEls[e.key] = { parts: [g], e, full };
+    }
+    const slow = slowest();
+    for (const s of W.order) {
+      const y = cy(s) - BH / 2, ts = inState(s), m = W.meta(s), fin = !!m.final;
+      const g = el('g', { class: 'node', 'data-f': 'state:' + s, tabindex: 0, role: 'button', 'aria-label': `${s}, ${ts.length} tasks` }, lN);
+      el('rect', { class: 'ring', x: barX - 4, y: y - 4, width: BARW + 8, height: BH + 8, rx: 11 }, g);
+      el('rect', { class: 'bar', x: barX, y, width: BARW, height: BH, rx: 8 }, g);
+      el('circle', { cx: spineX, cy: cy(s), r: fin ? 8 : 7, fill: sv(s), class: 'dot' }, g);
+      if (fin) el('path', { d: `M${spineX - 3.5} ${cy(s)} l2.4 2.4 l4.4 -4.8`, fill: 'none', stroke: 'var(--bg)', 'stroke-width': 1.9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
+      const nm = el('text', { class: 'name', x: barX + 14, y: cy(s) + 4.5 }, g, s);
+      if (m.initial) el('tspan', { class: 'meta', dx: 6 }, nm, 'start');
+      if (fin) el('tspan', { class: 'meta', dx: 6 }, nm, 'done');
+      const ct = el('text', { x: barX + 168, y: cy(s) + 5 }, g);
+      const cnt = el('tspan', { class: 'cnt' }, ct, ts.length), of = el('tspan', { class: 'of', dx: 4 }, ct, '');
+      const o = oldest(s), isSlow = slow && slow.s === s;
+      if (!fin) {
+        el('text', { class: 'wait' + (isSlow ? ' slow' : ''), x: barX + 236, y: cy(s) + 4.5 }, g, o ? fmtAge(o.age) : '–');
+        if (isSlow) { const tg = el('g', { class: 'slowtag' }, g), tx = barX + 236 + fmtAge(o.age).length * 7.6 + 8; el('rect', { x: tx, y: cy(s) - 8, width: 52, height: 16, rx: 8 }, tg); el('text', { x: tx + 8, y: cy(s) + 3.8 }, tg, 'longest'); }
+      }
+      const devs = [...new Set(ts.flatMap(t => t.devs))].sort(), avs = [];
+      devs.slice(0, 4).forEach((d, i) => {
+        const ag = el('g', { 'data-dev': d }, g), x = barX + 382 + i * 19;
+        el('circle', { class: 'avc', cx: x, cy: cy(s), r: 9, fill: DEV_COL[d] }, ag);
+        el('text', { class: 'avt', x, y: cy(s) + 3 }, ag, ini(d));
+        avs.push(ag);
+      });
+      if (hasAction && !fin) el('text', { class: 'action', x: barR - 12, y: cy(s) + 4 }, g, (m.action || '') + (m.human ? ' · you' : ''));
+      const dOut = el('text', { class: 'delta', x: barX + 156, y: cy(s) + 5, 'text-anchor': 'end', fill: 'var(--muted)' }, g, '−1');
+      const dIn = el('text', { class: 'delta', x: barX + 156, y: cy(s) + 5, 'text-anchor': 'end', fill: 'var(--text)' }, g, '+1');
+      const arrived = el('text', { class: 'arrived', x: barR - 12, y: cy(s) + 4 }, g, '');
+      nodeEls[s] = { g, cnt, of, avs, total: ts.length, dOut, dIn, arrived };
+    }
+    // node rows sit above hit lines only where they overlap; keep hit layer for lines outside bars
+    svg.insertBefore(lHit, lN);
+  }
+
+  /* ---------- focus model ---------- */
+  function parseF(f) { if (!f) return null; const i = f.indexOf(':'); return { type: f.slice(0, i), id: f.slice(i + 1) }; }
+  function lit(f) {
+    const r = { nodes: new Set(), edges: new Set(), devs: new Set(), tasks: new Set(), events: new Set(), repos: new Set(), counts: null, primary: null, avatars: false };
+    if (!f) return r;
+    const addTasks = ts => ts.forEach(t => { r.tasks.add(t.id); t.devs.forEach(d => r.devs.add(d)); r.repos.add(t.repo); });
+    const evIdx = pred => W.events.forEach((e, i) => { if (pred(e)) r.events.add(i); });
+    const countBy = pred => { r.counts = {}; W.order.forEach(s => r.counts[s] = inState(s).filter(pred).length); };
+    const addEdge = k => { const e = edgeByKey(k); if (!e) return; r.edges.add(k); if (e.from !== '*') r.nodes.add(e.from); r.nodes.add(e.to); };
+    const evEdge = v => keyFor(v.from, v.to);
+    if (f.type === 'state') {
+      const s = f.id; r.primary = s; r.nodes.add(s);
+      W.edges.forEach(e => { if (e.from === s || e.to === s) addEdge(e.key); });
+      addTasks(inState(s)); evIdx(e => e.from === s || e.to === s);
+    } else if (f.type === 'edge') {
+      addEdge(f.id); evIdx(v => evEdge(v) === f.id); r.events.forEach(i => { r.tasks.add(W.events[i].task); r.devs.add(W.events[i].dev); });
+    } else if (f.type === 'bus') {
+      const b = L.busList.find(x => x.dest === f.id); if (b) b.edges.forEach(e => addEdge(e.key));
+      r.primary = f.id; evIdx(v => v.to === f.id);
+    } else if (f.type === 'wild') {
+      addEdge('*>' + f.id); W.order.filter(s => !W.final(s)).forEach(s => r.nodes.add(s)); r.primary = f.id; evIdx(v => evEdge(v) === '*>' + f.id);
+    } else if (f.type === 'dev' || f.type === 'repo' || f.type === 'team') {
+      const repos = f.type === 'team' ? TEAMS.find(t => t.name === f.id).repos : [f.id];
+      const pred = f.type === 'dev' ? t => t.devs.includes(f.id) : t => repos.includes(t.repo);
+      const ts = W.tasks.filter(pred); addTasks(ts); ts.forEach(t => r.nodes.add(t.state)); countBy(pred);
+      if (f.type === 'dev') { r.devs = new Set([f.id]); r.avatars = true; evIdx(e => e.dev === f.id); }
+      else { repos.forEach(x => r.repos.add(x)); evIdx(e => repos.includes(e.repo)); }
+      r.events.forEach(i => { const k = evEdge(W.events[i]); if (k) r.edges.add(k); });
+    } else if (f.type === 'task') {
+      const t = byId(f.id); if (!t) return r; r.primary = t.state; r.nodes.add(t.state);
+      t.trail.forEach(addEdge); addTasks([t]); r.avatars = true; evIdx(e => e.task === t.id);
+    } else if (f.type === 'ev') {
+      const e = W.events[+f.id]; if (!e) return r; r.events.add(+f.id); const k = evEdge(e); if (k) addEdge(k);
+      r.nodes.add(e.from); r.nodes.add(e.to); r.primary = e.to; r.tasks.add(e.task); r.devs.add(e.dev); r.repos.add(e.repo); r.avatars = true;
+    } else if (f.type === 'kpi' && f.id === 'loop') {
+      W.edges.filter(e => e.rework).forEach(e => addEdge(e.key));
+      const ts = W.tasks.filter(t => t.loop && !W.final(t.state)); addTasks(ts); countBy(t => t.loop && !W.final(t.state));
+      evIdx(v => { const k = evEdge(v); return k && edgeByKey(k).rework; });
+    } else if (f.type === 'kpi' && f.id === 'progress') {
+      W.order.filter(s => !W.final(s)).forEach(s => r.nodes.add(s));
+      L.spine.filter(e => !W.final(e.to) && !e.rework).forEach(e => r.edges.add(e.key));
+      addTasks(W.tasks.filter(t => !W.final(t.state)));
+    }
+    return r;
+  }
+
+  /* ---------- panels ---------- */
+  const $ = id => document.getElementById(id);
+  function buildExplorer() {
+    const live = W.tasks.filter(t => !W.final(t.state));
+    $('tree').innerHTML = TEAMS.map(tm => `<li class="row team" data-f="team:${tm.name}"><span>▾ ${tm.name}</span><span class="n">${live.filter(t => tm.repos.includes(t.repo)).length}</span></li>` +
+      tm.repos.map(r => `<li class="row repo" data-f="repo:${r}" data-repo="${r}"><span>${r}</span><span class="here"></span><span class="n">${live.filter(t => t.repo === r).length}</span></li>`).join('')).join('');
+    $('devs').innerHTML = Object.keys(DEV_COL).map(d => `<li class="row dev" data-f="dev:${d}" data-dev="${d}"><span class="av" style="background:${DEV_COL[d]}">${ini(d)}</span><span>${d}</span><span class="here"></span><span class="n">${live.filter(t => t.devs.includes(d)).length}</span></li>`).join('');
+  }
+  const stSpan = s => `<span class="st"><span class="sw" style="background:${sv(s)}"></span>${s}</span>`;
+  function buildEvents(fresh) {
+    $('evCount').textContent = W.events.length + ' events';
+    $('evlist').innerHTML = W.events.map((e, i) => {
+      const k = keyFor(e.from, e.to), rw = k && edgeByKey(k).rework;
+      return `<li class="ev${fresh && i === 0 ? ' new' : ''}" data-f="ev:${i}" data-i="${i}"><span class="t">${e.t}</span><span>${e.task}</span><span class="repo">${e.repo}</span><span>${stSpan(e.from)} → ${stSpan(e.to)}${rw ? '<span class="back-tag">sent back</span>' : ''}</span><span class="av" style="background:${DEV_COL[e.dev]}">${ini(e.dev)}</span></li>`;
+    }).join('');
+  }
+  const stBig = s => `<span style="display:inline-flex;align-items:center;gap:6px"><span class="sw-lg" style="background:${sv(s)}"></span>${s}</span>`;
+  function buildInspector() {
+    const box = $('insp');
+    if (!selected) {
+      const s = slowest();
+      box.innerHTML = `<div class="insp-empty">Select a state in the graph to see its tasks and every route in and out of it.</div>` +
+        (s ? `<div class="insp-sec"><h3>Needs a look</h3><div class="xrow" style="cursor:pointer" data-f="task:${s.id}" data-sel="state:${s.s}"><span class="sw-lg" style="background:${sv(s.s)}"></span>${s.id} has waited ${fmtAge(s.age)} in ${s.s}</div></div>` : '') +
+        `<div class="insp-hint">Hovering previews; clicking keeps it here.</div>`;
+      return;
+    }
+    const s = selected.id, ts = inState(s).sort((a, b) => b.age - a.age), fin = W.final(s);
+    const ins = W.edges.filter(e => e.to === s), outs = W.edges.filter(e => e.from === s);
+    const xr = (e, dir) => `<div class="xrow${e.rework ? ' rework' : ''}" data-f="edge:${e.key}">${dir === 'in' ? 'from ' + (e.from === '*' ? 'any active state' : e.from) : 'to ' + e.to}<span class="n">${e.count}</span></div>`;
+    box.innerHTML = `<div class="insp-head">${stBig(s)}<small>${ts.length} ${fin ? 'done' : ts.length === 1 ? 'task here' : 'tasks here'}</small></div>
+      <div class="insp-sec"><h3>${fin ? 'Recently done' : 'Here now, oldest first'}</h3>${ts.length ? ts.map(t => `<div class="trow${t.loop ? ' loop' : ''}" data-f="task:${t.id}" data-task="${t.id}"><span class="av" style="background:${DEV_COL[t.devs[0]]}">${ini(t.devs[0])}</span><span class="k">${t.id}</span><span class="ti">${t.title}</span><span class="age">${fin ? '' : fmtAge(t.age)}</span></div>`).join('') : '<div class="insp-empty">Nothing here right now.</div>'}</div>
+      <div class="insp-sec"><h3>Comes in</h3>${ins.map(e => xr(e, 'in')).join('') || '<div class="insp-empty">Nothing. Tasks start here.</div>'}</div>
+      <div class="insp-sec"><h3>Goes out</h3>${outs.map(e => xr(e, 'out')).join('') || '<div class="insp-empty">Nothing. This is the end of the flow.</div>'}</div>`;
+  }
+  function buildKpis() {
+    const live = W.tasks.filter(t => !W.final(t.state)).length, loop = W.tasks.filter(t => t.loop && !W.final(t.state)).length;
+    $('kpiProgressN').innerHTML = `${live}<span>tasks</span>`;
+    $('kpiLoopN').innerHTML = `${Math.round(loop / W.tasks.length * 100)}%<span>${loop} of ${W.tasks.length} tasks</span>`;
+  }
+
+  /* ---------- apply focus ---------- */
+  function apply() {
+    const f = parseF(hover) || selected;
+    const r = lit(f), on = !!f;
+    $('app').classList.toggle('focusing', on);
+    svg.classList.toggle('focusing-g', on || !!flying);
+    for (const s of W.order) {
+      const n = nodeEls[s], isLit = flying ? (s === flying.from || s === flying.to) : r.nodes.has(s);
+      n.g.classList.toggle('lit', isLit);
+      n.g.classList.toggle('primary', !flying && r.primary === s);
+      n.g.classList.toggle('selected', !!selected && selected.id === s);
+      if (r.counts && !flying) { n.cnt.textContent = r.counts[s]; n.of.textContent = 'of ' + n.total; } else { n.cnt.textContent = n.total; n.of.textContent = ''; }
+      n.avs.forEach(a => { const d = a.getAttribute('data-dev'); a.classList.toggle('av-dim', !flying && r.avatars && !r.devs.has(d)); a.classList.toggle('av-hi', !flying && r.avatars && r.devs.has(d)); });
+    }
+    for (const k in edgeEls) {
+      const E = edgeEls[k], isLit = flying ? k === flying.key : r.edges.has(k);
+      E.parts.forEach(p => { p.classList.toggle('lit', isLit); if (isLit) p.parentNode.appendChild(p); });
+      if (E.lbl) E.lbl.classList.toggle('lit', isLit);
+      if (E.pill) E.pill.classList.toggle('show', isLit && (on || !!flying));
+      if (E.line && E.arrow) E.line.setAttribute('marker-end', `url(#${E.e.rework ? 'a-r' : (isLit && (on || flying)) ? 'a-lit' : E.arrow})`);
+    }
+    document.querySelectorAll('#devs .row').forEach(row => {
+      const d = row.dataset.dev, hit = r.devs.has(d);
+      row.classList.toggle('lit', on && hit); row.classList.toggle('dim', on && !hit);
+      row.querySelector('.here').textContent = (f && f.type === 'state' && hit) ? inState(f.id).filter(t => t.devs.includes(d)).length + ' here' : '';
+    });
+    document.querySelectorAll('#tree .row.repo').forEach(row => {
+      const hit = r.repos.has(row.dataset.repo);
+      row.classList.toggle('lit', on && hit); row.classList.toggle('dim', on && !hit);
+      row.querySelector('.here').textContent = (f && f.type === 'state' && hit) ? inState(f.id).filter(t => t.repo === row.dataset.repo).length + ' here' : '';
+    });
+    document.querySelectorAll('#tree .row.team').forEach(row => { const me = !!f && row.dataset.f === 'team:' + f.id; row.classList.toggle('dim', on && !me); row.classList.toggle('lit', on && me); });
+    document.querySelectorAll('#evlist .ev').forEach(row => { const hit = r.events.has(+row.dataset.i); row.classList.toggle('lit', on && hit); row.classList.toggle('dim', on && !hit); });
+    document.querySelectorAll('#insp .trow').forEach(row => { const hit = r.tasks.has(row.dataset.task); row.classList.toggle('lit', on && hit && f.type !== 'state'); row.classList.toggle('dim', on && !hit && f.type !== 'state'); });
+    document.querySelectorAll('#insp .xrow[data-f^="edge:"]').forEach(row => row.classList.toggle('lit', on && f.type !== 'state' && r.edges.has(row.dataset.f.slice(5))));
+    $('kpiLoop').classList.toggle('lit', !!f && f.type === 'kpi' && f.id === 'loop');
+    $('kpiProgress').classList.toggle('lit', !!f && f.type === 'kpi' && f.id === 'progress');
+  }
+  function setHover(f) { if (f === hover) return; hover = f; apply(); }
+
+  /* ---------- tooltip ---------- */
+  const tip = $('tip'), canvas = $('canvas');
+  function tipFor(f) {
+    const p = parseF(f); if (!p) return null;
+    if (p.type === 'state') {
+      const s = p.id, ts = inState(s), o = oldest(s);
+      if (W.final(s)) return `<b>${s}</b><span>${ts.length} done. This is the end of the flow.</span>`;
+      return `<b>${s}: ${ts.length} ${ts.length === 1 ? 'task' : 'tasks'} here</b><span>${o ? `The oldest, ${o.id}, has waited ${fmtAge(o.age)}.` : 'Nothing here right now.'}</span><span>Click to see its tasks and routes.</span>`;
+    }
+    if (p.type === 'edge') {
+      const e = edgeByKey(p.id), last = W.events.find(v => keyFor(v.from, v.to) === e.key);
+      return `<b>${e.from} → ${e.to}</b><span>${e.rework ? 'Sent back for fixes' : 'Taken'} ${e.count} ${e.count === 1 ? 'time' : 'times'}.</span>${e.gate ? `<span>Gate: ${e.gate}</span>` : ''}${last ? `<span>Latest: ${last.task} by ${last.dev} at ${last.t}.</span>` : ''}`;
+    }
+    if (p.type === 'bus') {
+      const b = L.busList.find(x => x.dest === p.id), tot = b.edges.reduce((a, e) => a + e.count, 0);
+      return `<b>Bus into ${p.id}</b><span>From ${b.edges.map(e => `${e.from} (${e.count})`).join(', ')}.</span><span>${tot} in total.</span>`;
+    }
+    if (p.type === 'wild') { const e = edgeByKey('*>' + p.id); return `<b>Any active state → ${p.id}</b><span>Any state that isn't final can move here. Taken ${e.count} times.</span>${e.gate ? `<span>Gate: ${e.gate}</span>` : ''}`; }
+    return null;
+  }
+  function moveTip(ev, html) {
+    if (!html) { tip.hidden = true; return; }
+    tip.innerHTML = html; tip.hidden = false;
+    const b = canvas.getBoundingClientRect();
+    let x = ev.clientX - b.left + 14; const y = ev.clientY - b.top + 14;
+    if (x + 290 > b.width) x = ev.clientX - b.left - 290;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  }
+
+  /* ---------- wiring ---------- */
+  function fOf(t) { const n = t.closest('[data-f]'); return n ? n.getAttribute('data-f') : null; }
+  $('app').addEventListener('mouseover', ev => { if (!flying) setHover(fOf(ev.target)); });
+  $('app').addEventListener('mouseleave', () => { setHover(null); tip.hidden = true; });
+  svg.addEventListener('mousemove', ev => { if (!flying) moveTip(ev, tipFor(fOf(ev.target))); });
+  svg.addEventListener('mouseleave', () => { tip.hidden = true; });
+  $('app').addEventListener('focusin', ev => { if (!flying) setHover(fOf(ev.target)); });
+  $('app').addEventListener('click', ev => {
+    if (flying || ev.target.closest('select')) return;
+    const selEl = ev.target.closest('[data-sel]'), p = parseF(selEl ? selEl.getAttribute('data-sel') : fOf(ev.target));
+    if (p && p.type === 'state') selected = (selected && selected.id === p.id) ? null : p;
+    else if (p && p.type === 'ev') selected = { type: 'state', id: W.events[+p.id].to };
+    else if (!p && ev.target.closest('#graph')) selected = null;
+    else return;
+    buildInspector(); apply();
+  });
+  svg.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    const p = parseF(fOf(ev.target)); if (!p || p.type !== 'state') return; ev.preventDefault();
+    selected = (selected && selected.id === p.id) ? null : p; buildInspector(); apply();
+  });
+  document.querySelectorAll('[data-point]').forEach(li => {
+    li.addEventListener('mouseenter', () => {
+      if (flying || $('app').hidden) return;
+      if (li.dataset.wf && li.dataset.wf !== wfName) switchWf(li.dataset.wf);
+      setHover(li.dataset.point);
+    });
+    li.addEventListener('mouseleave', () => { if (!flying) setHover(null); });
+  });
+  function setMode(m) {
+    mode = m; $('mCombined').setAttribute('aria-pressed', m === 'combined'); $('mLanes').setAttribute('aria-pressed', m === 'lanes');
+    $('canvas').hidden = m !== 'combined'; $('legend').hidden = m !== 'combined'; $('lanesNote').hidden = m === 'combined';
+  }
+  $('mCombined').onclick = () => setMode('combined');
+  $('mLanes').onclick = () => setMode('lanes');
+  function setView(v) {
+    $('vProposed').setAttribute('aria-pressed', v === 'p'); $('vToday').setAttribute('aria-pressed', v === 't');
+    $('app').hidden = v !== 'p'; $('today').hidden = v !== 't'; $('simBtn').disabled = v !== 'p';
+  }
+  $('vProposed').onclick = () => setView('p');
+  $('vToday').onclick = () => setView('t');
+  function switchWf(name) { $('wfSel').value = name; load(name); rebuildAll(false); }
+  $('wfSel').onchange = e => { if (!flying) switchWf(e.target.value); };
+
+  /* ---------- the moving dot ---------- */
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function nextMove() {
+    for (let i = 0; i < W.moves.length; i++) {
+      const [id, to] = W.moves[(W.moveIdx + i) % W.moves.length], t = byId(id);
+      if (t && t.state !== to && keyFor(t.state, to)) { W.moveIdx = (W.moveIdx + i + 1) % W.moves.length; return { t, to }; }
+    }
+    return null;
+  }
+  function simulate() {
+    if (flying || mode !== 'combined') return;
+    const mv = nextMove(); if (!mv) return;
+    const { t, to } = mv, from = t.state, key = keyFor(from, to), dev = t.devs[0], E = edgeEls[key];
+    hover = null; tip.hidden = true;
+    flying = { key, from, to };
+    nodeEls[from].dOut.classList.add('show'); nodeEls[to].dIn.classList.add('show');
+    apply();
+    const path = el('path', { d: E.full, fill: 'none', stroke: 'none' }, svg), len = path.getTotalLength();
+    const tk = el('g', { class: 'token' }, svg);
+    const trail = el('path', { class: 'trail', d: E.full, stroke: DEV_COL[dev], 'stroke-width': 5, 'stroke-dasharray': `0 ${len}`, opacity: .5 }, tk);
+    const capTxt = `${t.id}  ${from} → ${to}`, cw = capTxt.length * 7 + 18;
+    const cap = el('g', { class: 'cap' }, tk), capR = el('rect', { width: cw, height: 22, rx: 11 }, cap), capT = el('text', {}, cap, capTxt);
+    const dot = el('circle', { r: 11, fill: DEV_COL[dev] }, tk), dtx = el('text', { class: 'ini' }, tk, ini(dev));
+    const dur = reduce ? 0 : 1800, start = performance.now();
+    function frame(now) {
+      const k = dur ? Math.min(1, (now - start) / dur) : 1, e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const pt = path.getPointAtLength(e * len);
+      dot.setAttribute('cx', pt.x); dot.setAttribute('cy', pt.y); dtx.setAttribute('x', pt.x); dtx.setAttribute('y', pt.y + 3.2);
+      trail.setAttribute('stroke-dasharray', `${e * len} ${len}`);
+      let cx = pt.x + 18; if (cx + cw > L.width - 4) cx = pt.x - 18 - cw;
+      capR.setAttribute('x', cx); capR.setAttribute('y', pt.y - 11); capT.setAttribute('x', cx + 9); capT.setAttribute('y', pt.y + 4);
+      if (k < 1) requestAnimationFrame(frame); else land();
+    }
+    function land() {
+      const edge = edgeByKey(key);
+      t.state = to; t.age = 0; t.trail = t.trail.concat(key); if (edge.rework) t.loop = true;
+      edge.count++;
+      const mm = clock++, time = String(Math.floor(mm / 60)).padStart(2, '0') + ':' + String(mm % 60).padStart(2, '0');
+      W.events.unshift({ t: time, task: t.id, from, to, dev, repo: t.repo }); W.events = W.events.slice(0, 7);
+      tk.remove(); path.remove(); flying = null;
+      rebuildAll(true);
+      const n = nodeEls[to];
+      n.g.classList.add('pulse', 'landed'); n.arrived.textContent = t.id + ' arrived'; n.arrived.classList.add('show');
+      setTimeout(() => n.g.classList.remove('pulse'), 1200);
+      setTimeout(() => { n.arrived.classList.remove('show'); n.g.classList.remove('landed'); }, 6000);
+    }
+    requestAnimationFrame(frame);
+  }
+  $('simBtn').onclick = simulate;
+  $('resetBtn').onclick = () => { if (!flying) switchWf(wfName); };
+
+  function rebuildAll(fresh) { build(); buildExplorer(); buildEvents(fresh); buildInspector(); buildKpis(); apply(); }
+  load('default'); rebuildAll(false);
+})();
+</script>
