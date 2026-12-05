@@ -72,6 +72,7 @@ test('hovering an Events row lights its edge and rows; its control selects the s
   emit,
 }) => {
   const flow = page.getByTestId('panel-flow');
+  await expect(flow.getByTestId('flow-node-reviewed')).toBeVisible();
   const task = tasksFixture.find((t) => t.state === 'reviewed')!;
   const base = sampleFeedItem();
   await emit({
