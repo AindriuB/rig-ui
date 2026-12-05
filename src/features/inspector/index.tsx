@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { api } from '../../api/client';
 import type { TaskDetail, TaskKey, TaskSummary } from '../../api/types';
-import { formatAgo, formatDuration, useNow } from '../../lib';
+import { formatAgo, formatDuration, isFixLoop, useNow } from '../../lib';
 import { PrChip, TrackerChip, type PrRef } from '../../links';
-import { since, taskOwner, tasksInState, useStore } from '../../state';
+import { since, taskOwner, tasksInState, useLit, useStore } from '../../state';
 import { Avatar, Button, StateChip } from '../../ui';
 import './inspector.css';
 
@@ -62,7 +62,61 @@ function Items({
   );
 }
 
+function Routes({ workflow, state }: { workflow: string; state: string }) {
+  const graph = useStore((s) =>
+    s.workflows === 'unavailable' ? null : (s.workflows.find((w) => w.name === workflow) ?? null),
+  );
+  const setFocus = useStore((s) => s.setFocus);
+  if (!graph) return null;
+  const row = (e: { from: string; to: string; count: number }, dir: 'in' | 'out') => (
+    <li
+      key={`${e.from}-${e.to}`}
+      className="insp-route"
+      data-testid={`insp-route-${e.from}-${e.to}`}
+      onMouseEnter={() => setFocus({ kind: 'edge', from: e.from, to: e.to })}
+      onMouseLeave={() => setFocus({ kind: 'none' })}
+    >
+      <span>
+        {dir === 'in' ? `from ${e.from === '*' ? 'any active state' : e.from}` : `to ${e.to}`}
+      </span>
+      {isFixLoop(graph, e.from, e.to) && <span className="insp-meta">sent back</span>}
+      <span className="insp-age">{e.count}</span>
+    </li>
+  );
+  const ins = graph.edges.filter((e) => e.to === state);
+  const outs = graph.edges.filter((e) => e.from === state);
+  return (
+    <>
+      <section>
+        <h4>Comes in</h4>
+        {ins.length ? (
+          <ul className="insp-list">{ins.map((e) => row(e, 'in'))}</ul>
+        ) : (
+          <p className="insp-meta">Nothing. Tasks start here.</p>
+        )}
+      </section>
+      <section>
+        <h4>Goes out</h4>
+        {outs.length ? (
+          <ul className="insp-list">{outs.map((e) => row(e, 'out'))}</ul>
+        ) : (
+          <p className="insp-meta">Nothing. This is the end of the flow.</p>
+        )}
+      </section>
+    </>
+  );
+}
+
 function StateView({ workflow, state }: { workflow: string; state: string }) {
+  const lit = useLit();
+  const setFocus = useStore((s) => s.setFocus);
+  const final = useStore((s) => {
+    if (s.workflows === 'unavailable') return false;
+    return (
+      s.workflows.find((w) => w.name === workflow)?.states.find((x) => x.name === state)?.final ??
+      false
+    );
+  });
   const tasks = useStore(useShallow((s) => tasksInState(s, workflow, state)));
   const sinceMap = useStore((s) => s.stateSince);
   const setSelection = useStore((s) => s.setSelection);
@@ -74,6 +128,7 @@ function StateView({ workflow, state }: { workflow: string; state: string }) {
         <StateChip state={state} />
         <span>{tasks.length}</span>
       </h3>
+      <h4>{final ? 'Recently done' : 'Here now, oldest first'}</h4>
       <ul className="insp-list">
         {tasks.map((t) => {
           const key: TaskKey = `${t.repo}/${t.id}`;
@@ -82,7 +137,14 @@ function StateView({ workflow, state }: { workflow: string; state: string }) {
               <button
                 type="button"
                 className="insp-row"
-                onClick={() => setSelection({ kind: 'task', key })}
+                data-focus={lit.active ? (lit.tasks.has(key) ? 'lit' : 'dim') : undefined}
+                onMouseEnter={() => setFocus({ kind: 'task', key })}
+                onMouseLeave={() => setFocus({ kind: 'none' })}
+                onClick={() => {
+                  // The row unmounts on selection, so mouseleave never fires.
+                  setFocus({ kind: 'none' });
+                  setSelection({ kind: 'task', key });
+                }}
               >
                 <Avatar subject={taskOwner(useStore.getState(), key)} />
                 <span>{t.external?.split(':')[1] || t.short}</span>
@@ -97,6 +159,7 @@ function StateView({ workflow, state }: { workflow: string; state: string }) {
           );
         })}
       </ul>
+      <Routes workflow={workflow} state={state} />
     </>
   );
 }
