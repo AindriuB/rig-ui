@@ -73,8 +73,9 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
     if (!canvas) return;
     const measure = () => {
       const legend = legendRef.current?.offsetHeight ?? 0;
-      const width = Math.max(0, canvas.clientWidth - 16);
-      const height = Math.max(0, canvas.clientHeight - 4 - legend);
+      // A canvas with no size yet (or hidden) is unmeasured: 0 keeps the natural layout.
+      const width = canvas.clientWidth > 0 ? Math.max(1, canvas.clientWidth - 16) : 0;
+      const height = canvas.clientHeight > 0 ? Math.max(1, canvas.clientHeight - 4 - legend) : 0;
       setRoom((cur) => (cur.width === width && cur.height === height ? cur : { width, height }));
     };
     measure();

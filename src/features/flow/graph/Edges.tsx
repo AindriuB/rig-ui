@@ -85,7 +85,7 @@ export function SpineEdges({ layout, view, count, hover, prefix }: EdgeProps) {
         const mid = ((y.get(e.from) ?? 0) + (y.get(e.to) ?? 0)) / 2;
         const two = twoWay(e);
         const arrow = e.dir === 'down' ? '↓' : '↑';
-        const by = two ? (e.dir === 'down' ? mid - 3 : mid + 10) : mid + 4;
+        const by = two ? (e.dir === 'down' ? mid - 4 : mid + 10) : mid + 4;
         const h = hover({
           focus: { kind: 'edge', from: e.from, to: e.to },
           tip: { kind: 'edge', from: e.from, to: e.to },

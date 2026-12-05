@@ -5,7 +5,7 @@ import { BH, HEAD, ROW } from '../bus';
  * way) stack in the gap between two bars, about 26px of text, so the gap at
  * this pitch with `MIN_BAR` bars has to hold them without touching a bar.
  */
-export const MIN_PITCH = 50;
+export const MIN_PITCH = 54;
 /** Bar height at `MIN_PITCH`; it grows linearly to `BH` at `ROW`. */
 export const MIN_BAR = 24;
 /** Below this the graph stops shrinking and the canvas scrolls. */
