@@ -139,4 +139,51 @@ describe('explorer', () => {
       expect(b).not.toHaveAttribute('tabindex', '-1');
     }
   });
+
+  it('hover on developer, repo and team rows sets focus; leave clears; click still filters', () => {
+    render(<ExplorerPanel />);
+    const subject = developersFixture[0]!.subject;
+    const repo = reposFixture[0]!.key;
+    const team = teamsFixture[0]!.name;
+    fireEvent.mouseEnter(row(subject));
+    expect(useStore.getState().focus).toEqual({ kind: 'developer', subject });
+    fireEvent.mouseLeave(row(subject));
+    expect(useStore.getState().focus).toEqual({ kind: 'none' });
+    fireEvent.mouseEnter(row(repo));
+    expect(useStore.getState().focus).toEqual({ kind: 'repo', key: repo });
+    fireEvent.mouseLeave(row(repo));
+    fireEvent.mouseEnter(row(team));
+    expect(useStore.getState().focus).toEqual({ kind: 'team', name: team });
+    fireEvent.mouseLeave(row(team));
+    expect(useStore.getState().focus).toEqual({ kind: 'none' });
+    fireEvent.click(row(team));
+    expect(useStore.getState().filters.team).toBe(team);
+  });
+
+  it('shows no data-focus or "here" text without focus', () => {
+    const { container } = render(<ExplorerPanel />);
+    expect(container.querySelector('[data-focus]')).toBeNull();
+    expect(screen.queryByText(/ here$/)).toBeNull();
+  });
+
+  it('another focus lights rows with lit tasks, shows N here, dims the rest', () => {
+    const t = tasksFixture[0]!;
+    const dev = t.developers[0]!;
+    useStore.setState({ focus: { kind: 'task', key: taskKey(t.repo, t.id) } });
+    render(<ExplorerPanel />);
+    expect(row(dev)).toHaveAttribute('data-focus', 'lit');
+    expect(row(dev)).toHaveTextContent('1 here');
+    expect(row(t.repo)).toHaveAttribute('data-focus', 'lit');
+    expect(row(t.repo)).toHaveTextContent('1 here');
+    const other = reposFixture.find((r) => r.key !== t.repo)!.key;
+    expect(row(other)).toHaveAttribute('data-focus', 'dim');
+    expect(row(other)).not.toHaveTextContent('here');
+  });
+
+  it('own-kind focus (hovering a row) does not light or dim rows', () => {
+    const subject = developersFixture[0]!.subject;
+    render(<ExplorerPanel />);
+    fireEvent.mouseEnter(row(subject));
+    expect(document.querySelector('[data-focus]')).toBeNull();
+  });
 });

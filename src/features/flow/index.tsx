@@ -17,6 +17,7 @@ export function FlowPanel() {
   const tasks = useStore((s) => s.tasks);
   const filters = useStore((s) => s.filters);
   const teams = useStore((s) => s.teams);
+  const setFocus = useStore((s) => s.setFocus);
   const now = useNow(1000);
 
   const graph = useMemo(() => {
@@ -25,7 +26,7 @@ export function FlowPanel() {
   }, [workflows, selected]);
 
   const kpis = useMemo(() => {
-    if (!graph) return { inProgress: 0, fixLoopRate: 0 };
+    if (!graph) return { inProgress: 0, fixLoopRate: 0, fix: 0, total: 0 };
     const s = useStore.getState();
     const visible = filterTasks(tasks.values(), filters, teams).filter(
       (t) => t.workflow.name === graph.name,
@@ -34,6 +35,8 @@ export function FlowPanel() {
     return {
       inProgress: visible.filter((t) => inFlight(s, t)).length,
       fixLoopRate: visible.length ? fix / visible.length : 0,
+      fix,
+      total: visible.length,
     };
   }, [graph, tasks, filters, teams]);
 
@@ -64,13 +67,22 @@ export function FlowPanel() {
         ) : (
           <span className="flow-head-name">{graph?.name ?? 'No workflow'}</span>
         )}
-        <div className="flow-kpi">
-          in progress
-          <strong data-testid="flow-kpi-in-progress">{kpis.inProgress}</strong>
+        <div
+          className="flow-kpi"
+          onMouseEnter={() => setFocus({ kind: 'kpi', kpi: 'in-progress' })}
+          onMouseLeave={() => setFocus({ kind: 'none' })}
+        >
+          In progress · <strong data-testid="flow-kpi-in-progress">{kpis.inProgress} tasks</strong>
         </div>
-        <div className="flow-kpi">
-          fix-loop rate
-          <strong data-testid="flow-kpi-fix-loop">{Math.round(kpis.fixLoopRate * 100)}%</strong>
+        <div
+          className="flow-kpi"
+          onMouseEnter={() => setFocus({ kind: 'kpi', kpi: 'fix-loop' })}
+          onMouseLeave={() => setFocus({ kind: 'none' })}
+        >
+          In a fix loop ·{' '}
+          <strong data-testid="flow-kpi-fix-loop">
+            {Math.round(kpis.fixLoopRate * 100)}% ({kpis.fix} of {kpis.total} tasks)
+          </strong>
         </div>
         <div className="flow-switch" role="group" aria-label="Flow mode">
           <Button
