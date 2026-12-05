@@ -113,10 +113,29 @@ test('AC6 a plain wheel over the zoomed canvas scrolls only the canvas', async (
   const before = await scrolls(page);
   await page.mouse.move(640, 400);
   await page.mouse.wheel(0, 300);
-  await expect.poll(async () => (await scrolls(page))[1]).toBeGreaterThan(0);
+  await expect.poll(async () => (await scrolls(page))[1]).toBeGreaterThan(before[1]!);
   const after = await scrolls(page);
   expect(after.slice(2)).toEqual(before.slice(2));
   expect(after[2]).toBe(0);
+});
+
+test('AC1 the zoom cluster stays put while the zoomed canvas scrolls on both axes', async ({
+  signedIn: page,
+}) => {
+  await kitLoop(page);
+  await zoomTo(page, 2);
+  const zoom = page.getByTestId('flow-zoom');
+  const box = () => zoom.boundingBox();
+  const before = (await box())!;
+  const range = await canvas(page).evaluate((el) => [
+    el.scrollWidth - el.clientWidth,
+    el.scrollHeight - el.clientHeight,
+  ]);
+  expect(range[0]!).toBeGreaterThan(50);
+  expect(range[1]!).toBeGreaterThan(50);
+  await canvas(page).evaluate((el) => el.scrollTo(el.scrollWidth, el.scrollHeight));
+  await expect.poll(async () => (await scrolls(page)).slice(0, 2)).toEqual(range);
+  expect(await box()).toEqual(before);
 });
 
 test('AC7 a click still selects when zoomed, and a fitting graph is not grabbable', async ({
@@ -183,8 +202,9 @@ test('AC8 controls take Tab, Enter and Space; the canvas takes + - 0', async ({
   expect(await attr(page, 'data-scale')).toBeCloseTo(0.8, 5);
   await page.keyboard.press('=');
   expect(await attr(page, 'data-scale')).toBeCloseTo(1, 5);
+  const top = (await scrolls(page))[1]!;
   await page.keyboard.press('ArrowDown');
-  await expect.poll(async () => (await scrolls(page))[1]).toBeGreaterThan(0);
+  await expect.poll(async () => (await scrolls(page))[1]).toBeGreaterThan(top);
 });
 
 for (const scale of [2, 0.5]) {
