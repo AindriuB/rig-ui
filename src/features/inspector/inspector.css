@@ -95,3 +95,20 @@
   color: var(--muted);
   font-size: 11px;
 }
+
+.insp-row[data-focus='dim'] {
+  opacity: 0.45;
+}
+.insp-route {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 6px;
+  border-radius: var(--radius-button);
+}
+.insp-route:hover {
+  background: var(--panel2);
+}
+.insp-route .insp-age {
+  margin-left: auto;
+}

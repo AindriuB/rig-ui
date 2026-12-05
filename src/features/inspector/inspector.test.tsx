@@ -196,3 +196,79 @@ describe('InspectorPanel', () => {
     expect(screen.getByText('Title a')).toBeInTheDocument();
   });
 });
+
+describe('InspectorPanel linking', () => {
+  const graph = {
+    name: 'default',
+    version: 3,
+    states: [
+      { name: 'planned', final: false, count: 0 },
+      { name: 'implementing', final: false, count: 2 },
+      { name: 'reviewing', final: false, count: 0 },
+      { name: 'done', final: true, count: 0 },
+    ],
+    edges: [
+      { from: 'planned', to: 'implementing', count: 5 },
+      { from: 'reviewing', to: 'implementing', count: 2 },
+      { from: 'implementing', to: 'reviewing', count: 7 },
+    ],
+  };
+  function setup() {
+    load(task('a'), task('b'));
+    useStore.setState({ workflows: [graph] });
+    useStore.getState().setSelection({ kind: 'state', workflow: 'default', state: 'implementing' });
+    render(<InspectorPanel />);
+  }
+
+  it('AC1 heads the list Here now, oldest first', () => {
+    setup();
+    expect(screen.getByText('Here now, oldest first')).toBeInTheDocument();
+  });
+
+  it('AC2 lists routes in and out with counts and sent back', () => {
+    setup();
+    expect(screen.getByTestId('insp-route-planned-implementing')).toHaveTextContent(
+      'from planned5',
+    );
+    const back = screen.getByTestId('insp-route-reviewing-implementing');
+    expect(back).toHaveTextContent('sent back');
+    expect(screen.getByTestId('insp-route-implementing-reviewing')).toHaveTextContent(
+      'to reviewing7',
+    );
+  });
+
+  it('AC2 shows the empty text', () => {
+    useStore.setState({ workflows: [graph] });
+    load();
+    useStore.getState().setSelection({ kind: 'state', workflow: 'default', state: 'done' });
+    render(<InspectorPanel />);
+    expect(screen.getByText('Nothing. This is the end of the flow.')).toBeInTheDocument();
+  });
+
+  it('AC3 hover sets and clears edge and task focus', () => {
+    setup();
+    const route = screen.getByTestId('insp-route-planned-implementing');
+    fireEvent.mouseEnter(route);
+    expect(useStore.getState().focus).toEqual({
+      kind: 'edge',
+      from: 'planned',
+      to: 'implementing',
+    });
+    fireEvent.mouseLeave(route);
+    expect(useStore.getState().focus).toEqual({ kind: 'none' });
+    const row = screen.getAllByRole('button')[0]!;
+    fireEvent.mouseEnter(row);
+    expect(useStore.getState().focus).toEqual({ kind: 'task', key: 'r/b' });
+    fireEvent.mouseLeave(row);
+    expect(useStore.getState().focus).toEqual({ kind: 'none' });
+  });
+
+  it('AC4 rows are lit or dim with the shared focus', () => {
+    setup();
+    const rows = screen.getAllByRole('button');
+    expect(rows[0]).not.toHaveAttribute('data-focus');
+    act(() => useStore.getState().setFocus({ kind: 'task', key: 'r/a' }));
+    expect(rows[0]).toHaveAttribute('data-focus', 'dim');
+    expect(rows[1]).toHaveAttribute('data-focus', 'lit');
+  });
+});
