@@ -54,3 +54,27 @@ test('AC7 By developer shows one lane per owner and a transition moves a chip', 
   expect(started).toBe(0);
   expect(await el.boundingBox()).toEqual(settled);
 });
+
+test('AC4 narrow By developer shows a scroll hint that clears at the right end', async ({
+  signedIn: page,
+}) => {
+  await page.setViewportSize({ width: 700, height: 800 });
+  const panel = page.getByTestId('panel-flow');
+  await panel.getByRole('button', { name: 'By developer' }).click();
+  const lanes = panel.getByTestId('lanes');
+  const hint = panel.getByTestId('lanes-scroll-hint');
+  await expect(hint).toBeVisible();
+
+  await lanes.evaluate((n) => {
+    n.scrollLeft = n.scrollWidth;
+  });
+  await expect(hint).toBeHidden();
+
+  const cols = panel.getByTestId(/^lanes-col-/);
+  const last = await cols.last().boundingBox();
+  const box = await lanes.boundingBox();
+  expect(last!.x + last!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+  // The Flow panel is ~116 px wide at 700 px, narrower than one column, so the header cannot be
+  // fully inside; its right edge must sit flush with the right edge of the container.
+  expect(last!.x + last!.width).toBeGreaterThanOrEqual(box!.x + box!.width - 1);
+});

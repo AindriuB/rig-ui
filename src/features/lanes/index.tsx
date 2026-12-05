@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { taskKey, type TaskSummary } from '../../api/types';
 import { formatDuration, parseExternal, useNow } from '../../lib';
 import { PrChip, TrackerChip } from '../../links';
@@ -92,6 +92,31 @@ export function Lanes() {
     else els.current.delete(key);
   };
 
+  // Scroll hint: more columns lie to the right while content overflows and we are not at the end.
+  const empty = lanes.length === 0;
+  const [more, setMore] = useState(false);
+  useLayoutEffect(() => {
+    const root = board.current;
+    if (!root) return;
+    const update = () =>
+      setMore(
+        root.scrollWidth > root.clientWidth &&
+          root.scrollLeft + root.clientWidth < root.scrollWidth - 1,
+      );
+    update();
+    root.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    ro?.observe(root);
+    const grid = root.firstElementChild;
+    if (grid) ro?.observe(grid);
+    return () => {
+      root.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      ro?.disconnect();
+    };
+  }, [empty, columns.length]);
+
   // FLIP: measure every chip after layout, then play the old-to-new offset as a transform.
   useLayoutEffect(() => {
     const root = board.current;
@@ -127,7 +152,7 @@ export function Lanes() {
     cells.current = nextCells;
   });
 
-  if (lanes.length === 0) {
+  if (empty) {
     return (
       <div data-testid="lanes" className="lanes">
         <p className="lanes-empty">No tasks to show.</p>
@@ -137,53 +162,60 @@ export function Lanes() {
 
   const template = { gridTemplateColumns: `160px repeat(${columns.length}, minmax(130px, 1fr))` };
   return (
-    <div ref={board} data-testid="lanes" className="lanes">
-      <div className="lanes-grid">
-        <div className="lanes-row lanes-head" style={template}>
-          <div />
-          {columns.map((c) => (
-            <div
-              key={c}
-              className="lanes-col"
-              data-testid={`lanes-col-${c}`}
-              style={{ color: stateColour(c, theme) }}
-            >
-              {c}
-            </div>
-          ))}
-        </div>
-        {lanes.map((lane) => (
-          <div
-            key={lane.id}
-            className="lanes-row lane"
-            data-testid={`lane-${lane.id}`}
-            style={template}
-          >
-            <div className="lane-head">
-              {lane.id === UNASSIGNED ? null : <Avatar subject={lane.id} />}
-              <span className="lane-name">{lane.id}</span>
-              <span className="lane-wip" title="Work in progress">
-                {lane.wip}
-              </span>
-            </div>
+    <div className="lanes-wrap">
+      <div ref={board} data-testid="lanes" className="lanes">
+        <div className="lanes-grid">
+          <div className="lanes-row lanes-head" style={template}>
+            <div />
             {columns.map((c) => (
-              <div key={c} className="lane-cell" data-testid={`lane-${lane.id}-${c}`}>
-                {lane.tasks
-                  .filter((t) => t.state === c)
-                  .map((t) => (
-                    <LaneChip
-                      key={`${t.repo}/${t.id}`}
-                      task={t}
-                      snap={snap}
-                      now={now}
-                      setRef={setRef}
-                    />
-                  ))}
+              <div
+                key={c}
+                className="lanes-col"
+                data-testid={`lanes-col-${c}`}
+                style={{ color: stateColour(c, theme) }}
+              >
+                {c}
               </div>
             ))}
           </div>
-        ))}
+          {lanes.map((lane) => (
+            <div
+              key={lane.id}
+              className="lanes-row lane"
+              data-testid={`lane-${lane.id}`}
+              style={template}
+            >
+              <div className="lane-head">
+                {lane.id === UNASSIGNED ? null : <Avatar subject={lane.id} />}
+                <span className="lane-name">{lane.id}</span>
+                <span className="lane-wip" title="Work in progress">
+                  {lane.wip}
+                </span>
+              </div>
+              {columns.map((c) => (
+                <div key={c} className="lane-cell" data-testid={`lane-${lane.id}-${c}`}>
+                  {lane.tasks
+                    .filter((t) => t.state === c)
+                    .map((t) => (
+                      <LaneChip
+                        key={`${t.repo}/${t.id}`}
+                        task={t}
+                        snap={snap}
+                        now={now}
+                        setRef={setRef}
+                      />
+                    ))}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
+      {more ? (
+        <div className="lanes-scroll-hint" data-testid="lanes-scroll-hint">
+          More columns &rarr;
+        </div>
+      ) : null}
     </div>
   );
 }

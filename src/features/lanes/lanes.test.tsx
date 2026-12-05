@@ -180,3 +180,62 @@ describe('lanes', () => {
     expect(useStore.getState().selection).toEqual({ kind: 'task', key: keyOf(t) });
   });
 });
+
+describe('scroll hint', () => {
+  const dims = { scrollWidth: 0, clientWidth: 0, scrollLeft: 0 };
+  const saved = new Map<string, PropertyDescriptor | undefined>();
+  beforeEach(() => {
+    for (const k of Object.keys(dims) as (keyof typeof dims)[]) {
+      saved.set(k, Object.getOwnPropertyDescriptor(HTMLElement.prototype, k));
+      Object.defineProperty(HTMLElement.prototype, k, {
+        configurable: true,
+        get: () => dims[k],
+        set: (v: number) => {
+          dims[k] = v;
+        },
+      });
+    }
+  });
+  afterEach(() => {
+    for (const [k, d] of saved) {
+      if (d) Object.defineProperty(HTMLElement.prototype, k, d);
+      else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[k];
+    }
+  });
+
+  it('AC1 shows a text hint when overflowing and not at the right end', () => {
+    Object.assign(dims, { scrollWidth: 1000, clientWidth: 400, scrollLeft: 0 });
+    render(<Lanes />);
+    expect(screen.getByTestId('lanes-scroll-hint')).toHaveTextContent(/more columns/i);
+  });
+
+  it('AC2 is absent without overflow and hides within 1 px of the right end', () => {
+    Object.assign(dims, { scrollWidth: 400, clientWidth: 400, scrollLeft: 0 });
+    const { unmount } = render(<Lanes />);
+    expect(screen.queryByTestId('lanes-scroll-hint')).toBeNull();
+    unmount();
+
+    Object.assign(dims, { scrollWidth: 1000, clientWidth: 400, scrollLeft: 0 });
+    render(<Lanes />);
+    expect(screen.getByTestId('lanes-scroll-hint')).toBeInTheDocument();
+    dims.scrollLeft = 599;
+    fireEvent.scroll(screen.getByTestId('lanes'));
+    expect(screen.queryByTestId('lanes-scroll-hint')).toBeNull();
+    dims.scrollLeft = 100;
+    fireEvent.scroll(screen.getByTestId('lanes'));
+    expect(screen.getByTestId('lanes-scroll-hint')).toBeInTheDocument();
+    dims.scrollWidth = 400;
+    fireEvent(window, new Event('resize'));
+    expect(screen.queryByTestId('lanes-scroll-hint')).toBeNull();
+  });
+
+  it('AC3 lets clicks pass through and keeps the hint outside the chip tree', () => {
+    Object.assign(dims, { scrollWidth: 1000, clientWidth: 400, scrollLeft: 0 });
+    render(<Lanes />);
+    const hint = screen.getByTestId('lanes-scroll-hint');
+    expect(screen.getByTestId('lanes').contains(hint)).toBe(false);
+    const t = tasksFixture[0]!;
+    fireEvent.click(screen.getByTestId(`lane-chip-${keyOf(t)}`));
+    expect(useStore.getState().selection).toEqual({ kind: 'task', key: keyOf(t) });
+  });
+});
