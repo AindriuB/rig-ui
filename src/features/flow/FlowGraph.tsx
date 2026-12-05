@@ -434,7 +434,7 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
       <ZoomControls
         scale={scale}
         right={box.width - 8}
-        bottom={box.height - 8}
+        top={8}
         onFit={() => dispatchZoom({ type: 'fit' })}
         onOut={() => zoomTo(scale / ZOOM_STEP)}
         onIn={() => zoomTo(scale * ZOOM_STEP)}

@@ -2,9 +2,9 @@ import { canZoomIn, canZoomOut } from './zoom';
 
 export interface ZoomControlsProps {
   scale: number;
-  /** Where the cluster sits, in canvas pixels: its bottom-right corner. */
+  /** Where the cluster sits, in canvas pixels: its top-right corner. */
   right: number;
-  bottom: number;
+  top: number;
   onFit: () => void;
   onOut: () => void;
   onIn: () => void;
@@ -20,7 +20,7 @@ export function ZoomControls(p: ZoomControlsProps) {
         role="group"
         aria-label="Zoom"
         data-testid="flow-zoom"
-        style={{ left: p.right, top: p.bottom }}
+        style={{ left: p.right, top: p.top }}
       >
         <button
           type="button"
