@@ -179,7 +179,11 @@ describe('selectLit', () => {
   });
   it('task-creation event in the shown workflow lights its destination, primary = to', () => {
     const base = fixLoopHistoryFixture.find((i) => i.event.kind === 'transition')!;
-    const ev = { ...base.event, id: 'e-create', data: { from: '', to: 'planned' } } as typeof base.event;
+    const ev = {
+      ...base.event,
+      id: 'e-create',
+      data: { from: '', to: 'planned' },
+    } as typeof base.event;
     const item = { ...base, event: ev } as typeof base;
     useStore.setState({ events: [{ cursor: ev.id, item, event: ev }] });
     const l = lit({ kind: 'event', eventId: ev.id });
