@@ -63,6 +63,13 @@ export function resetStreamState(): void {
 export function setReloadHook(fn: (() => void) | null): void {
   reloadHook = fn;
 }
+/** Reserve the existing stream for a manual snapshot without resetting the cursor. */
+export function beginSnapshot(): boolean {
+  if (buffering) return false;
+  buffering = true;
+  return true;
+}
+
 export function bufferLength(): number {
   return buffer.length;
 }
@@ -273,11 +280,24 @@ function ingest(
 function applyTransition(d: Draft, key: TaskKey, frame: Frame, emits: TransitionEmit[]): void {
   const { item, cursor } = frame;
   const { event } = item;
-  if (event.kind !== 'transition') return;
   const task = d.tasks.get(key);
   if (!task) return;
+  // A decision for an earlier snapshot must not reappear after a retry.
+  // Notes are history only and do not reset a review wait.
+  if (event.kind === 'note') return;
+  const snapshot = task.attention === undefined ? task : { ...task, attention: null };
+  if (event.kind !== 'transition') {
+    if (snapshot !== task) d.tasks.set(key, snapshot);
+    return;
+  }
   const { from, to } = event.data;
-  d.tasks.set(key, { ...task, state: to, previous: from, updated: event.time });
+  d.tasks.set(key, {
+    ...snapshot,
+    state: to,
+    previous: from,
+    stateEnteredAt: event.time,
+    updated: event.time,
+  });
   d.stateSince.set(key, event.time);
   emits.push({
     key,

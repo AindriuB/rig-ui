@@ -1,6 +1,10 @@
+import { isQueueMode } from '../state/store';
 import type { AppState, FlowMode, PortalTab } from '../state';
 
-export type RouteState = Pick<AppState, 'portalTab' | 'runTask' | 'flowMode'> & {
+export type RouteState = Pick<
+  AppState,
+  'portalTab' | 'runTask' | 'flowMode' | 'queueMode' | 'queueWorkflow' | 'groupSteps'
+> & {
   filters: { team?: string; repos: string[]; developers: string[]; states: string[] };
 };
 
@@ -40,10 +44,17 @@ export function parseRoute(url: string): RouteState {
       out.runTask = `${repo}/${id}`;
     }
   }
+  const mode = q.get('queue');
+  if (u.pathname === '/queue' || (out.runTask && isQueueMode(mode))) {
+    if (q.get('group') === 'step') out.groupSteps = true;
+    const workflow = q.get('workflow');
+    if (workflow) out.queueWorkflow = workflow;
+    out.queueMode = isQueueMode(mode) ? mode : 'blocking';
+  }
   return out;
 }
 
-export function routePath(s: Pick<RouteState, 'portalTab' | 'runTask'>): string {
+export function routePath(s: Pick<RouteState, 'portalTab' | 'runTask' | 'queueMode'>): string {
   if (s.portalTab === 'run' && s.runTask) {
     const i = s.runTask.lastIndexOf('/');
     if (i > 0) {
@@ -52,6 +63,7 @@ export function routePath(s: Pick<RouteState, 'portalTab' | 'runTask'>): string 
       return `/run/${encodeURIComponent(repo)}/${encodeURIComponent(id)}`;
     }
   }
+  if (s.queueMode) return '/queue';
   return s.portalTab === 'metrics' || s.portalTab === 'tasks' || s.portalTab === 'reports'
     ? `/${s.portalTab}`
     : '/';
@@ -65,6 +77,10 @@ export function formatRoute(s: RouteState): string {
   for (const d of s.filters.developers) q.append('dev', d);
   for (const st of s.filters.states) q.append('state', st);
   if (s.flowMode === ('byDeveloper' satisfies FlowMode)) q.set('mode', 'lanes');
+  if (s.queueMode && (s.portalTab === 'run' || s.queueMode !== 'blocking'))
+    q.set('queue', s.queueMode);
+  if (s.queueMode && s.queueWorkflow) q.set('workflow', s.queueWorkflow);
+  if (s.queueMode && s.groupSteps) q.set('group', 'step');
   const qs = q.toString();
   return routePath(s) + (qs ? `?${qs}` : '');
 }

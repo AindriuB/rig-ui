@@ -1,8 +1,10 @@
+import { Queue } from './features/queue';
 import { bootstrap, useStore } from './state';
 import { Shell, useRouteSync } from './shell';
 
 export default function App() {
   useRouteSync();
+  const queueMode = useStore((s) => s.queueMode);
   const loadState = useStore((s) => s.loadState);
   const loadError = useStore((s) => s.loadError);
   const streamStatus = useStore((s) => s.streamStatus);
@@ -24,5 +26,5 @@ export default function App() {
       </div>
     );
   }
-  return <Shell />;
+  return queueMode ? <Queue mode={queueMode} /> : <Shell />;
 }

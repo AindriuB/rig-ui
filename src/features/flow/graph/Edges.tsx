@@ -49,23 +49,29 @@ function arrowKind(rework: boolean, lit: boolean, view: View, base: MarkerKind):
   return lit && view.active ? 'lit' : base;
 }
 
+const compactCount = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 0 });
+
 function Pill({
   x,
   y,
   count,
   rework,
+  compact,
   id,
 }: {
   x: number;
   y: number;
   count: number;
   rework: boolean;
+  compact: boolean;
   id: string;
 }) {
-  const text = rework ? `${count} sent back` : String(count);
+  const label = rework ? `${count} sent back` : String(count);
+  const text = compact ? (count < 10000 ? String(count) : compactCount.format(count)) : label;
   const w = text.length * 6.4 + 12;
   return (
     <g className={`flow-pill${rework ? ' flow-rework' : ''}`} data-testid={`flow-buscount-${id}`}>
+      {compact && <title>{label}</title>}
       <rect x={x - w / 2} y={y - 8} width={w} height={16} rx={8} />
       <text x={x} y={y + 3.5} textAnchor="middle">
         {text}
@@ -143,51 +149,64 @@ export function BusLines({ layout, view, count, hover, prefix }: EdgeProps) {
   const y = new Map(layout.rows.map((r) => [r.state, r.y]));
   return (
     <g>
-      {layout.buses.map((b) => {
-        const yd = y.get(b.to) ?? 0;
-        const ids = busEdgeIds(b);
-        const lit = ids.some((id) => view.edge(id));
-        const allRework = b.taps.every((t) => t.rework);
-        const h = hover({
-          focus: { kind: 'bus', to: b.to, from: b.taps.map((t) => t.from) },
-          tip: { kind: 'bus', to: b.to },
-        });
-        return (
-          <g key={b.id}>
-            {b.taps.map((t) => {
-              const tl = view.edge(edgeId(t.from, b.to));
-              return (
+      {/* Draw inner lanes first so the background under a returning arrow
+          breaks any verticals it crosses, without obscuring its own line. */}
+      {[...layout.buses]
+        .sort((a, b) => a.lane - b.lane)
+        .map((b) => {
+          const yd = y.get(b.to) ?? 0;
+          const ids = busEdgeIds(b);
+          const lit = ids.some((id) => view.edge(id));
+          const allRework = b.taps.every((t) => t.rework);
+          const h = hover({
+            focus: { kind: 'bus', to: b.to, from: b.taps.map((t) => t.from) },
+            tip: { kind: 'bus', to: b.to },
+          });
+          return (
+            <g key={b.id}>
+              {b.taps.map((t) => {
+                const tl = view.edge(edgeId(t.from, b.to));
+                return (
+                  <path
+                    key={t.from}
+                    className={`flow-ln${t.rework ? ' flow-rework' : ''}`}
+                    data-testid={`flow-link-${t.from}-${b.to}`}
+                    data-count={count(t.from, b.to, t.count)}
+                    data-focus={focusAttr(view, tl)}
+                    d={`M${b.x} ${y.get(t.from) ?? 0} V${yd}`}
+                    fill="none"
+                    strokeDasharray={dash(t.rework)}
+                  />
+                );
+              })}
+              {b.side === 'left' && b.lane > 0 && (
                 <path
-                  key={t.from}
-                  className={`flow-ln${t.rework ? ' flow-rework' : ''}`}
-                  data-testid={`flow-link-${t.from}-${b.to}`}
-                  data-count={count(t.from, b.to, t.count)}
-                  data-focus={focusAttr(view, tl)}
-                  d={`M${b.x} ${y.get(t.from) ?? 0} V${yd}`}
+                  d={b.arrowPath}
+                  stroke="var(--bg)"
+                  strokeWidth={10}
                   fill="none"
-                  strokeDasharray={dash(t.rework)}
+                  pointerEvents="none"
                 />
-              );
-            })}
-            <g
-              data-testid={`flow-bus-${b.to}`}
-              data-side={b.side}
-              data-count={b.taps.reduce((n, t) => n + count(t.from, b.to, t.count), 0)}
-              data-focus={focusAttr(view, lit)}
-            >
-              <path
-                className={`flow-ln${allRework ? ' flow-rework' : ''}`}
-                d={b.arrowPath}
-                fill="none"
-                strokeDasharray={dash(allRework)}
-                markerEnd={markerUrl(prefix, arrowKind(allRework, lit, view, 'a'))}
-              />
-              <path className="flow-hit" d={`M${b.x} ${b.y0} V${b.y1}`} {...h} />
-              <path className="flow-hit" d={b.arrowPath} {...h} />
+              )}
+              <g
+                data-testid={`flow-bus-${b.to}`}
+                data-side={b.side}
+                data-count={b.taps.reduce((n, t) => n + count(t.from, b.to, t.count), 0)}
+                data-focus={focusAttr(view, lit)}
+              >
+                <path
+                  className={`flow-ln${allRework ? ' flow-rework' : ''}`}
+                  d={b.arrowPath}
+                  fill="none"
+                  strokeDasharray={dash(allRework)}
+                  markerEnd={markerUrl(prefix, arrowKind(allRework, lit, view, 'a'))}
+                />
+                <path className="flow-hit" d={`M${b.x} ${b.y0} V${b.y1}`} {...h} />
+                <path className="flow-hit" d={b.arrowPath} {...h} />
+              </g>
             </g>
-          </g>
-        );
-      })}
+          );
+        })}
     </g>
   );
 }
@@ -240,7 +259,14 @@ export function Taps({ layout, view, count, hover }: EdgeProps) {
                 })}
               />
               {lit && view.active && (
-                <Pill x={b.x} y={t.y + dir * 18} count={n} rework={t.rework} id={id} />
+                <Pill
+                  compact={b.side === 'left'}
+                  x={b.x}
+                  y={t.y + dir * 18}
+                  count={n}
+                  rework={t.rework}
+                  id={id}
+                />
               )}
             </g>
           );

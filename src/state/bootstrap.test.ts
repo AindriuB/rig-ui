@@ -7,7 +7,7 @@ import {
   teamsFixture,
   tasksFixture,
 } from '../api/fixtures';
-import { bootstrap } from './bootstrap';
+import { bootstrap, refreshTasks } from './bootstrap';
 import { resetStore, useStore } from './store';
 import { closeStream } from './stream';
 
@@ -98,6 +98,8 @@ describe('bootstrap', () => {
     const s = useStore.getState();
     expect(s.loadState).toBe('ready');
     expect(s.tasks.size).toBe(20);
+    expect(s.tasksTruncated).toBe(false);
+    expect(s.tasksLoadedAt).toBeGreaterThan(0);
     expect(calls.filter((c) => c.startsWith('/api/v1/tasks'))).toEqual([
       '/api/v1/tasks?limit=200',
       '/api/v1/tasks?limit=200&cursor=1',
@@ -109,6 +111,20 @@ describe('bootstrap', () => {
     expect(FakeES.urls).toEqual(['/api/v1/events/stream']);
     expect(calls.some((c) => c.includes('metrics') && !c.includes('flow'))).toBe(false);
     expect(calls).not.toContain('/api/metrics');
+  });
+
+  it('refreshes tasks without restarting a paused stream or losing the snapshot on error', async () => {
+    route();
+    await bootstrap();
+    useStore.getState().setPaused(true);
+    route({ tasks: () => json({}, 503) });
+    expect(await refreshTasks()).toBe(false);
+    expect(useStore.getState().tasks.size).toBe(20);
+    route({ tasks: () => json({ items: [tasksFixture[0]], next: null }) });
+    expect(await refreshTasks()).toBe(true);
+    expect(useStore.getState().tasks.size).toBe(1);
+    expect(useStore.getState().streamStatus).toBe('paused');
+    expect(FakeES.urls).toHaveLength(1);
   });
 
   it('stops paging at 5000 tasks', async () => {
@@ -123,6 +139,7 @@ describe('bootstrap', () => {
     await bootstrap();
     expect(n).toBe(2);
     expect(useStore.getState().tasks.size).toBe(5000);
+    expect(useStore.getState().tasksTruncated).toBe(true);
   });
 
   it('seeds lastEventAt from lastEventAt, else lastSeen (0.2.0 list)', async () => {

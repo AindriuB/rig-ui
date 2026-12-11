@@ -3,6 +3,7 @@ import { formatAgo, formatDuration, useNow } from '../../lib';
 import { PrChip, TrackerChip, useLinkConfig } from '../../links';
 import { filterTasks, useStore, type AppState } from '../../state';
 import { buildRows, csvFilename, csvOf, downloadCsv, TABLE_COLUMNS, type TaskRow } from './csv';
+import { queueTasks } from '../queue/model';
 import { deleteView, renameView, saveView, useViews, type SavedView } from './views';
 import './reports.css';
 
@@ -14,7 +15,10 @@ function useViewCounts(views: SavedView[]) {
   return useMemo(
     () =>
       new Map(
-        views.map((v) => [v.id, filterTasks(tasks.values(), v.filters, teams).length] as const),
+        views.map(
+          (v) =>
+            [v.id, queueTasks(filterTasks(tasks.values(), v.filters, teams), v).length] as const,
+        ),
       ),
     [views, tasks, teams],
   );
@@ -34,7 +38,14 @@ function useApplyView() {
       to: undefined,
     });
     setFlowMode(v.flowMode);
-    setPortalTab(v.portalTab);
+    if (v.queueMode)
+      useStore.setState({
+        portalTab: 'flow',
+        queueMode: v.queueMode,
+        groupSteps: v.groupSteps,
+        queueWorkflow: v.queueWorkflow,
+      });
+    else setPortalTab(v.portalTab);
   };
 }
 
@@ -44,7 +55,7 @@ function useExportView() {
   const config = useLinkConfig();
   return (v: SavedView) => {
     const now = new Date();
-    const list = filterTasks(tasks.values(), v.filters, teams);
+    const list = queueTasks(filterTasks(tasks.values(), v.filters, teams), v);
     const rows = buildRows(useStore.getState(), list, config, now);
     downloadCsv(csvFilename(now, v.name), csvOf(rows));
   };

@@ -4,6 +4,7 @@ import { MAX_AVATARS } from './constants';
 import { focusAttr, type Hover, type RowModel, type View } from './model';
 
 export interface RowProps {
+  readOnly?: boolean;
   row: RowModel;
   y: number;
   barHeight: number;
@@ -37,11 +38,16 @@ export function Row(p: RowProps) {
       data-primary={!view.flying && view.primary === row.name ? 'true' : undefined}
       data-selected={p.selected ? 'true' : undefined}
       data-pulse={p.pulse ? 'true' : undefined}
-      role="button"
-      tabIndex={0}
-      aria-label={`${row.name}, ${row.count} tasks`}
-      onClick={p.onSelect}
+      role={p.readOnly ? undefined : 'button'}
+      tabIndex={p.readOnly ? undefined : 0}
+      aria-label={
+        p.readOnly
+          ? `${row.name}, ${row.count} recorded arrivals`
+          : `${row.name}, ${row.count} tasks`
+      }
+      onClick={p.readOnly ? undefined : p.onSelect}
       onKeyDown={(e) => {
+        if (p.readOnly) return;
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
         p.onSelect();
@@ -90,7 +96,8 @@ export function Row(p: RowProps) {
         {of === undefined ? row.count : of}
         {of !== undefined && <tspan className="flow-of">{` of ${row.all}`}</tspan>}
       </text>
-      {!row.final &&
+      {!p.readOnly &&
+        !row.final &&
         (row.waitSeconds === null ? (
           <text className="flow-wait" x={barX + 236} y={y + 4.5}>
             –

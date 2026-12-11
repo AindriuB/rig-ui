@@ -1,10 +1,12 @@
+import { isQueueMode } from '../../state/store';
+import type { QueueSettings } from '../queue/model';
 import { useSyncExternalStore } from 'react';
 import type { Filters, FlowMode, PortalTab } from '../../state';
 
 export const VIEWS_KEY = 'rig-ui.views.v1';
 export const MAX_NAME = 60;
 
-export interface SavedView {
+export interface SavedView extends QueueSettings {
   id: string;
   name: string;
   filters: Pick<Filters, 'team' | 'repos' | 'developers' | 'states'>;
@@ -21,6 +23,9 @@ function isView(x: unknown): x is SavedView {
   const v = x as Record<string, unknown>;
   const f = v.filters as Record<string, unknown> | null | undefined;
   return (
+    (v.queueMode === undefined || isQueueMode(v.queueMode)) &&
+    (v.groupSteps === undefined || typeof v.groupSteps === 'boolean') &&
+    (v.queueWorkflow === undefined || typeof v.queueWorkflow === 'string') &&
     typeof v.id === 'string' &&
     typeof v.name === 'string' &&
     typeof v.createdAt === 'string' &&
@@ -123,7 +128,7 @@ const newId = () =>
 /** Returns an error message, or null when the view was saved. */
 export function saveView(
   name: string,
-  capture: Pick<SavedView, 'filters' | 'flowMode' | 'portalTab'>,
+  capture: Pick<SavedView, 'filters' | 'flowMode' | 'portalTab'> & QueueSettings,
 ): string | null {
   const err = nameError(name);
   if (err) return err;
@@ -136,6 +141,9 @@ export function saveView(
       developers: [...capture.filters.developers],
       states: [...capture.filters.states],
     },
+    queueMode: capture.queueMode,
+    queueWorkflow: capture.queueWorkflow,
+    groupSteps: capture.groupSteps,
     flowMode: capture.flowMode,
     portalTab: capture.portalTab,
     createdAt: new Date().toISOString(),

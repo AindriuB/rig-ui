@@ -273,9 +273,9 @@ export const summaryFixture: Summary = {
 
 export const taskDetailFixture: TaskDetail = { ...fl, findings: [], notes: [], children: [] };
 
-export const taskEventsPageFixture: TaskEventsPage = {
+export const taskEventsPageFixture = {
   items: [...fixLoopHistoryFixture],
   next: null,
-};
+} satisfies TaskEventsPage;
 
 export const meFixture: Me = { subject: 'ada', name: 'Ada' };

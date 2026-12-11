@@ -61,7 +61,7 @@ export function openCountByTeam(s: AppState): Map<string, number> {
 }
 
 export const since = (s: AppState, t: TaskSummary): string =>
-  s.stateSince.get(`${t.repo}/${t.id}`) ?? t.updated;
+  t.stateEnteredAt ?? s.stateSince.get(`${t.repo}/${t.id}`) ?? t.updated;
 
 /** Visible tasks in a state, longest wait first. */
 export function tasksInState(s: AppState, workflow: string, state: string): TaskSummary[] {

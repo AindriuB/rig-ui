@@ -16,6 +16,7 @@ export interface TaskSummary {
   slug: string;
   title: string;
   state: string;
+  stateEnteredAt?: string | null;
   previous: string | null;
   workflow: WorkflowRef;
   parent: string | null;
@@ -24,6 +25,8 @@ export interface TaskSummary {
   pr?: unknown;
   openFindings: number;
   openBlocking: number;
+  /** Optional prototype read. Absent on current HQ. */
+  attention?: unknown;
   rounds: number;
   developers: string[];
   created: string;
@@ -71,6 +74,8 @@ export type RigEvent =
   | (EventBase & { kind: 'external'; data: { ref: string } })
   | (EventBase & {
       kind:
+        | 'eval'
+        | 'claim'
         | 'created'
         | 'finding'
         | 'note'
@@ -98,7 +103,7 @@ export interface FeedPage {
 }
 
 export interface TaskEventsPage {
-  items: FeedItem[];
+  items: (RigEvent | FeedItem)[];
   next: string | null;
 }
 

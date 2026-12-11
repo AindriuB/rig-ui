@@ -6,6 +6,11 @@ export const ROW = 60;
 export const BH = 34;
 export const HEAD = 34;
 export const LANE = 22;
+// A return count is up to 38 units wide. Leave a gap between adjacent
+// badges and enough straight line for the arrowhead beside the spine.
+const RETURN_LANE = 44;
+const RETURN_INSET = 42;
+const RETURN_MARGIN = 26;
 export const BAR_W = 520;
 
 export interface BusState {
@@ -294,7 +299,7 @@ export function busLayout(input: BusInput, opts: BusOptions = {}): BusLayout {
   const nl = drafts.filter((d) => d.side === 'left').length;
   const nr = drafts.length - nl;
   const stubEdges = edges.filter((e) => e.from === '*');
-  const spineX = 22 + nl * LANE + 10;
+  const spineX = nl ? RETURN_MARGIN + (nl - 1) * RETURN_LANE + RETURN_INSET : 32;
   const barX = spineX + 16;
   const barR = barX + barW;
   const width = barR + 20 + nr * LANE + (stubEdges.length > 0 ? 150 : 24);
@@ -305,7 +310,7 @@ export function busLayout(input: BusInput, opts: BusOptions = {}): BusLayout {
     const down = row(e.to) > row(e.from);
     const twoWay = pairs.has(edgeId(e.to, e.from));
     const offset = twoWay ? (down ? 1 : -1) : 0;
-    const x = spineX + offset * 4;
+    const x = spineX + offset * 6;
     const path = `M${x} ${cy(e.from) + (down ? 10 : -10)} V${cy(e.to) + (down ? -11 : 11)}`;
     const id = edgeId(e.from, e.to);
     routes.set(id, path);
@@ -325,7 +330,7 @@ export function busLayout(input: BusInput, opts: BusOptions = {}): BusLayout {
 
   const buses: Bus[] = drafts.map((d) => {
     const left = d.side === 'left';
-    const x = left ? spineX - 16 - d.lane * LANE : barR + 20 + d.lane * LANE;
+    const x = left ? spineX - RETURN_INSET - d.lane * RETURN_LANE : barR + 20 + d.lane * LANE;
     const xEnd = left ? spineX - 10 : barR + 2;
     const xStart = left ? spineX - 9 : barR;
     const yd = cy(d.dest);

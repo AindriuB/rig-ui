@@ -1,0 +1,517 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { taskKey, type TaskKey, type TaskSummary } from '../../api/types';
+import { formatAgo, formatDuration, useNow } from '../../lib';
+import { PrChip, TrackerChip, type PrRef } from '../../links';
+import { formatRoute } from '../../shell/routes';
+import { refreshTasks, filterTasks, useStore, type AppState } from '../../state';
+import { useTheme } from '../../theme';
+import { Mark } from '../../ui';
+import { DetailItem } from '../inspector/DetailItem';
+import { byOrder, isTransition } from '../run/model';
+import { useRun } from '../run/useRun';
+import { Controls } from './Controls';
+import { groupsFor, queueTasks } from './model';
+import { TaskMap } from './TaskMap';
+import { assessment, enteredAt, evaluations, findingRank, recordedState } from './attention';
+import './queue.css';
+
+type Mode = NonNullable<AppState['queueMode']>;
+const countLabel = (n: number) =>
+  n === 1 ? '1 open blocking finding' : n + ' open blocking findings';
+
+function Context({ task: t }: { task: TaskSummary }) {
+  return (
+    <span className="queue-context">
+      {t.repo} / {t.id} · {t.workflow.name} v{t.workflow.version}
+    </span>
+  );
+}
+
+function Related({
+  task,
+  children,
+  onOpen,
+}: {
+  task: TaskSummary;
+  children: TaskSummary[];
+  onOpen: (key: TaskKey) => void;
+}) {
+  const filters = useStore((s) => s.filters);
+  const flowMode = useStore((s) => s.flowMode);
+  const queueMode = useStore((s) => s.queueMode);
+  const groupSteps = useStore((s) => s.groupSteps);
+  const queueWorkflow = useStore((s) => s.queueWorkflow);
+  const parent = useStore((s) =>
+    task.parent ? s.tasks.get(taskKey(task.repo, task.parent)) : undefined,
+  );
+  const [blocking, setBlocking] = useState(false);
+  const affected = children.filter((c) => c.openBlocking > 0);
+  const link = (key: TaskKey, label: string, meta?: string) => (
+    <a
+      key={key}
+      href={formatRoute({
+        filters,
+        flowMode,
+        queueMode,
+        groupSteps,
+        queueWorkflow,
+        portalTab: 'run',
+        runTask: key,
+      })}
+      onClick={(e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        onOpen(key);
+      }}
+    >
+      {label}
+      {meta && <span>{meta}</span>}
+    </a>
+  );
+  return (
+    <section className="queue-related">
+      {task.parent && (
+        <>
+          {link(taskKey(task.repo, task.parent), 'Parent · ' + (parent?.title || task.parent))}
+          {!task.external && parent?.external && (
+            <div>
+              <TrackerChip external={parent.external} /> · via parent task
+            </div>
+          )}
+        </>
+      )}
+      {children.length > 0 && (
+        <>
+          <h2>Child tasks ({children.length})</h2>
+          <button aria-pressed={blocking} onClick={() => setBlocking(!blocking)}>
+            {blocking
+              ? 'Show all child tasks'
+              : 'Show with blocking findings (' + affected.length + ')'}
+          </button>
+          {(blocking ? affected : children).map((c) =>
+            link(
+              taskKey(c.repo, c.id),
+              c.id + ' · ' + c.title,
+              c.state + ' · ' + countLabel(c.openBlocking),
+            ),
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Decision({ task, now }: { task: TaskSummary; now: Date }) {
+  const a = assessment(task);
+  if (!a) return null;
+  const wait = a.waitingSince ? (now.getTime() - Date.parse(a.waitingSince)) / 1000 : -1;
+  return (
+    <span className="queue-decision">
+      <strong className={a.status === 'blocked' ? 'queue-alert' : ''}>{a.reason}</strong>
+      {a.waitingOn && <span>Waiting on {a.waitingOn}</span>}
+      {wait >= 0 && <span>Waiting for {formatDuration(wait)}</span>}
+    </span>
+  );
+}
+
+function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }) {
+  const run = useRun(id);
+  const stored = useStore((s) => s.tasks.get(id));
+  const t = run?.detail ?? stored;
+  const transitions = run?.events.filter(isTransition).sort(byOrder).reverse() ?? [];
+  const now = useNow(60000);
+  const findings = run?.detail?.findings?.slice().sort((a, b) => findingRank(a) - findingRank(b));
+  const decision =
+    run?.detail && !run.detailFailed && (!stored || stored.state === run.detail.state)
+      ? assessment(run.detail)
+      : undefined;
+  const state = t ? recordedState(run?.detail?.task, t.state) : undefined;
+  const last = transitions[0];
+  const fallback =
+    t?.stateEnteredAt === undefined &&
+    last &&
+    last.v === 1 &&
+    last.data.to === t?.state &&
+    run?.detail &&
+    !run.loading &&
+    !run?.failedPage &&
+    !run?.truncated &&
+    !state?.incomplete &&
+    !run?.detailFailed &&
+    Date.parse(last.time) <= now.getTime()
+      ? last.time
+      : undefined;
+  const entry = t && (enteredAt(t, now) ?? fallback);
+  const claim = !run?.detailFailed && !state?.incomplete && state?.claim;
+  const checks = evaluations(run?.events.slice().sort(byOrder).reverse() ?? [], state?.evals);
+  const evidence =
+    decision?.evidenceEventId && checks.find((c) => c.eventId === decision.evidenceEventId);
+  const findingHeading = useRef<HTMLHeadingElement>(null);
+  const evidenceRow = useRef<HTMLLIElement>(null);
+  return (
+    <>
+      <h1 tabIndex={-1}>{t?.title ?? id}</h1>
+      {t && (
+        <>
+          <Context task={t} />
+          <section className="queue-summary">
+            <strong>{t.state}</strong>
+            {entry && <span> · Entered {formatAgo(entry, now)}</span>}
+            {decision && <Decision task={t} now={now} />}
+            {!decision &&
+              run?.detail &&
+              (stored?.attention !== undefined || t.attention !== undefined) && (
+                <p role="status">Current assessment unavailable.</p>
+              )}
+            {decision?.head && (
+              <p>
+                Branch head · <code>{decision.head}</code>
+              </p>
+            )}
+            {decision?.next && <p>Next step · {decision.next}</p>}
+            {claim && (
+              <p>
+                Claim recorded by {claim.actor} · {formatAgo(claim.since, now)}
+              </p>
+            )}
+            {state?.reason && <p>Recorded reason · {state.reason}</p>}
+            {state?.sha && (
+              <p>
+                Revision at entry · <code>{state.sha}</code>
+              </p>
+            )}
+            {state?.incomplete && (
+              <p role="status">HQ skipped some events. Recorded state may be incomplete.</p>
+            )}
+            {evidence && (
+              <button onClick={() => evidenceRow.current?.focus()}>
+                View {evidence.stage} evidence
+              </button>
+            )}
+            {decision?.evidenceEventId && !evidence && !run?.loading && (
+              <p>Referenced evaluation unavailable.</p>
+            )}
+            {stored && run?.detail && stored.openBlocking !== run.detail.openBlocking && (
+              <p role="status">
+                Finding count differs from the queue snapshot. Refresh the queue when you return.
+              </p>
+            )}
+            <p className={t.openBlocking ? 'queue-alert' : ''}>{countLabel(t.openBlocking)}</p>
+            {t.openBlocking > 0 && !decision?.waitingOn && <p>Next responsible person unknown.</p>}
+            {t.openBlocking > 0 && !!findings?.length && (
+              <button onClick={() => findingHeading.current?.focus()}>Review findings</button>
+            )}
+            {t.developers.length > 0 && <p>Contributors · {t.developers.join(', ')}</p>}
+            <TrackerChip external={t.external} /> <PrChip repo={t.repo} pr={t.pr as PrRef} />
+          </section>
+          <TaskMap
+            task={t}
+            transitions={transitions.map((e) => e.data)}
+            partial={!run || run.loading || run.failedPage || run.truncated}
+          />
+        </>
+      )}
+      {checks.length > 0 && (
+        <section>
+          <h2>Recorded evaluations</h2>
+          <p className="queue-context">
+            Verdicts apply to the revisions shown. Current gate eligibility is unknown.
+          </p>
+          <ul className="queue-findings">
+            {checks.map((c) => (
+              <li
+                className="insp-item"
+                key={c.id}
+                tabIndex={-1}
+                ref={c === evidence ? evidenceRow : undefined}
+              >
+                <strong>
+                  {c.stage} · {c.verdict}
+                </strong>{' '}
+                on <code>{c.sha}</code>
+                <span className="insp-meta">
+                  {c.actor} · {new Date(c.time).toLocaleString()}
+                </span>
+                {c.evidence.map((ref, i) => (
+                  <code className="queue-reference" key={i}>
+                    {ref}
+                  </code>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <h2 ref={findingHeading} tabIndex={-1}>
+        Findings
+      </h2>
+      {run?.detailFailed ? (
+        <p role="alert">Couldn’t refresh task details. Findings may be unavailable.</p>
+      ) : !run?.detail ? (
+        <p role="status">Loading findings…</p>
+      ) : null}
+      {findings?.length ? (
+        <ul className="queue-findings">
+          {findings.map((item, i) => (
+            <DetailItem key={i} item={item} field="summary" />
+          ))}
+        </ul>
+      ) : (
+        run?.detail && (
+          <p>
+            {run.detail.openFindings || run.detail.openBlocking || !findings
+              ? 'Finding details unavailable.'
+              : 'No findings recorded.'}
+          </p>
+        )
+      )}
+      {t && <Related task={t} children={run?.detail?.children ?? []} onOpen={onOpen} />}
+      <h2>Recorded transitions</h2>
+      {t && transitions[0] && transitions[0].data.to !== t.state && (
+        <p role="status">The latest recorded transition differs from the task state.</p>
+      )}
+      {run?.failedPage && <p role="alert">History unavailable or incomplete.</p>}
+      {run?.truncated && <p>History limited to 5,000 events.</p>}
+      {!run || run.loading ? (
+        <p role="status">Loading history…</p>
+      ) : (
+        !run.failedPage && !transitions.length && <p>No recorded transitions.</p>
+      )}
+      <ol className="queue-history">
+        {transitions.map((event, i) => (
+          <li key={event.id}>
+            <strong>
+              {event.data.from} → {event.data.to}
+            </strong>
+            <div>
+              {event.actor} ·{' '}
+              <time dateTime={event.time}>{new Date(event.time).toLocaleString()}</time>
+            </div>
+            {event.data.reason && <p>{event.data.reason}</p>}
+            {event.data.sha && <code>{event.data.sha}</code>}
+            {transitions[i + 1] && transitions[i + 1]?.data.to !== event.data.from && (
+              <p>Gap in recorded history</p>
+            )}
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+function List({
+  mode,
+  onOpen,
+  expanded,
+  onExpand,
+}: {
+  mode: Mode;
+  onOpen: (id: TaskKey) => void;
+  expanded: boolean;
+  onExpand: (value: boolean) => void;
+}) {
+  const tasks = useStore((s) => s.tasks);
+  const filters = useStore((s) => s.filters);
+  const teams = useStore((s) => s.teams);
+  const flowMode = useStore((s) => s.flowMode);
+  const loaded = useStore((s) => s.tasksLoadedAt);
+  const truncated = useStore((s) => s.tasksTruncated);
+  const queueWorkflow = useStore((s) => s.queueWorkflow);
+  const groupSteps = useStore((s) => s.groupSteps);
+  const now = useNow(60000);
+  const all = queueTasks(filterTasks(tasks.values(), filters, teams), { queueWorkflow });
+  const affected = all.filter((t) => t.openBlocking > 0);
+  const rows = queueTasks(all, { queueMode: mode });
+  const assessedMode = mode === 'attention' || mode === 'mine' || mode === 'blocked';
+  const enhanced = assessedMode || [...tasks.values()].some((t) => t.attention !== undefined);
+  const unknown = enhanced ? all.filter((t) => !assessment(t)).length : 0;
+  const scoped =
+    queueWorkflow ||
+    filters.team ||
+    filters.repos.length ||
+    filters.states.length ||
+    filters.developers.length;
+  const choose = (queueMode: Mode) => useStore.setState({ queueMode });
+  return (
+    <>
+      <h1 tabIndex={-1}>Task queue</h1>
+      <p className="queue-context">
+        Counts loaded ·{' '}
+        {new Date(loaded).toLocaleString(undefined, {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })}
+      </p>
+      {truncated && <p role="status">Partial results. More tasks exist beyond the loaded pages.</p>}
+      <Controls expanded={expanded} onExpand={onExpand} />
+      {unknown > 0 && (
+        <p role="status">
+          Assessment unavailable for {unknown} of {all.length} tasks. Counts for attention,
+          assignments and blockers include confirmed assessments only.
+        </p>
+      )}
+      <div className="queue-switch">
+        {enhanced &&
+          (['attention', 'mine', 'blocked'] as const).map((key) => (
+            <button key={key} aria-pressed={mode === key} onClick={() => choose(key)}>
+              {{ attention: 'Needs attention', mine: 'Waiting on me', blocked: 'Blocked' }[key]} (
+              {queueTasks(all, { queueMode: key }).length})
+            </button>
+          ))}
+        <button aria-pressed={mode === 'blocking'} onClick={() => choose('blocking')}>
+          Blocking findings ({affected.length})
+        </button>
+        <button aria-pressed={mode === 'all'} onClick={() => choose('all')}>
+          All tasks ({all.length})
+        </button>
+      </div>
+      {!rows.length && (
+        <section className="queue-summary" role="status">
+          {all.length ? (
+            <>
+              {assessedMode
+                ? unknown
+                  ? 'No confirmed matches. Some assessments are unavailable.'
+                  : 'No matching assessments in the loaded tasks.'
+                : 'No open blocking findings in the loaded tasks.'}{' '}
+              <button onClick={() => choose('all')}>View all tasks</button>
+            </>
+          ) : scoped ? (
+            'No loaded tasks match these filters.'
+          ) : (
+            'No tasks loaded.'
+          )}
+        </section>
+      )}
+      {groupsFor(rows, groupSteps).map(({ title, items }) => (
+        <section key={title}>
+          {title && (
+            <h2 className="queue-group">
+              {title} ({items.length})
+            </h2>
+          )}
+          <ul className="queue-list">
+            {items.map((t) => {
+              const id = taskKey(t.repo, t.id);
+              const entry = enteredAt(t, now);
+              return (
+                <li key={id}>
+                  <a
+                    data-task={id}
+                    href={formatRoute({
+                      portalTab: 'run',
+                      runTask: id,
+                      filters,
+                      flowMode,
+                      queueMode: mode,
+                      groupSteps,
+                      queueWorkflow,
+                    })}
+                    onClick={(e) => {
+                      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.button !== 0)
+                        return;
+                      e.preventDefault();
+                      onOpen(id);
+                    }}
+                  >
+                    <span>
+                      <Context task={t} />
+                      <strong>{t.title}</strong>
+                    </span>
+                    <span>
+                      {t.state}
+                      <Decision task={t} now={now} />
+                      {enhanced && !assessment(t) && <small>Assessment unavailable</small>}
+                    </span>
+                    <span className={t.openBlocking ? 'queue-alert' : ''}>
+                      {countLabel(t.openBlocking)}
+                      <small>
+                        {entry ? 'Entered' : 'Updated'} {formatAgo(entry ?? t.updated, now)}
+                      </small>
+                    </span>
+                    <span aria-hidden="true">›</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}
+
+export function Queue({ mode }: { mode: Mode }) {
+  useTheme();
+  const id = useStore((s) => (s.portalTab === 'run' ? s.runTask : null));
+  const status = useStore((s) => s.streamStatus);
+  const [refresh, setRefresh] = useState<'idle' | 'pending' | 'failed'>('idle');
+  const [expanded, setExpanded] = useState(false);
+  const [revision, retry] = useState(0);
+  const main = useRef<HTMLElement>(null);
+  const origin = useRef<{ id: TaskKey; scroll: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = main.current!;
+    const previous = origin.current;
+    const row =
+      !id && previous
+        ? Array.from(el.querySelectorAll<HTMLAnchorElement>('a[data-task]')).find(
+            (a) => a.dataset.task === previous.id,
+          )
+        : null;
+    el.scrollTop = row && previous ? previous.scroll : 0;
+    (row || el.querySelector('h1'))?.focus({ preventScroll: true });
+    row?.scrollIntoView?.({ block: 'nearest' });
+  }, [id]);
+  const reload = async () => {
+    if (id) {
+      retry((n) => n + 1);
+      return;
+    }
+    setRefresh('pending');
+    setRefresh((await refreshTasks()) ? 'idle' : 'failed');
+  };
+  const open = (key: TaskKey) => {
+    if (key === id) return;
+    const depth = id ? (window.history.state?.queueDepth ?? 0) + 1 : 1;
+    if (!id) origin.current = { id: key, scroll: main.current!.scrollTop };
+    useStore.getState().openRun(key);
+    window.history.replaceState({ queueDepth: depth }, '');
+  };
+  const back = () => {
+    if (origin.current && window.history.state?.queueDepth)
+      window.history.go(-window.history.state.queueDepth);
+    else useStore.setState({ portalTab: 'flow', runTask: null });
+  };
+  return (
+    <main className="queue" ref={main}>
+      <div className="queue-wrap">
+        <nav>
+          <Mark />
+          {id ? (
+            <button onClick={back}>← Task queue</button>
+          ) : (
+            <button onClick={() => useStore.setState({ queueMode: undefined, portalTab: 'flow' })}>
+              ← Dashboard
+            </button>
+          )}
+          <button disabled={!id && refresh === 'pending'} onClick={() => void reload()}>
+            {!id && refresh === 'pending' ? 'Refreshing…' : 'Refresh'}
+          </button>
+        </nav>
+        {!id && refresh === 'failed' && (
+          <p role="alert">Couldn’t refresh the queue. Showing the previous snapshot.</p>
+        )}
+        {status !== 'live' && <p role="status">Stream {status} · Data may be out of date.</p>}
+        {id && <Details key={id + ':' + revision} id={id} onOpen={open} />}
+        {!id && (
+          <div>
+            <List mode={mode} onOpen={open} expanded={expanded} onExpand={setExpanded} />
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}

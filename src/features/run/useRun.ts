@@ -17,6 +17,7 @@ export interface RunData {
   events: RigEvent[];
   detail: TaskDetail | null;
   loading: boolean;
+  detailFailed: boolean;
   /** The load stopped at the event cap with more pages left. */
   truncated: boolean;
   /** A history page failed to load. */
@@ -66,6 +67,7 @@ export function useRun(key: TaskKey | null): RunData | null {
       events: [],
       detail: null,
       loading: true,
+      detailFailed: false,
       truncated: false,
       failedPage: false,
     });
@@ -81,13 +83,17 @@ export function useRun(key: TaskKey | null): RunData | null {
       return true;
     };
 
+    let request = 0;
     const refreshDetail = (): void => {
+      const current = ++request;
       api
         .getTask(id, repo)
         .then((detail) => {
-          if (!stale) update((d) => ({ ...d, detail }));
+          if (!stale && current === request) update((d) => ({ ...d, detail, detailFailed: false }));
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!stale && current === request) update((d) => ({ ...d, detailFailed: true }));
+        });
     };
 
     const upgradeThin = (): void => {
@@ -100,7 +106,25 @@ export function useRun(key: TaskKey | null): RunData | null {
       if (changed) publish();
     };
     const unsubscribeStore = useStore.subscribe((s, prev) => {
-      if (s.events !== prev.events) upgradeThin();
+      if (s.events === prev.events) return;
+      upgradeThin();
+      // Events are prepended, sometimes in batches during replay. Only merge
+      // new evaluations and claim changes for this task, with one detail refresh per batch.
+      let changed = false;
+      for (const row of s.events) {
+        if (row === prev.events[0]) break;
+        if (
+          row.item.repo !== repo ||
+          row.item.task !== id ||
+          (row.event.kind !== 'eval' && row.event.kind !== 'claim')
+        )
+          continue;
+        if (put(row.event, false)) changed = true;
+      }
+      if (changed) {
+        publish();
+        refreshDetail();
+      }
     });
 
     const unsubscribe = transitions$.subscribe((t) => {
