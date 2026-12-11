@@ -60,7 +60,17 @@ export interface TransitionEmit {
   eventId: string;
 }
 
+export const queueModes = ['blocking', 'all', 'attention', 'mine', 'blocked'] as const;
+export type QueueMode = (typeof queueModes)[number];
+export const isQueueMode = (value: unknown): value is QueueMode =>
+  queueModes.some((m) => m === value);
+
 export interface AppState {
+  groupSteps?: boolean;
+  queueWorkflow?: string;
+  queueMode?: QueueMode;
+  tasksLoadedAt: number;
+  tasksTruncated: boolean;
   // data
   tasks: Map<TaskKey, TaskSummary>;
   stateSince: Map<TaskKey, string>;
@@ -127,6 +137,8 @@ const defaultMetricsQuery = (): MetricsQuery => {
 };
 
 const initialData = () => ({
+  tasksLoadedAt: 0,
+  tasksTruncated: false,
   tasks: new Map<TaskKey, TaskSummary>(),
   stateSince: new Map<TaskKey, string>(),
   developers: [] as Developer[],
@@ -147,6 +159,9 @@ const initialData = () => ({
 });
 
 const initialView = () => ({
+  queueWorkflow: undefined,
+  groupSteps: undefined,
+  queueMode: undefined,
   filters: emptyFilters(),
   selection: { kind: 'none' } as Selection,
   focus: { kind: 'none' } as Focus,

@@ -23,7 +23,7 @@ import {
   type TransitionEmit,
 } from '../../state';
 import { stateColour, usePrefersReducedMotion, useTheme } from '../../theme';
-import { busLayout, toBusInput } from './bus';
+import { BAR_W, busLayout, toBusInput } from './bus';
 import { Gaps, BusLines, Markers, SpineEdges, Stubs, Taps } from './graph/Edges';
 import { fit } from './graph/fit';
 import { Legend } from './graph/Legend';
@@ -38,7 +38,21 @@ import './flow.css';
 
 const NONE = { kind: 'none' } as const;
 
-export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
+export function FlowGraph({
+  graph,
+  now,
+  trail,
+}: {
+  graph: WorkflowGraph;
+  now: Date;
+  trail?: {
+    step: string;
+    states: Set<string>;
+    entries: Map<string, number>;
+    edges: Map<string, number>;
+  };
+}) {
+  const currentStep = trail?.step;
   const { theme } = useTheme();
   const reduced = usePrefersReducedMotion();
   const reducedRef = useRef(reduced);
@@ -75,7 +89,7 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
   );
 
   const input = useMemo(() => toBusInput(graph), [graph]);
-  const natural = useMemo(() => busLayout(input), [input]);
+  const baseLayout = useMemo(() => busLayout(input), [input]);
   const canvasRef = useRef<HTMLDivElement>(null);
   const legendRef = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ width: 0, height: 0 });
@@ -98,9 +112,14 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
     ro.observe(canvas);
     return () => ro.disconnect();
   }, []);
+  // The task map has only a state and arrival count. Give spare width to
+  // the routes before scaling the whole map down, including the text.
+  const routeWidth = baseLayout.width - BAR_W;
+  const barWidth =
+    currentStep === undefined ? BAR_W : Math.max(224, Math.min(360, room.width - routeWidth));
   const fitted = useMemo(
-    () => fit({ ...room, rows: natural.rows.length, layoutWidth: natural.width }),
-    [room, natural],
+    () => fit({ ...room, rows: baseLayout.rows.length, layoutWidth: routeWidth + barWidth }),
+    [room, baseLayout, routeWidth, barWidth],
   );
   const [zoom, dispatchZoom] = useReducer(zoomReducer, { mode: 'auto' });
   const { rowPitch, barHeight, scale } = resolveZoom(zoom, fitted);
@@ -138,10 +157,10 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
     const over =
       canvas.scrollWidth > canvas.clientWidth + 1 || canvas.scrollHeight > canvas.clientHeight + 1;
     setPannable((cur) => (cur === over ? cur : over));
-  }, [rowPitch, barHeight, scale, box, natural]);
+  }, [rowPitch, barHeight, scale, box, baseLayout, barWidth]);
   const layout = useMemo(
-    () => busLayout(input, { rowPitch, barHeight }),
-    [input, rowPitch, barHeight],
+    () => busLayout(input, { rowPitch, barHeight, barWidth }),
+    [input, rowPitch, barHeight, barWidth],
   );
   const routeOf = layout.routes;
 
@@ -152,8 +171,11 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
   });
   const live = liveCounts.workflow === graph.name ? liveCounts.counts : null;
   const count = useCallback(
-    (from: string, to: string, base: number) => base + (live?.get(focusEdgeId(from, to)) ?? 0),
-    [live],
+    (from: string, to: string, base: number) =>
+      trail
+        ? (trail.edges.get(focusEdgeId(from, to)) ?? 0)
+        : base + (live?.get(focusEdgeId(from, to)) ?? 0),
+    [live, trail],
   );
 
   const [flights, setFlights] = useState<Flight[]>([]);
@@ -173,6 +195,7 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
   const nodeNames = useMemo(() => new Set(graph.states.map((s) => s.name)), [graph]);
 
   useEffect(() => {
+    if (currentStep !== undefined) return;
     const arrive = (to: string, task: string, eventId: string) => {
       land(eventId);
       const id = nextId.current++;
@@ -219,7 +242,7 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
       }, TOKEN_MS);
     };
     return transitions$.subscribe(onTransition);
-  }, [graph, nodeNames, routeOf, land, later]);
+  }, [graph, nodeNames, routeOf, land, later, currentStep]);
   useEffect(() => {
     const set = timers.current;
     return () => {
@@ -230,6 +253,24 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
 
   const order = useMemo(() => orderStates(graph), [graph]);
   const rows = useMemo<Map<string, RowModel>>(() => {
+    if (trail) {
+      return new Map(
+        graph.states.map((s) => [
+          s.name,
+          {
+            name: s.name,
+            final: s.final,
+            start: graph.initial === s.name,
+            count: trail.entries.get(s.name) ?? 0,
+            all: trail.entries.get(s.name) ?? 0,
+            waitSeconds: null,
+            oldestId: null,
+            owners: [],
+            longest: false,
+          },
+        ]),
+      );
+    }
     const snapshot = { tasks, stateSince, lastActor, filters, teams } as AppState;
     const inWorkflow = [...tasks.values()].filter((t) => t.workflow.name === graph.name);
     const visible = filterTasks(tasks.values(), filters, teams).filter(
@@ -269,10 +310,24 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
     }
     if (slow) out.get(slow.name)!.longest = true;
     return out;
-  }, [tasks, stateSince, lastActor, filters, teams, graph, order, layout, now]);
+  }, [tasks, stateSince, lastActor, filters, teams, graph, order, layout, now, trail]);
 
   // While a token flies, only its rows and route stay lit; otherwise the shared focus decides.
   const view = useMemo<View>(() => {
+    if (trail) {
+      const { states, edges } = trail;
+      return {
+        active: true,
+        row: (s) => states.has(s),
+        edge: (id) => edges.has(id),
+        stub: (to) => edges.has(focusEdgeId('*', to)),
+        counts: null,
+        avatars: false,
+        developers: new Set<string>(),
+        primary: trail.step,
+        flying: false,
+      };
+    }
     if (flights.length > 0) {
       const froms = new Set(flights.map((f) => f.from));
       const tos = new Set(flights.map((f) => f.to));
@@ -301,7 +356,7 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
       primary: lit.primary,
       flying: false,
     };
-  }, [flights, lit, focus]);
+  }, [flights, lit, focus, trail]);
 
   // ctrl/cmd+wheel (and trackpad pinch) zooms about the cursor; it needs a non-passive listener.
   useEffect(() => {
@@ -404,15 +459,22 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
     outs.set(f.from, (outs.get(f.from) ?? 0) + 1);
     ins.set(f.to, (ins.get(f.to) ?? 0) + 1);
   }
-  const hasAction = layout.rows.some((r) => r.action !== undefined);
+  const hasAction = currentStep === undefined && layout.rows.some((r) => r.action !== undefined);
   const { barX, barR, spineX } = layout;
-  const edgeProps = { layout, view, count, hover, prefix };
+  const edgeProps = {
+    layout,
+    view,
+    count,
+    hover: currentStep === undefined ? hover : () => ({}),
+    prefix,
+  };
   const heads: [string, number, 'start' | 'end'][] = [
     ['State', barX + 14, 'start'],
     ['Tasks here', barX + 168, 'start'],
     ['Oldest has waited', barX + 236, 'start'],
     ['Holding tasks', barX + 372, 'start'],
   ];
+  if (currentStep !== undefined) heads.splice(1, 3, ['Arrivals', barX + 168, 'start']);
   if (hasAction) heads.push(['Next step', barR - 12, 'end']);
 
   return (
@@ -476,9 +538,11 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
                 spineX={spineX}
                 colour={stateColour(r.state, theme)}
                 selected={
-                  selection.kind === 'state' &&
-                  selection.workflow === graph.name &&
-                  selection.state === r.state
+                  currentStep !== undefined
+                    ? currentStep === r.state
+                    : selection.kind === 'state' &&
+                      selection.workflow === graph.name &&
+                      selection.state === r.state
                 }
                 view={view}
                 pulse={pulse[r.state] !== undefined}
@@ -486,7 +550,8 @@ export function FlowGraph({ graph, now }: { graph: WorkflowGraph; now: Date }) {
                 out={outs.get(r.state) ?? 0}
                 into={ins.get(r.state) ?? 0}
                 hasAction={hasAction}
-                hover={hover}
+                readOnly={currentStep !== undefined}
+                hover={edgeProps.hover}
                 onSelect={() =>
                   setSelection({ kind: 'state', workflow: graph.name, state: r.state })
                 }

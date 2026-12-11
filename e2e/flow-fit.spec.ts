@@ -182,3 +182,32 @@ test('AC16 kit-loop at 1280x800 settles on the scale floor', async ({ signedIn: 
   await expect.poll(() => scaleAt(page)).toBe(0.75);
   expect(await pitchAt(page)).toBe(MIN_PITCH);
 });
+
+test('overlapping returns have separate counts clear of the main path', async ({
+  signedIn: page,
+}) => {
+  const graph = chainWorkflow(6);
+  graph.initial = 's00';
+  graph.edges.push(
+    { from: 's04', to: 's01', count: 1234 },
+    { from: 's04', to: 's02', count: 12 },
+    { from: 's05', to: 's03', count: 2 },
+  );
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await routeWorkflows(page, [graph]);
+  await page.getByTestId('flow-node-s04').hover();
+  const badges = page.locator('[data-testid^="flow-buscount-s04->"] rect');
+  await expect(badges).toHaveCount(2);
+  const [outer, inner] = await badges.evaluateAll((nodes) =>
+    nodes.map((el) => el.getBoundingClientRect().toJSON()).sort((a, b) => a.left - b.left),
+  );
+  const spine = await page.getByTestId('flow-edge-s03-s04').boundingBox();
+  const bounds = await canvas(page).boundingBox();
+  expect(outer.left).toBeGreaterThan(bounds!.x);
+  expect(outer.right).toBeLessThan(inner.left);
+  expect(inner.right).toBeLessThan(spine!.x);
+  const arrow = page.getByTestId('flow-bus-s02').locator('path').first();
+  expect(
+    await arrow.evaluate((el) => (el as SVGPathElement).getTotalLength()),
+  ).toBeGreaterThanOrEqual(30);
+});

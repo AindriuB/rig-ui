@@ -2,6 +2,7 @@ import { api, ApiError } from '../api/client';
 import type { TaskKey, TaskSummary } from '../api/types';
 import {
   abandonBuffer,
+  beginSnapshot,
   bufferLength,
   closeStream,
   drain,
@@ -16,7 +17,7 @@ export const TASK_CAP = 5000;
 
 let run = 0;
 
-async function loadTasks(marks: Map<TaskKey, number>): Promise<TaskSummary[]> {
+async function loadTasks(marks: Map<TaskKey, number>) {
   const all: TaskSummary[] = [];
   let cursor: string | undefined;
   do {
@@ -26,7 +27,26 @@ async function loadTasks(marks: Map<TaskKey, number>): Promise<TaskSummary[]> {
     all.push(...page.items);
     cursor = page.next ?? undefined;
   } while (cursor && all.length < TASK_CAP);
-  return all;
+  return { items: all, truncated: Boolean(cursor) };
+}
+
+/** Refresh only task pages. Keep the stream, pause setting and event log intact. */
+export async function refreshTasks(): Promise<boolean> {
+  if (!beginSnapshot()) return false;
+  const token = ++run;
+  const marks = new Map<TaskKey, number>();
+  let page;
+  try {
+    page = await loadTasks(marks);
+  } catch {
+    if (token === run) drain({ tasks: useStore.getState().tasks }, new Map());
+    return false;
+  }
+  if (token !== run) return false;
+  const tasks = new Map<TaskKey, TaskSummary>();
+  for (const t of page.items) tasks.set(`${t.repo}/${t.id}`, t);
+  drain({ tasks, tasksLoadedAt: Date.now(), tasksTruncated: page.truncated }, marks);
+  return true;
 }
 
 const version = (h: { version?: string } | undefined) =>
@@ -77,7 +97,7 @@ async function load(token: number): Promise<void> {
   }
 
   const taskMap = new Map<TaskKey, TaskSummary>();
-  for (const t of tasks.value) taskMap.set(`${t.repo}/${t.id}`, t);
+  for (const t of tasks.value.items) taskMap.set(`${t.repo}/${t.id}`, t);
 
   const lastEventAt = new Map(useStore.getState().lastEventAt);
   for (const d of developers.value.items) {
@@ -91,6 +111,8 @@ async function load(token: number): Promise<void> {
   drain(
     {
       tasks: taskMap,
+      tasksLoadedAt: Date.now(),
+      tasksTruncated: tasks.value.truncated,
       developers: developers.value.items,
       teams: teams.value.items,
       repos: repos.value.items,

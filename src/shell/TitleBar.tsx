@@ -18,6 +18,12 @@ export function TitleBar({ onResetLayout }: { onResetLayout: () => void }) {
   return (
     <header className="shell-title">
       <Mark />
+      <button
+        className="shell-queue"
+        onClick={() => useStore.setState({ queueMode: 'blocking', portalTab: 'flow' })}
+      >
+        Queue
+      </button>
       <div className="shell-crumb">
         realm <b>homelab</b> / <b>{scopeLabel(filters)}</b>
       </div>

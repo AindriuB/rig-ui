@@ -3,6 +3,9 @@ import { useStore } from '../state';
 import { formatRoute, parseRoute, routePath, type RouteState } from './routes';
 
 const pick = (s: RouteState): RouteState => ({
+  queueMode: s.queueMode,
+  queueWorkflow: s.queueWorkflow,
+  groupSteps: s.groupSteps,
   portalTab: s.portalTab,
   runTask: s.runTask,
   flowMode: s.flowMode,
@@ -12,6 +15,11 @@ const pick = (s: RouteState): RouteState => ({
 function apply(url: string): void {
   const r = parseRoute(url);
   const st = useStore.getState();
+  useStore.setState({
+    queueMode: r.queueMode,
+    queueWorkflow: r.queueWorkflow,
+    groupSteps: r.groupSteps,
+  });
   st.setFilters({
     team: r.filters.team,
     repos: r.filters.repos,
