@@ -90,3 +90,120 @@ test('overlapping counts link to the exact workflow version and queue', async ({
   await expect(page.getByText('1 of 1 tasks')).toBeVisible();
   await expect(page.locator('.overview-group')).toHaveCount(1);
 });
+
+test('later page refreshes its review tip even when reordering is deferred', async ({
+  signedIn: page,
+}) => {
+  const start = Date.now();
+  const revision = 'a'.repeat(40);
+  let step = 0;
+  const first = Array.from({ length: 40 }, (_, i) => ({ ...task, id: 'row' + i }));
+  await page.route('**/api/v1/overview?*', (r) => {
+    const more = new URL(r.request().url()).searchParams.has('cursor');
+    const review = {
+      ...task,
+      id: 'later',
+      attention: {
+        v: 1,
+        state: task.state,
+        status: 'waiting',
+        waitingOn: 'sam',
+        waitingOnViewer: true,
+        waitingSince: new Date(start - 60000).toISOString(),
+        reason: 'Review requested',
+        reviewRevision: revision,
+        head: step === 1 ? 'b'.repeat(40) : revision,
+        headObservedAt: new Date(start - 1000 + step).toISOString(),
+        headExpiresAt: new Date(start + 80000).toISOString(),
+        freshness: step === 1 ? 'stale' : 'current',
+      },
+    };
+    return r.fulfill({
+      json: {
+        ...snapshot,
+        revision: step === 2 ? 'two' : 'one',
+        items: more ? [review] : first,
+        next: more ? null : 'more',
+      },
+    });
+  });
+  await page.goto('/overview?queue=all');
+  await page.getByRole('button', { name: 'Load more' }).click();
+  const last = page.locator('.queue-list a').last();
+  await expect(last).toBeFocused();
+  await expect(last).toContainText('matches branch tip');
+  step = 1;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(last).toContainText('Branch changed');
+  step = 2;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.getByText(/Results have changed/)).toBeVisible();
+  await expect(last).toContainText('matches branch tip');
+  await expect(last).toBeFocused();
+});
+
+test('workflow shortcut outside the first page follows resolution and reloads history', async ({
+  signedIn: page,
+}) => {
+  let resolved = false;
+  const outside = {
+    ...task,
+    id: 'outside',
+    title: 'Later workflow',
+    guidance: {
+      state: task.state,
+      who: 'agent',
+      partial: false,
+      action: 'review',
+      expiresAt: new Date(Date.now() + 89000).toISOString(),
+      blockers: [],
+    },
+  };
+  await page.route('**/api/v1/overview?*', (r) =>
+    r.fulfill({ json: { ...snapshot, groups: [{ ...group, firstId: outside.id }] } }),
+  );
+  await page.route('**/api/v1/tasks/outside?*', (r) =>
+    r.fulfill({
+      json: {
+        ...outside,
+        guidance: {
+          ...outside.guidance,
+          blockers: resolved ? [] : [{ to: 'done', reason: 'Missing checks', next: 'Run tests' }],
+        },
+      },
+    }),
+  );
+  await page.route('**/api/v1/tasks/outside/events?*', (r) =>
+    r.fulfill({
+      json: {
+        items: resolved
+          ? [
+              {
+                v: 1,
+                id: 'event',
+                kind: 'eval',
+                time: snapshot.asOf,
+                seq: 1,
+                actor: 'tester',
+                data: {
+                  id: 'result',
+                  stage: 'Checks',
+                  verdict: 'pass',
+                  sha: 'rev',
+                  evidence: ['results.txt'],
+                },
+              },
+            ]
+          : [],
+        next: null,
+      },
+    }),
+  );
+  await page.goto('/overview');
+  await page.getByRole('link', { name: /Open first task/ }).click();
+  await expect(page.getByText('Run tests')).toBeVisible();
+  resolved = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.getByText(/No longer needs attention/)).toBeVisible();
+  await expect(page.getByText('results.txt')).toBeVisible();
+});

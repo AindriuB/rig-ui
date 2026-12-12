@@ -278,6 +278,11 @@ function ingest(
   applyTransition(d, key, frame, emits);
 }
 
+// Unlike object identity, this token survives a concurrent observation
+// refresh or note. A new review change or transition supersedes it.
+const reviewRead = Symbol('reviewRead');
+type PendingSummary = TaskSummary & { [reviewRead]?: symbol };
+
 function applyTransition(d: Draft, key: TaskKey, frame: Frame, emits: TransitionEmit[]): void {
   const { item, cursor } = frame;
   const { event } = item;
@@ -295,13 +300,17 @@ function applyTransition(d: Draft, key: TaskKey, frame: Frame, emits: Transition
     task.attention !== null &&
     'reviewRevision' in task.attention;
   if (isReviewChange(event) || (event.kind === 'eval' && (review || task.attention === null))) {
-    const invalidated = { ...task, attention: null };
+    const token = Symbol();
+    const invalidated = { ...task, attention: null, [reviewRead]: token };
     d.tasks.set(key, invalidated);
     void api.getTask(task.id, task.repo).then(
       (detail) => {
         const s = useStore.getState();
-        if (s.tasks.get(key) !== invalidated || detail.state !== task.state) return;
-        useStore.setState({ tasks: new Map(s.tasks).set(key, pickSummary(detail)) });
+        const current = s.tasks.get(key) as PendingSummary | undefined;
+        if (current?.[reviewRead] !== token || detail.state !== current.state) return;
+        const next = { ...current, attention: detail.attention };
+        delete next[reviewRead];
+        useStore.setState({ tasks: new Map(s.tasks).set(key, next) });
       },
       () => {
         /* keep unavailable until refresh */
@@ -316,8 +325,10 @@ function applyTransition(d: Draft, key: TaskKey, frame: Frame, emits: Transition
     return;
   }
   const { from, to } = event.data;
+  const transitioned: PendingSummary = { ...snapshot };
+  delete transitioned[reviewRead];
   d.tasks.set(key, {
-    ...snapshot,
+    ...transitioned,
     state: to,
     previous: from,
     stateEnteredAt: event.time,

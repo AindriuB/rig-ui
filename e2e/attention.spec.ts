@@ -255,10 +255,15 @@ test('revision-specific requests update the viewer queue and clear on cancellati
     ],
   };
   let active = false;
+  let release!: () => void;
+  const stalled = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   await page.route('**/api/v1/tasks?*', (r) => r.fulfill({ json: { items: [t], next: null } }));
-  await page.route('**/api/v1/tasks/' + t.id + '?*', (r) =>
-    r.fulfill({ json: active ? { ...t, attention: review } : t }),
-  );
+  await page.route('**/api/v1/tasks/' + t.id + '?*', async (r) => {
+    if (!active) await stalled;
+    await r.fulfill({ json: active ? { ...t, attention: review } : t });
+  });
   await page.route('**/api/v1/tasks/' + t.id + '/events?*', (r) =>
     r.fulfill({ json: { items: [check], next: null } }),
   );
@@ -294,7 +299,11 @@ test('revision-specific requests update the viewer queue and clear on cancellati
   await expect(page.getByText(/Branch head/)).toHaveCount(0);
   active = false;
   await change('', 1002);
-  await expect(page.getByText('Review requested')).toHaveCount(0);
+  try {
+    await expect(page.getByText('Review requested')).toHaveCount(0);
+  } finally {
+    release();
+  }
   await page.goBack();
   await expect(page.getByRole('button', { name: 'Waiting on me (0)' })).toBeVisible();
   await expect(page.locator('a[data-task]')).toHaveCount(0);

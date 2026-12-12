@@ -46,6 +46,7 @@ export function Overview() {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const [changed, setChanged] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [id, setId] = useState(taskFromURL);
   const main = useRef<HTMLElement>(null);
   const origin = useRef<{ link: HTMLElement; scroll: number } | null>(null);
@@ -54,6 +55,9 @@ export function Overview() {
   const lastOpened = useRef<TaskKey | null>(null);
   const restore = useRef<TaskKey[] | null>(null);
   const request = useRef(0);
+  // Keep the cursor that originally loaded each page so later rows can
+  // renew their evidence without walking the entire queue every poll.
+  const pages = useRef<{ offset: number; cursor: string }[]>([]);
   const now = useNow(2000);
   function href(queue: OverviewMode, scope = workflow, key?: TaskKey) {
     const q = new URLSearchParams(params);
@@ -115,20 +119,52 @@ export function Overview() {
     const more = kind === 'more';
     if (kind !== 'poll') setPending(true);
     try {
-      const page = await api.getOverview({ ...query, cursor: more ? before?.next : undefined });
+      const cursor = more ? before?.next : undefined;
+      const page = await api.getOverview({ ...query, cursor });
       if (request.current !== token) return;
-      setFailed(false);
       if (before && kind !== 'refresh') {
-        if (page.revision !== before.revision) {
-          setChanged(true);
+        const fetched = [page];
+        if (kind === 'poll' && main.current) {
+          const links = main.current.querySelectorAll<HTMLAnchorElement>('.queue-list a');
+          const visible = pages.current.filter(({ offset }, index) => {
+            const first = links.item(offset);
+            const last = links.item((pages.current[index + 1]?.offset ?? links.length) - 1);
+            return (
+              first &&
+              last &&
+              first.getBoundingClientRect().top < window.innerHeight &&
+              last.getBoundingClientRect().bottom > 0
+            );
+          });
+          const later = await Promise.all(
+            visible.map((p) => api.getOverview({ ...query, cursor: p.cursor })),
+          );
+          if (request.current !== token) return;
+          fetched.push(...later);
+        }
+        const reordered = fetched.some((p) => p.revision !== before.revision);
+        if (reordered || !more) {
+          // Defer membership and ordering only. Don't keep a positive
+          // assertion for a task we can no longer match to a fresh row.
+          const fresh = new Map(
+            fetched.flatMap((p) => p.items.map((t) => [taskKey(t.repo, t.id), t] as const)),
+          );
+          const items = before.items.map(
+            (t) =>
+              fresh.get(taskKey(t.repo, t.id)) ??
+              (reordered ? { ...t, attention: undefined, guidance: undefined } : t),
+          );
+          const next = { ...(reordered ? before : page), items, next: before.next };
+          snapshot.current = next;
+          setData(next);
+          setChanged(reordered);
+          setFailed(false);
           return;
         }
-        if (more) page.items = [...before.items, ...page.items];
-        else if (before.items.length > page.items.length) {
-          page.items.push(...before.items.slice(page.items.length));
-          page.next = before.next;
-        }
-      }
+        if (cursor) pages.current.push({ offset: before.items.length, cursor });
+        page.items = [...before.items, ...page.items];
+      } else pages.current = [];
+      setFailed(false);
       setChanged(false);
       snapshot.current = page;
       setData(page);
@@ -218,12 +254,16 @@ export function Overview() {
         </nav>
         {id && (
           <Details
-            key={id}
+            key={id + ':' + retry}
             id={id}
             onOpen={open}
             overview
+            onRetry={() => setRetry((r) => r + 1)}
             fromAttention={
-              mode === 'attention' && data?.items.some((t) => taskKey(t.repo, t.id) === id)
+              (mode === 'attention' && data?.items.some((t) => taskKey(t.repo, t.id) === id)) ||
+              data?.groups.some(
+                (g) => g.firstRepo && g.firstId && taskKey(g.firstRepo, g.firstId) === id,
+              )
             }
           />
         )}

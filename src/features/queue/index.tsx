@@ -183,11 +183,13 @@ export function Decision({
 export function Details({
   id,
   onOpen,
+  onRetry,
   overview = false,
   fromAttention = false,
 }: {
   id: TaskKey;
   onOpen: (key: TaskKey) => void;
+  onRetry?: () => void;
   overview?: boolean;
   fromAttention?: boolean;
 }) {
@@ -238,6 +240,9 @@ export function Details({
   return (
     <>
       <h1 tabIndex={-1}>{t?.title ?? id}</h1>
+      {onRetry && (run?.failedPage || run?.detailFailed) && (
+        <button onClick={onRetry}>Retry task and history</button>
+      )}
       {t && (
         <>
           <Context task={t} />

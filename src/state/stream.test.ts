@@ -193,3 +193,24 @@ describe('stream', () => {
     expect(store().streamStatus).toBe('connecting');
   });
 });
+
+it('retains the in-flight review read across notes and concurrent workflow checks', async () => {
+  const { api } = await import('../api/client');
+  const { taskDetailFixture } = await import('../api/fixtures');
+  const attention = { waitingOnViewer: true };
+  const get = vi
+    .spyOn(api, 'getTask')
+    .mockResolvedValue({ ...taskDetailFixture, ...task, attention });
+  try {
+    useStore.setState({ tasks: new Map([[key, { ...task, guidance: {} }]]) });
+    store().setPaused(false);
+    last().frame('c1', item({ kind: 'field', data: { name: 'reviewRequest', value: 'request' } }));
+    last().frame('c2', item({ kind: 'note', seq: 2, id: 'note2', data: { text: 'update' } }));
+    const guidance = { action: 'review' };
+    useStore.setState({ tasks: new Map([[key, { ...store().tasks.get(key)!, guidance }]]) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store().tasks.get(key)).toMatchObject({ attention, guidance });
+  } finally {
+    get.mockRestore();
+  }
+});

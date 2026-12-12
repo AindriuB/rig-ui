@@ -85,7 +85,18 @@ export function useRun(key: TaskKey | null, pollDetail = false): RunData | null 
 
     let request = 0;
     let poll: ReturnType<typeof setTimeout> | undefined;
-    let watching = false;
+    let watching = pollDetail;
+    let lastIngest: string | undefined;
+    let historyRequest = 0;
+    let historyFailed = false;
+    const invalidate = (review: boolean) =>
+      update((d) => {
+        if (!d.detail) return d;
+        const detail = { ...d.detail };
+        if (review && detail.attention !== undefined) detail.attention = null;
+        if (detail.guidance !== undefined) detail.guidance = null;
+        return { ...d, detail };
+      });
     let workflow = false;
     const refreshDetail = (): void => {
       clearTimeout(poll);
@@ -94,6 +105,12 @@ export function useRun(key: TaskKey | null, pollDetail = false): RunData | null 
         .getTask(id, repo)
         .then((detail) => {
           if (stale || current !== request) return;
+          if (
+            pollDetail &&
+            (historyFailed || (lastIngest !== undefined && lastIngest !== detail.ingestedAt))
+          )
+            void refreshHistory();
+          lastIngest = detail.ingestedAt;
           const a = detail.attention;
           workflow ||= detail.guidance !== undefined;
           watching =
@@ -116,7 +133,11 @@ export function useRun(key: TaskKey | null, pollDetail = false): RunData | null 
       if (watching && !document.hidden) refreshDetail();
     };
     document.addEventListener('visibilitychange', resume);
-    if (pollDetail) window.addEventListener('online', refreshDetail);
+    const reconnect = () => {
+      refreshDetail();
+      void refreshHistory();
+    };
+    if (pollDetail) window.addEventListener('online', reconnect);
 
     const upgradeThin = (): void => {
       let changed = false;
@@ -133,6 +154,7 @@ export function useRun(key: TaskKey | null, pollDetail = false): RunData | null 
       // Every task event invalidates workflow checks. Transitions have
       // their own subscription. Refresh once per batch of other changes.
       let changed = false;
+      let reviewChanged = false;
       for (const row of s.events) {
         if (row === prev.events[0]) break;
         if (
@@ -145,12 +167,14 @@ export function useRun(key: TaskKey | null, pollDetail = false): RunData | null 
             !isReviewChange(row.event))
         )
           continue;
-        if (put(row.event, false)) changed = true;
+        if (put(row.event, false)) {
+          changed = true;
+          reviewChanged ||= row.event.kind === 'eval' || isReviewChange(row.event);
+        }
       }
       if (changed) {
         publish();
-        if (workflow)
-          update((d) => (d.detail ? { ...d, detail: { ...d.detail, guidance: null } } : d));
+        invalidate(reviewChanged);
         refreshDetail();
       }
     });
@@ -173,37 +197,43 @@ export function useRun(key: TaskKey | null, pollDetail = false): RunData | null 
             true,
           );
       if (changed) publish();
+      invalidate(true);
       refreshDetail();
     });
 
     refreshDetail();
 
-    void (async () => {
-      const first = await loadHistory(id, repo, () => stale);
-      if (stale) return;
+    async function refreshHistory() {
+      const generation = ++historyRequest;
+      const outdated = () => stale || historyRequest !== generation;
+      const first = await loadHistory(id, repo, outdated);
+      if (outdated()) return;
+      historyFailed = first.failed;
       for (const e of first.items) put(e, false);
       publish({ truncated: first.truncated, failedPage: first.failed, loading: false });
 
       // The store moved on while the history loaded: fetch it once more and merge.
-      const storeState = useStore.getState().tasks.get(key)?.state;
+      const storeState = useStore.getState().tasks.get(key!)?.state;
       const open = buildStays(
         [...byId.values()].map((v) => v.event).sort(byOrder),
         new Date(),
         [],
       ).pop();
       if (storeState !== undefined && open && open.state !== storeState) {
-        const result = await loadHistory(id, repo, () => stale);
-        if (stale) return;
+        const result = await loadHistory(id, repo, outdated);
+        if (outdated()) return;
+        historyFailed = result.failed;
         for (const e of result.items) put(e, false);
         publish({ truncated: result.truncated, failedPage: result.failed });
       }
-    })();
+    }
+    void refreshHistory();
 
     return () => {
       stale = true;
       clearTimeout(poll);
       document.removeEventListener('visibilitychange', resume);
-      window.removeEventListener('online', refreshDetail);
+      window.removeEventListener('online', reconnect);
       unsubscribe();
       unsubscribeStore();
     };
