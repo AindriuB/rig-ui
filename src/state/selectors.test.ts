@@ -25,7 +25,7 @@ import {
   openCountByRepo,
   openCountByTeam,
   presence,
-  taskOwner,
+  activityContributor,
   tasksInState,
   visibleTasks,
   wipCount,
@@ -143,22 +143,22 @@ describe('tasksInState and owner', () => {
     const inImpl = tasksFixture.filter((t) => t.state === 'implementing');
     const newest = inImpl.reduce((a, b) => (a.updated > b.updated ? a : b));
     // Without stateSince: ordered by updated.
-    const plain = tasksInState(useStore.getState(), 'default', 'implementing');
+    const plain = tasksInState(useStore.getState(), 'default v1', 'implementing');
     expect(plain.map((t) => t.updated)).toEqual([...plain.map((t) => t.updated)].sort());
     // Make the newest the oldest in this session.
     useStore.setState({
       stateSince: new Map([[taskKey(newest.repo, newest.id), '2000-01-01T00:00:00Z']]),
     });
-    const after = tasksInState(useStore.getState(), 'default', 'implementing');
+    const after = tasksInState(useStore.getState(), 'default v1', 'implementing');
     expect(after[0]!.id).toBe(newest.id);
   });
-  it('taskOwner prefers lastActor, then last developer, then unknown', () => {
+  it('activityContributor prefers lastActor, then last developer, then unknown', () => {
     const t = tasksFixture.find((x) => x.id === FIX_LOOP_TASK_ID)!;
     const k = taskKey(t.repo, t.id);
-    expect(taskOwner(useStore.getState(), k)).toBe('ben');
+    expect(activityContributor(useStore.getState(), k)).toBe('ben');
     useStore.setState({ lastActor: new Map([[k, 'dee']]) });
-    expect(taskOwner(useStore.getState(), k)).toBe('dee');
-    expect(taskOwner(useStore.getState(), 'x/y')).toBe('unknown');
+    expect(activityContributor(useStore.getState(), k)).toBe('dee');
+    expect(activityContributor(useStore.getState(), 'x/y')).toBe('unknown');
   });
 });
 

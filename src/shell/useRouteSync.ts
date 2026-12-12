@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
-import { useStore } from '../state';
+import { useStore, workflowScope } from '../state';
 import { formatRoute, parseRoute, routePath, type RouteState } from './routes';
 
 const pick = (s: RouteState): RouteState => ({
   queueMode: s.queueMode,
   queueWorkflow: s.queueWorkflow,
+  overviewQueue: s.overviewQueue,
   groupSteps: s.groupSteps,
   portalTab: s.portalTab,
   runTask: s.runTask,
@@ -17,7 +18,8 @@ function apply(url: string): void {
   const st = useStore.getState();
   useStore.setState({
     queueMode: r.queueMode,
-    queueWorkflow: r.queueWorkflow,
+    ...workflowScope(st, r.queueWorkflow),
+    overviewQueue: r.overviewQueue,
     groupSteps: r.groupSteps,
   });
   st.setFilters({

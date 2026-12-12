@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Rig · Workflow studies</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #111418;
+      color: #edf0f4;
+      color-scheme: dark;
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+      --muted: #aab5c2;
+      --line: #303841;
+      --gold: #ffbf59;
+      --panel: #1b2027;
+    }
+    main {
+      width: min(1100px, 93%);
+      margin: 32px auto;
+    }
+    header,
+    nav,
+    .line,
+    .row,
+    summary,
+    .spread {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .spread,
+    header,
+    summary {
+      justify-content: space-between;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 30px;
+      letter-spacing: -0.7px;
+    }
+    h2 {
+      font-size: 18px;
+    }
+    p,
+    small,
+    footer {
+      color: var(--muted);
+    }
+    small,
+    footer {
+      font-size: 13px;
+    }
+    b {
+      font-weight: 600;
+    }
+    button,
+    select {
+      cursor: pointer;
+      background: #232932;
+      color: inherit;
+      font: inherit;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 14px;
+      text-align: left;
+    }
+    button:hover,
+    select:hover,
+    summary:hover {
+      background: #2b3441;
+    }
+    button:focus-visible,
+    summary:focus-visible,
+    select:focus-visible {
+      outline: 3px solid #91cbff;
+      outline-offset: 2px;
+    }
+    nav {
+      border-bottom: 1px solid var(--line);
+      margin: 24px 0;
+      gap: 18px;
+    }
+    nav button {
+      background: none;
+      border: none;
+      border-bottom: 3px solid transparent;
+      border-radius: 0;
+      color: var(--muted);
+      padding: 10px 4px;
+    }
+    nav [aria-pressed='true'] {
+      color: var(--gold);
+      border-color: var(--gold);
+    }
+    .gold {
+      color: var(--gold);
+    }
+    .mint {
+      color: #81d9c1;
+    }
+    .muted {
+      color: var(--muted);
+    }
+    section {
+      margin: 22px 0;
+    }
+    .box,
+    details,
+    dialog {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    details {
+      margin: 8px 0;
+      overflow: hidden;
+    }
+    summary {
+      cursor: pointer;
+      padding: 14px 18px;
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr 1.2fr 14px;
+    }
+    summary::-webkit-details-marker {
+      display: none;
+    }
+    summary:after {
+      content: '+';
+    }
+    details[open] summary:after {
+      content: '−';
+    }
+    details[open] {
+      border-color: #705837;
+    }
+    details[open] summary {
+      background: #272722;
+    }
+    .track {
+      display: inline-block;
+      width: 64px;
+      height: 7px;
+      background: #363f4b;
+      border-radius: 5px;
+      margin-left: 12px;
+    }
+    .track i {
+      display: block;
+      height: 100%;
+      border-radius: 5px;
+      background: #87a9cb;
+    }
+    .task {
+      width: 100%;
+      background: var(--panel);
+      border: none;
+      border-top: 1px solid var(--line);
+      border-radius: 0;
+      display: grid;
+      grid-template-columns: 2fr 1fr 1.2fr 48px;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 18px;
+    }
+    .task small {
+      display: block;
+    }
+    .age {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .board,
+    .paths {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+      gap: 14px;
+      align-items: start;
+    }
+    .board h2,
+    .paths h2 {
+      padding: 14px 12px;
+    }
+    .board .task {
+      display: flex;
+      align-items: flex-start;
+      flex-direction: column;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .board .task .age {
+      color: var(--muted);
+    }
+    .paths .box {
+      padding: 16px;
+    }
+    .paths button {
+      width: 100%;
+      margin: 5px 0;
+    }
+    .paths .center {
+      border-color: #987445;
+    }
+    footer {
+      padding: 16px 0;
+      border-top: 1px solid var(--line);
+    }
+    dialog {
+      width: min(490px, 94%);
+      color: inherit;
+      padding: 22px;
+    }
+    dialog::backdrop {
+      background: #0009;
+    }
+    ol {
+      list-style: none;
+      padding: 0 12px;
+    }
+    li {
+      padding: 0 0 17px 24px;
+      border-left: 2px solid #52617a;
+      position: relative;
+    }
+    li:before {
+      content: '';
+      position: absolute;
+      left: -6px;
+      top: 6px;
+      border-radius: 50%;
+      width: 10px;
+      height: 10px;
+      background: #97b1cb;
+    }
+    li:last-child {
+      border-color: transparent;
+      padding-bottom: 0;
+    }
+    li:last-child:before {
+      background: var(--gold);
+    }
+    @media (max-width: 700px) {
+      main {
+        margin: 16px auto;
+      }
+      nav {
+        gap: 10px;
+      }
+      nav button {
+        font-size: 14px;
+      }
+      summary,
+      .task {
+        grid-template-columns: 1fr auto;
+        padding: 12px;
+      }
+      summary:after,
+      .track {
+        display: none;
+      }
+      .task .age {
+        text-align: left;
+      }
+      .task small {
+        font-size: 12px;
+      }
+      .paths .center {
+        grid-row: 1;
+      }
+    }
+
+    .compact {
+      overflow-wrap: anywhere;
+    }
+    .compact :is(select, #options) {
+      max-width: 100%;
+    }
+    .compact input[type='search'] {
+      padding: 12px;
+      background: #1b2027;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font: inherit;
+      width: min(440px, 100%);
+    }
+    .compact .paths .task {
+      display: block;
+    }
+    .compact .paths .task span {
+      display: block;
+      text-align: left;
+    }
+    .compact dialog li:before {
+      display: none;
+    }
+    .compact dialog li:last-child {
+      border-color: #52617a;
+    }
+    .compact dialog li:first-child {
+      color: var(--gold);
+    }
+    .compact .paths button {
+      overflow-wrap: anywhere;
+    }
+    .compact .task {
+      min-width: 0;
+    }
+    .compact summary b {
+      min-width: 0;
+    }
+    .compact .board > div {
+      min-width: 0;
+    }
+    .compact details:focus-within {
+      outline: 2px solid #91cbff;
+    }
+    .compact .paths .box {
+      min-width: 0;
+    }
+    a {
+      color: #91cbff;
+    }
+    #tools {
+      margin: 14px 0;
+    }
+    [hidden] {
+      display: none;
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <small>RIG &nbsp; / &nbsp; PLATFORM &nbsp; / &nbsp; WORKFLOW STUDY</small>
+        <h1>kit-loop <span class="muted">·</span> <span id="who">Team</span></h1>
+      </div>
+      <label
+        >Contributor &nbsp;<select id="person">
+          <option value="">All contributors</option>
+          <option>Ada</option>
+          <option>Ben</option>
+          <option>Cyd</option>
+        </select></label
+      >
+    </header>
+    <div class="spread" id="tools">
+      <a id="sample" href="?stress">Try 100 states</a
+      ><input
+        type="search"
+        id="find"
+        aria-label="Search work"
+        placeholder="State, task, ID or reviewer"
+        hidden
+      /><label hidden id="adapt"
+        ><input type="checkbox" checked id="compact" /> Compact layout</label
+      >
+    </div>
+    <nav aria-label="Compare layouts">
+      <button>Stages</button><button>Board</button><button>Connections</button>
+    </nav>
+    <div class="spread">
+      <div>
+        <h2 id="question"></h2>
+        <p id="caption"></p>
+      </div>
+      <div id="options"></div>
+    </div>
+    <section id="view"></section>
+    <div id="pager" class="spread"></div>
+    <footer>
+      <a href="?stress">100-state stress test</a> · <a href="?">Small example</a> · Fictional tasks.
+      Times show time in the current state. Select any task to see its recorded path.
+    </footer>
+  </main>
+  <dialog aria-labelledby="title">
+    <div class="spread">
+      <small id="ref"></small><button onclick="this.closest('dialog').close()">Close</button>
+    </div>
+    <h2 id="title"></h2>
+    <p id="info"></p>
+    <ol id="trail"></ol>
+    <p id="next"></p>
+  </dialog>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let states = [
+      'Planned',
+      'Intake',
+      'Implementing',
+      'Reviewed',
+      'Verified',
+      'PR open',
+      'CI green',
+      'Ready',
+      'Merged',
+      'Changes',
+      'Stopped',
+      'Resumed',
+      'Parked',
+    ];
+    let edges = [
+      [1, 0],
+      [0, 1],
+      [0, 2],
+      [2, 3],
+      [2, 9],
+      [3, 4],
+      [3, 9],
+      [4, 5],
+      [4, 8],
+      [4, 9],
+      [5, 6],
+      [5, 8],
+      [6, 7],
+      [6, 8],
+      [7, 8],
+      [7, 9],
+      [9, 2],
+      [10, 11],
+      [11, 2],
+      ...states.flatMap((_, i) => (i === 8 || i === 10 ? [] : [[i, 10]])),
+    ];
+    let work = [
+      ['Scope picker', 'Ada', 12, [0, 2], 'Waiting on Sam', 'Sam was asked to review the change.'],
+      ['Restore focus', 'Ben', 8, [0, 2]],
+      ['Dashboard links', 'Cyd', 3, [0, 2]],
+      [
+        'Retry event sync',
+        'Ada',
+        30,
+        [0, 2, 3, 9],
+        'Fix requested',
+        'Review found duplicate events after reconnect. Return to Implementing to address the finding.',
+      ],
+      [
+        'Trim report titles',
+        'Cyd',
+        5,
+        [0, 2, 3, 4, 9],
+        'Fix requested',
+        'Verification found clipped labels.',
+      ],
+      ['Filter counts', 'Ben', 14, [0, 2, 3]],
+      ['Keep scroll position', 'Cyd', 1, [0, 2, 3]],
+      ['Keyboard shortcuts', 'Ada', 6, [0]],
+      [
+        'Version badge',
+        'Ada',
+        2,
+        [0, 2, 3, 9, 2, 3, 4, 5],
+        'Waiting on CI',
+        'The new revision is awaiting checks.',
+      ],
+    ].map(([title, dev, hours, path, status, note], i) => ({
+      title,
+      dev,
+      hours,
+      path,
+      status,
+      note,
+      id: i,
+      state: path.at(-1),
+    }));
+    const stress = new URLSearchParams(location.search).has('stress');
+    if (stress) {
+      // A chain with a 24-way dispatch, short feedback loops, cross-links,
+      // long returns, two terminal states and a dormant branch.
+      const verbs = [
+        'collect',
+        'parse',
+        'plan',
+        'build',
+        'check',
+        'assess',
+        'review',
+        'retry',
+        'route',
+        'publish',
+      ];
+      states = Array.from(
+        { length: 100 },
+        (_, i) => 's' + String(i).padStart(2, '0') + '_' + verbs[i % 10],
+      );
+      states[9] = 's09_dispatch';
+      states[85] = 's85_validate_cross_repository_compatibility';
+      states[98] = 's98_done';
+      states[99] = 's99_cancelled';
+      edges = [];
+      function add(a, b) {
+        if (!edges.some(([x, y]) => x === a && y === b)) edges.push([a, b]);
+      }
+      for (let i = 0; i < 98; i++) {
+        add(i, i + 1);
+        if (i % 5 === 4) add(i, i - 3);
+        if (i % 3 === 0 && i < 90) add(i, i + 8);
+        if (i % 4 === 0) add(i, 99);
+        if (i > 10 && i % 4 === 2) add(i, 9);
+      }
+      for (let i = 10; i < 80; i += 3) add(9, i);
+      work = Array.from({ length: 600 }, (_, id) => {
+        const state = id < 180 ? 9 : (id - 180) % 96;
+        const path = Array.from({ length: state + 1 }, (_, i) => i);
+        if (id === 599) {
+          path.length = 0;
+          for (let i = 0; i < 85; i++) path.push(i);
+          for (let n = 0; n < 12; n++) path.push(81, 82, 83, 84);
+          path.push(85);
+        }
+        return {
+          id,
+          title: 'Work item ' + (id + 1),
+          dev: ['Ada', 'Ben', 'Cyd'][id % 3],
+          state: path.at(-1),
+          path,
+          hours: 1 + (id % 73),
+        };
+      });
+      Object.assign(work[599], {
+        title: 'Verify billing export',
+        hours: 241,
+        status: 'Waiting on Sam',
+        note: 'Review requested after repeated validation.',
+      });
+      document.querySelector('h1').firstChild.textContent = 'Stress test ';
+    }
+    let offset = 0;
+    if (stress) {
+      $('sample').href = '?';
+      $('sample').textContent = 'Back to small example';
+      $('adapt').hidden = false;
+    }
+    const compact = () => stress && $('compact').checked;
+    function resetPage() {
+      offset = 0;
+      render();
+    }
+    $('find').oninput = resetPage;
+    $('compact').onchange = resetPage;
+    function pageBy(n) {
+      offset += n;
+      render();
+      $('question').tabIndex = -1;
+      $('question').focus();
+      $('question').scrollIntoView();
+    }
+    function preview(a) {
+      if (!compact() || a.length <= 5) return a.map(card).join('');
+      return (
+        a.slice(0, 5).map(card).join('') +
+        '<details><summary style="display:block">Show remaining ' +
+        (a.length - 5) +
+        ' tasks</summary>' +
+        a.slice(5).map(card).join('') +
+        '</details>'
+      );
+    }
+    let mode = 0,
+      selected = 9,
+      empty = false;
+    const tabs = [...document.querySelectorAll('nav button')];
+    const hours = (h) => (h >= 24 ? Math.floor(h / 24) + 'd ' + (h % 24) + 'h' : h + 'h');
+    function card(t) {
+      return `<button class="task" onclick="journey(${t.id})"><b>${t.title}<small>t-${110 + t.id}</small></b><span>${t.dev}</span><span class="${t.status ? 'gold' : 'muted'}">${t.status || '—'}</span><span class="age">${hours(t.hours)}</span></button>`;
+    }
+    function journey(i) {
+      const t = work[i];
+      $('title').textContent = t.title;
+      $('ref').textContent = 't-' + (110 + i) + ' · ' + t.dev;
+      $('info').textContent = t.status || 'No explicit request recorded';
+      const visits = t.path.map((state, k) => ({ state, k }));
+      if (compact()) {
+        $('info').textContent +=
+          ' · ' +
+          visits.length +
+          ' visits · ' +
+          (visits.length - new Set(t.path).size) +
+          ' repeat visits';
+        visits.reverse();
+      }
+      $('trail').innerHTML = visits
+        .map(
+          ({ state: s, k }) =>
+            `<li class="${!stress && s === 9 ? 'gold' : ''}">${states[s]} ${k === t.path.length - 1 ? ' · now · ' + hours(t.hours) : ''}</li>`,
+        )
+        .join('');
+      $('next').textContent = t.note || 'No further guidance recorded.';
+      document.querySelector('dialog').showModal();
+      document.querySelector('dialog').scrollTop = 0;
+    }
+    function focusStep(i) {
+      selected = i;
+      render();
+      $('step').focus();
+    }
+    function render() {
+      document.body.classList.toggle('compact', compact());
+      $('pager').innerHTML = '';
+      $('find').hidden = !compact() || mode === 2;
+      const q = $('find').hidden ? '' : $('find').value.trim().toLowerCase();
+      const person = $('person').value,
+        tasks = work.filter(
+          (t) =>
+            (!person || t.dev === person) &&
+            (!q ||
+              [states[t.state], t.title, t.status, 't-' + (110 + t.id)].some((v) =>
+                v?.toLowerCase().includes(q),
+              )),
+        ),
+        at = (i) => tasks.filter((t) => t.state === i).sort((a, b) => b.hours - a.hours);
+      const active = states.map((_, i) => i).filter((i) => at(i).length);
+      $('who').textContent = person || 'Team';
+      tabs.forEach((b, i) => b.setAttribute('aria-pressed', mode === i));
+      $('question').textContent = [
+        'Where is work waiting?',
+        'Which tasks are in flight?',
+        'Where can work move?',
+      ][mode];
+      $('caption').textContent =
+        mode === 2
+          ? 'Possible transitions, including unused paths. A task may have additional checks.'
+          : (compact() ? 'Oldest first · ' : '') +
+            tasks.length +
+            ' open tasks · ' +
+            active.length +
+            ' occupied stages · ' +
+            (stress ? edges.length + ' transitions' : at(9).length + ' in Changes');
+      $('options').innerHTML =
+        mode === 2
+          ? '<label>Step &nbsp;<select id="step" onchange="focusStep(+this.value)">' +
+            states
+              .map(
+                (s, i) => `<option value="${i}" ${i === selected ? 'selected' : ''}>${s}</option>`,
+              )
+              .join('') +
+            '</select></label>'
+          : `<label><input type="checkbox" ${empty ? 'checked' : ''} onchange="empty=this.checked;render();document.querySelector('#options input').focus()"> Show empty stages</label>`;
+      const view = $('view');
+      view.className = ['', 'board', 'paths'][mode];
+      if (mode === 2) {
+        const links = (direction) =>
+          edges
+            .filter((e) => e[direction] === selected)
+            .map((e) => e[1 - direction])
+            .map((i) => `<button onclick="focusStep(${i})">${states[i]} · ${at(i).length}</button>`)
+            .join('') || '<p>None declared</p>';
+        view.innerHTML = `<div class="box"><h2>Can enter from</h2>${links(1)}</div><div class="box center"><h2 class="gold" tabindex="-1" id="stepTitle">${states[selected]} · ${at(selected).length}</h2>${preview(at(selected)) || '<p>No tasks here</p>'}</div><div class="box"><h2>Can move to</h2>${links(0)}</div>`;
+        return;
+      }
+      let ids = states
+        .map((_, i) => i)
+        .filter((i) => at(i).length || (empty && states[i].toLowerCase().includes(q)));
+      if (compact()) {
+        ids.sort((a, b) => (at(b)[0]?.hours ?? 0) - (at(a)[0]?.hours ?? 0));
+        if (offset >= ids.length) offset = 0;
+        if (!ids.length) {
+          view.innerHTML = '<p>No matching stages. Check the contributor or clear your search.</p>';
+          return;
+        }
+        $('pager').innerHTML =
+          '<button onclick="pageBy(-10)" ' +
+          (offset === 0 ? 'disabled' : '') +
+          '>Previous</button><small>By oldest task · ' +
+          (offset + 1) +
+          '–' +
+          Math.min(ids.length, offset + 10) +
+          ' of ' +
+          ids.length +
+          ' stages</small><button onclick="pageBy(10)" ' +
+          (offset + 10 >= ids.length ? 'disabled' : '') +
+          '>Next</button>';
+        ids = ids.slice(offset, offset + 10);
+      }
+      view.innerHTML = ids
+        .map((i) => {
+          const s = states[i];
+          const a = at(i),
+            n = a.length;
+          if (!n && !empty) return '';
+          if (mode === 1)
+            return `<div><h2>${s} <small> · ${n}</small></h2>${preview(a) || '<p>Empty</p>'}</div>`;
+          const flagged = a.filter((t) => t.status);
+          return `<details ${(compact() ? ids.length === 1 : i === selected) && n ? 'open' : ''} ontoggle="if(this.open)selected=${i}"><summary><b>${s}</b><span>${n} ${n === 1 ? 'task' : 'tasks'}<span class="track"><i style="width:${(n * 100) / Math.max(...active.map((j) => at(j).length))}%"></i></span></span><span class="muted">${n ? 'Oldest ' + hours(a[0].hours) : '—'}</span><span class="gold">${!stress && i === 9 && n ? n + ' for fixes' : flagged.map((t) => '1 ' + t.status.replace('Waiting', 'waiting')).join(' · ')}</span></summary>${preview(a) || '<p style="padding:12px">No tasks here</p>'}</details>`;
+        })
+        .join('');
+    }
+    tabs.forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          mode = i;
+          resetPage();
+        }),
+    );
+    $('person').onchange = resetPage;
+    render();
+  </script>
+</html>

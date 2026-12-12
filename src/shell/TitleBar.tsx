@@ -13,13 +13,15 @@ export function scopeLabel(filters: { team?: string; repos: string[] }): string 
 
 export function TitleBar({ onResetLayout }: { onResetLayout: () => void }) {
   const filters = useStore((s) => s.filters);
+  const workflow = useStore((s) => s.queueWorkflow);
+  const overviewQueue = useStore((s) => s.overviewQueue);
   const user = useStore((s) => s.user);
   const { theme, toggle } = useTheme();
   const [menu, setMenu] = useState(false);
   return (
     <header className="shell-title">
       <Mark />
-      <a className="shell-queue" href={overviewHref(filters)}>
+      <a className="shell-queue" href={overviewHref(filters, workflow, overviewQueue)}>
         Overview
       </a>
       <button

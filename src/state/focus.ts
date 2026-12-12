@@ -1,3 +1,4 @@
+import { edgeId, graphFor, sameWorkflow } from './workflows';
 import { useMemo } from 'react';
 import type { TaskKey, TaskSummary, WorkflowGraph } from '../api/types';
 import { taskKey } from '../api/types';
@@ -36,7 +37,7 @@ export interface Lit {
   avatars: boolean;
 }
 
-export const edgeId = (from: string, to: string): string => `${from}->${to}`;
+export { edgeId };
 
 const emptyLit = (active: boolean): Lit => ({
   active,
@@ -82,7 +83,7 @@ export function selectLit(state: AppState, graph: WorkflowGraph | null): Lit {
 
   const wf = graph?.name ?? null;
   const tasks: TaskSummary[] = [...state.tasks.values()].filter(
-    (t) => wf === null || t.workflow.name === wf,
+    (t) => !graph || sameWorkflow(t.workflow, graph),
   );
   const taskByKey = new Map(tasks.map((t) => [taskKey(t.repo, t.id), t]));
   const finals = new Set(graph?.states.filter((s) => s.final).map((s) => s.name) ?? []);
@@ -91,11 +92,10 @@ export function selectLit(state: AppState, graph: WorkflowGraph | null): Lit {
   const resolve = (from: string, to: string) =>
     graph === null ? { from, to } : resolveEdge(graph, from, to);
   const edgeExists = (from: string, to: string) => resolve(from, to) !== null;
-  // Events of tasks in another workflow are out; events of unknown tasks stay.
-  const allTasks = state.tasks;
+  // An event without a known task cannot establish its workflow version.
   const events = state.events
     .map(toEv)
-    .filter((e) => !(wf !== null && e.key && allTasks.has(e.key) && !taskByKey.has(e.key)));
+    .filter((e) => !(wf !== null && e.key && !taskByKey.has(e.key)));
 
   const addTasks = (ts: TaskSummary[]) => {
     for (const t of ts) {
@@ -217,7 +217,7 @@ export function selectLit(state: AppState, graph: WorkflowGraph | null): Lit {
       if (!found) break;
       const e = toEv(found);
       r.events.add(e.id);
-      const foreign = wf !== null && e.key !== null && allTasks.has(e.key) && !taskByKey.has(e.key);
+      const foreign = wf !== null && e.key !== null && !taskByKey.has(e.key);
       if (!foreign) {
         const inGraph = (n: string) => graph === null || graph.states.some((x) => x.name === n);
         if (e.from && inGraph(e.from)) r.states.add(e.from);
@@ -264,12 +264,9 @@ export function useLit(): Lit {
   const events = useStore((s) => s.events);
   const teams = useStore((s) => s.teams);
   const workflows = useStore((s) => s.workflows);
-  const selected = useStore((s) => s.workflow);
+  const selected = useStore((s) => s.queueWorkflow);
   return useMemo(() => {
-    const graph =
-      workflows === 'unavailable'
-        ? null
-        : (workflows.find((w) => w.name === selected) ?? workflows[0] ?? null);
+    const graph = workflows === 'unavailable' ? null : (graphFor(workflows, selected) ?? null);
     return selectLit(useStore.getState(), graph);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus, tasks, events, teams, workflows, selected]);

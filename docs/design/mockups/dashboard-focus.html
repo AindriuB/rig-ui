@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Rig · Dashboard study</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #131519;
+      color: #eceff2;
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+      color-scheme: dark;
+      --muted: #a6afbd;
+      --gold: #ffba50;
+      --line: #30353d;
+    }
+    button,
+    select {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      background: #22262d;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 14px;
+    }
+    button:hover,
+    select:hover {
+      background: #303641;
+    }
+    button:focus-visible,
+    select:focus-visible {
+      outline: 3px solid #9edbff;
+      outline-offset: 3px;
+    }
+    header,
+    nav,
+    .flex,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    header {
+      padding: 14px 4%;
+      background: #1b1e23;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand {
+      font-size: 19px;
+      letter-spacing: -0.6px;
+      margin-right: 14px;
+    }
+    .brand i {
+      color: var(--gold);
+      font-style: normal;
+    }
+    .right {
+      margin-left: auto;
+    }
+    small,
+    p,
+    footer,
+    .legend {
+      color: var(--muted);
+    }
+    small,
+    footer,
+    .legend {
+      font-size: 13px;
+    }
+    main {
+      width: min(1080px, 92%);
+      margin: 38px auto;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 30px;
+      letter-spacing: -1px;
+    }
+    h2 {
+      font-size: 21px;
+    }
+    nav {
+      border-bottom: 1px solid var(--line);
+      margin: 22px 0 24px;
+      gap: 24px;
+    }
+    nav button {
+      padding: 12px 0;
+      background: none;
+      color: var(--muted);
+      border: 0;
+      border-bottom: 3px solid transparent;
+      border-radius: 0;
+    }
+    nav [aria-pressed='true'] {
+      color: var(--gold);
+      border-color: var(--gold);
+    }
+    .row,
+    .legend {
+      display: grid;
+      grid-template-columns: 2fr 1.4fr 1fr 1.25fr 16px;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      width: 100%;
+      padding: 0 20px;
+    }
+    .legend {
+      height: 38px;
+    }
+    .row {
+      height: 68px;
+      position: relative;
+      background: #1d2128;
+      margin-bottom: 16px;
+      font-variant-numeric: tabular-nums;
+    }
+    .row strong {
+      font-size: 16px;
+    }
+    .row b {
+      font-weight: 550;
+    }
+    .row em {
+      display: inline-block;
+      width: calc(var(--n) * 10px);
+      height: 6px;
+      border-radius: 4px;
+      background: #8195b4;
+      margin-left: 12px;
+      vertical-align: middle;
+    }
+    .row:before {
+      content: '';
+      position: absolute;
+      left: -30px;
+      width: 10px;
+      height: 10px;
+      background: #929dab;
+      border: 4px solid #131519;
+      border-radius: 50%;
+    }
+    .row:last-child:before {
+      background: #57cfa7;
+    }
+    .row.hot:before,
+    .hot em {
+      background: var(--gold);
+    }
+    .hot .wait {
+      color: var(--gold);
+    }
+    .row span:last-child {
+      font-size: 22px;
+      color: var(--muted);
+    }
+    #map {
+      position: relative;
+      margin: 0 48px;
+    }
+    #map:before {
+      content: '';
+      position: absolute;
+      top: 72px;
+      bottom: 34px;
+      left: -22px;
+      border-left: 2px solid #79889e;
+    }
+    svg {
+      position: absolute;
+      top: 156px;
+      left: -48px;
+      pointer-events: none;
+    }
+    footer {
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+    }
+    .back {
+      color: #ffa392;
+    }
+    dialog {
+      background: #1b1e24;
+      color: inherit;
+      width: min(460px, 94%);
+      border: 1px solid #404752;
+      border-radius: 14px;
+      padding: 22px;
+    }
+    dialog::backdrop {
+      background: #0009;
+    }
+    article {
+      padding: 16px 0;
+      border-top: 1px solid var(--line);
+      margin-top: 16px;
+    }
+    article p {
+      margin: 5px 0;
+    }
+    article button {
+      margin-top: 10px;
+    }
+    @media (max-width: 740px) {
+      main {
+        margin: 20px auto;
+      }
+      nav {
+        gap: 16px;
+        margin: 12px 0;
+      }
+      header {
+        gap: 10px;
+      }
+      .brand {
+        margin: 0;
+      }
+      header small {
+        display: none;
+      }
+      header button,
+      select {
+        padding: 8px;
+      }
+      h1 {
+        font-size: 23px;
+      }
+      #map {
+        margin: 0 0 0 32px;
+      }
+      .row,
+      .legend {
+        grid-template-columns: 1.55fr 0.65fr 0.92fr;
+        gap: 4px;
+        padding: 0 8px;
+        font-size: 13px;
+      }
+      .row strong {
+        font-size: 14px;
+      }
+      .row em,
+      .people,
+      .row span:last-child {
+        display: none;
+      }
+      .row:before {
+        left: -22px;
+      }
+      #map:before {
+        left: -14px;
+      }
+      svg {
+        left: -33px;
+        width: 20px;
+      }
+      footer {
+        gap: 6px;
+      }
+      .flex {
+        gap: 6px;
+      }
+    }
+    @media (max-width: 380px) {
+      header {
+        gap: 6px;
+        font-size: 13px;
+      }
+      .brand {
+        display: none;
+      }
+      header button {
+        padding: 9px 6px;
+      }
+    }
+  </style>
+  <header>
+    <strong class="brand"><i>●—●</i> rig</strong> Dashboard
+    <small>Design study · Sample data</small>
+    <button class="right" onclick="activity()">Activity</button
+    ><button onclick="overview()">Overview</button>
+  </header>
+  <main>
+    <div class="flex">
+      <h1>Delivery <small>v2</small></h1>
+      <select
+        class="right"
+        aria-label="Repository"
+        onchange="
+          scope = this.value;
+          render();
+        "
+      >
+        <option value="">All repositories</option>
+        <option>rig-ui</option>
+        <option>rig-hq</option>
+      </select>
+    </div>
+    <p id="summary"></p>
+    <nav aria-label="Workspace">
+      <button aria-pressed="true" onclick="render(false)">Flow</button
+      ><button aria-pressed="false" onclick="render(true)">Tasks</button
+      ><button onclick="metrics()">Metrics</button><button onclick="reports()">Reports</button>
+    </nav>
+    <section id="view"></section>
+    <footer>
+      <span class="back">↰ Sent back for fixes</span><span>Choose a step to inspect its tasks.</span
+      ><span class="right">Sample snapshot · 12 Dec</span>
+    </footer>
+  </main>
+  <dialog aria-labelledby="heading">
+    <div class="flex">
+      <h2 id="heading"></h2>
+      <button class="right" onclick="panel.close()">Close</button>
+    </div>
+    <div id="body"></div>
+  </dialog>
+  <script>
+    const panel = document.querySelector('dialog'),
+      view = document.querySelector('#view');
+    const steps = ['Planned', 'Implementing', 'In review', 'Verified', 'Merged'];
+    const data = [
+      ['Keyboard shortcuts', 0, 8, 'Ada'],
+      ['Report filters', 0, 4, 'Sam'],
+      ['Persist filters', 1, 21, 'Ben'],
+      ['Index task events', 1, 13, 'Ada'],
+      ['Adjust map spacing', 1, 6, 'Cyd'],
+      ['Review evidence', 2, 52, 'Ada', 'Waiting on Sam', 'Code review required before approval'],
+      ['Relay health', 2, 29, 'Ben'],
+      ['Focus after Back', 2, 16, 'Cyd'],
+      ['Cursor expiry', 2, 9, 'Ada'],
+      ['Support deep links', 3, 5, 'Cyd'],
+      ['Archive report', 4, 0, 'Sam'],
+      ['Workflow counts', 4, 0, 'Ada'],
+    ].map(([title, state, hours, who, wait, why], i) => ({
+      title,
+      state,
+      hours,
+      who,
+      wait,
+      why,
+      repo: i % 2 ? 'rig-hq' : 'rig-ui',
+      i,
+    }));
+    let scope = '',
+      list = false;
+    const rows = () => data.filter((t) => !scope || t.repo === scope);
+    const age = (h) => (h >= 24 ? Math.floor(h / 24) + 'd ' + (h % 24) + 'h' : h + 'h');
+    function openPanel(title, html) {
+      document.querySelector('#heading').textContent = title;
+      document.querySelector('#body').innerHTML = html;
+      if (!panel.open) panel.showModal();
+      panel.querySelector('button').focus();
+    }
+    function cards(tasks) {
+      return (
+        tasks
+          .map(
+            (t) =>
+              `<article><small>${t.repo} · ${steps[t.state]} · ${t.who}</small><h2>${t.title}</h2><p>${t.wait || 'No explicit request'} · ${t.hours ? age(t.hours) + ' in step' : 'Complete'}</p><button onclick="detail(${t.i})">Inspect task →</button></article>`,
+          )
+          .join('') || '<p>No matching tasks in this scope.</p>'
+      );
+    }
+    function detail(i) {
+      const t = data[i];
+      openPanel(
+        t.title,
+        `<article>${t.repo} · ${steps[t.state]}<p>Contributor · ${t.who}</p><strong>${t.wait || 'No explicit request'}</strong><p>${t.why || 'No confirmed blocker recorded.'}</p><button onclick="inspect(${t.state})">← ${steps[t.state]}</button></article>`,
+      );
+    }
+    function inspect(i) {
+      openPanel(steps[i], cards(rows().filter((t) => t.state === i)));
+    }
+    function overview() {
+      openPanel('Needs attention', cards(rows().filter((t) => t.wait)) || '');
+    }
+    function activity() {
+      openPanel(
+        'Recent activity',
+        rows()
+          .slice(-3)
+          .reverse()
+          .map(
+            (t) =>
+              `<article>${t.who} moved <b>${t.title}</b> to ${steps[t.state]}<p>${t.repo}</p><button onclick="detail(${t.i})">Inspect task</button></article>`,
+          )
+          .join(''),
+      );
+    }
+    function metrics() {
+      openPanel(
+        'Tasks by contributor',
+        [...new Set(rows().map((t) => t.who))]
+          .map((w) => `<article>${w} · ${rows().filter((t) => t.who === w).length} tasks</article>`)
+          .join(''),
+      );
+    }
+    function reports() {
+      openPanel('Completed work', cards(rows().filter((t) => t.state === 4)));
+    }
+    function render(tasks = list) {
+      list = tasks;
+      document
+        .querySelectorAll('nav button')
+        .forEach((b, i) => b.setAttribute('aria-pressed', i === Number(list)));
+      const active = rows().filter((t) => t.state !== 4),
+        oldest = active.reduce((a, b) => (a.hours > b.hours ? a : b));
+      document.querySelector('#summary').textContent =
+        active.length +
+        ' open · Longest wait · ' +
+        steps[oldest.state] +
+        ' (' +
+        age(oldest.hours) +
+        ')';
+      document.querySelector('footer').hidden = list;
+      document.querySelector('footer').style.display = list ? 'none' : 'flex';
+      view.innerHTML = list
+        ? cards(rows())
+        : `<div id="map"><div class="legend"><span>Step</span><span>Tasks</span><span>Oldest</span><span class="people">Contributors</span></div>
+<svg aria-hidden="true" width="27" height="84" viewBox="0 0 27 84" preserveAspectRatio="none"><path d="M22 83 H6 Q1 83 1 77 V7 Q1 1 7 1 H20" fill="none" stroke="#ffa392" stroke-width="2" stroke-dasharray="4 3"/><path d="M22 1 L15 7 V0Z" fill="#ffa392"/></svg>` +
+          steps
+            .map((s, i) => {
+              const set = rows().filter((t) => t.state === i);
+              return `<button class="row ${i === oldest.state ? 'hot' : ''}" onclick="inspect(${i})"><strong>${s}</strong><b>${set.length}<em style="--n:${set.length}"></em></b><span class="wait">${set[0]?.hours ? age(set[0].hours) : '—'}</span><small class="people">${[...new Set(set.map((t) => t.who))].join(', ') || '—'}</small><span>›</span></button>`;
+            })
+            .join('') +
+          '</div>';
+    }
+    render();
+  </script>
+</html>

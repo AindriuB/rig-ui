@@ -1,3 +1,4 @@
+import { graphFor, sameWorkflow, workflowLabel } from '../../state/workflows';
 import { useEffect, useState } from 'react';
 import type { FeedItem } from '../../api/types';
 import { PrChip, TrackerChip } from '../../links';
@@ -52,8 +53,9 @@ export function EventRow({ item, live = false }: { item: FeedItem; live?: boolea
   const workflow = useStore((s) => {
     const wfs = s.workflows;
     if (wfs === 'unavailable') return null;
-    const name = (key ? s.tasks.get(key)?.workflow.name : undefined) ?? s.workflow;
-    return wfs.find((w) => w.name === name) ?? (name ? null : (wfs[0] ?? null));
+    const ref = key ? s.tasks.get(key)?.workflow : undefined;
+    const graph = graphFor(wfs, s.queueWorkflow);
+    return ref && graph && sameWorkflow(graph, ref) ? graph : null;
   });
   const sentBack =
     states !== null && workflow !== null && isFixLoop(workflow, states.from, states.to);
@@ -109,7 +111,7 @@ export function EventRow({ item, live = false }: { item: FeedItem; live?: boolea
           onClick={() =>
             useStore
               .getState()
-              .setSelection({ kind: 'state', workflow: workflow.name, state: states.to })
+              .setSelection({ kind: 'state', workflow: workflowLabel(workflow), state: states.to })
           }
         >
           {swatch(states.to)}

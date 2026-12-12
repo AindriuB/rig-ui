@@ -326,3 +326,40 @@ describe('busLayout', () => {
     });
   });
 });
+
+describe('main path search budget', () => {
+  const chain = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => prefix + i);
+  const links = (names: string[]) =>
+    names.slice(1).map((to, i) => ({ from: names[i]!, to, count: 1 }));
+  it('keeps a linear path and a cycle with a return from every step intact', () => {
+    const names = chain('s', 100);
+    const states = names.map((name) => ({ name, final: false }));
+    for (const returns of [[], names.slice(1).map((from) => ({ from, to: 's0', count: 0 }))]) {
+      const edges = [...links(names), ...returns];
+      const layout = busLayout({ name: 'feedback', initial: 's0', states, edges });
+      expect(layout.rows.map((r) => r.state)).toEqual(names);
+      expect(new Set(layout.routes.keys())).toEqual(
+        new Set(edges.map((e) => edgeId(e.from, e.to))),
+      );
+    }
+  });
+
+  it('stops before the longer late branch but retains its routes and disconnected states', () => {
+    // Advancing by one or two gives over 20,000 possible walks before the second branch.
+    const first = chain('a', 24);
+    const late = chain('b', 25);
+    const states = ['root', ...first, ...late, 'unused'].map((name) => ({
+      name,
+      final: name === 'a23' || name === 'b24',
+    }));
+    const edges = [
+      ...links(['root', ...first]),
+      ...first.slice(2).map((to, i) => ({ from: first[i]!, to, count: 0 })),
+      ...links(['root', ...late]),
+    ];
+    const layout = busLayout({ name: 'branching', initial: 'root', states, edges });
+    expect(layout.rows.map((r) => r.state)).toEqual(states.map((s) => s.name));
+    expect(layout.rows.filter((r) => r.final).map((r) => r.state)).toEqual(['a23', 'b24']);
+    expect(new Set(layout.routes.keys())).toEqual(new Set(edges.map((e) => edgeId(e.from, e.to))));
+  });
+});

@@ -1,11 +1,20 @@
+import { assessment } from '../queue/attention';
+import { graphFor, workflowChoices } from '../../state/workflows';
 import { DetailItem } from './DetailItem';
 import { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { api } from '../../api/client';
 import type { TaskDetail, TaskKey, TaskSummary } from '../../api/types';
-import { formatAgo, formatDuration, isFixLoop, useNow } from '../../lib';
+import {
+  formatAgo,
+  formatDuration,
+  isFixLoop,
+  outgoingRoutes,
+  startState,
+  useNow,
+} from '../../lib';
 import { PrChip, TrackerChip, type PrRef } from '../../links';
-import { since, taskOwner, tasksInState, useLit, useStore } from '../../state';
+import { since, activityContributor, tasksInState, useLit, useStore } from '../../state';
 import { Avatar, Button, StateChip } from '../../ui';
 import './inspector.css';
 
@@ -38,7 +47,9 @@ function Items({
 
 function Routes({ workflow, state }: { workflow: string; state: string }) {
   const graph = useStore((s) =>
-    s.workflows === 'unavailable' ? null : (s.workflows.find((w) => w.name === workflow) ?? null),
+    s.workflows === 'unavailable'
+      ? null
+      : (workflowChoices(s.workflows, s.tasks.values(), s.tasksTruncated).get(workflow) ?? null),
   );
   const setFocus = useStore((s) => s.setFocus);
   if (!graph) return null;
@@ -54,11 +65,17 @@ function Routes({ workflow, state }: { workflow: string; state: string }) {
         {dir === 'in' ? `from ${e.from === '*' ? 'any active state' : e.from}` : `to ${e.to}`}
       </span>
       {isFixLoop(graph, e.from, e.to) && <span className="insp-meta">sent back</span>}
-      <span className="insp-age">{e.count}</span>
+      {dir === 'out' && e.from === '*' ? (
+        <span className="insp-meta">from any active state</span>
+      ) : (
+        <span className="insp-age">{e.count}</span>
+      )}
     </li>
   );
   const ins = graph.edges.filter((e) => e.to === state);
-  const outs = graph.edges.filter((e) => e.from === state);
+  const outs = [...(outgoingRoutes(graph).get(state)?.values() ?? [])];
+  const start = startState(graph) === state;
+  const final = graph.states.some((s) => s.name === state && s.final);
   return (
     <>
       <section>
@@ -66,7 +83,9 @@ function Routes({ workflow, state }: { workflow: string; state: string }) {
         {ins.length ? (
           <ul className="insp-list">{ins.map((e) => row(e, 'in'))}</ul>
         ) : (
-          <p className="insp-meta">Nothing. Tasks start here.</p>
+          <p className="insp-meta">
+            {start ? 'Nothing. Tasks start here.' : 'No incoming transitions.'}
+          </p>
         )}
       </section>
       <section>
@@ -74,7 +93,9 @@ function Routes({ workflow, state }: { workflow: string; state: string }) {
         {outs.length ? (
           <ul className="insp-list">{outs.map((e) => row(e, 'out'))}</ul>
         ) : (
-          <p className="insp-meta">Nothing. This is the end of the flow.</p>
+          <p className="insp-meta">
+            {final ? 'Nothing. This is the end of the flow.' : 'No outgoing transitions.'}
+          </p>
         )}
       </section>
     </>
@@ -86,10 +107,7 @@ function StateView({ workflow, state }: { workflow: string; state: string }) {
   const setFocus = useStore((s) => s.setFocus);
   const final = useStore((s) => {
     if (s.workflows === 'unavailable') return false;
-    return (
-      s.workflows.find((w) => w.name === workflow)?.states.find((x) => x.name === state)?.final ??
-      false
-    );
+    return graphFor(s.workflows, workflow)?.states.find((x) => x.name === state)?.final ?? false;
   });
   const tasks = useStore(useShallow((s) => tasksInState(s, workflow, state)));
   const sinceMap = useStore((s) => s.stateSince);
@@ -120,7 +138,7 @@ function StateView({ workflow, state }: { workflow: string; state: string }) {
                   setSelection({ kind: 'task', key });
                 }}
               >
-                <Avatar subject={taskOwner(useStore.getState(), key)} />
+                <Avatar subject={activityContributor(useStore.getState(), key)} />
                 <span>{t.external?.split(':')[1] || t.short}</span>
                 <span>{t.title}</span>
                 <span className="insp-age">
@@ -174,12 +192,13 @@ function TaskLink({ repo, id, label }: { repo: string; id: string; label: string
 function TaskView({ taskKey }: { taskKey: TaskKey }) {
   const stored = useStore((s) => s.tasks.get(taskKey));
   const stateSince = useStore((s) => s.stateSince.get(taskKey));
-  const owner = useStore((s) => taskOwner(s, taskKey));
+
   const openRun = useStore((s) => s.openRun);
   const detail = useDetail(taskKey);
   const now = useNow(30_000);
   const t: TaskSummary | undefined = stored ?? detail ?? undefined;
   if (!t) return <p className="insp-hint">Loading {taskKey}…</p>;
+  const decision = assessment(t);
   const sinceIso = t.stateEnteredAt ?? stateSince ?? t.updated;
   const children = detail?.children ?? [];
   const rows: [string, React.ReactNode][] = [
@@ -187,7 +206,10 @@ function TaskView({ taskKey }: { taskKey: TaskKey }) {
     ['ID', t.id],
     ['State', <StateChip key="s" state={t.state} />],
     ['Workflow', `${t.workflow.name} v${t.workflow.version}`],
-    ['Owner', <Avatar key="o" subject={owner} />],
+    [
+      'Waiting on',
+      decision ? (decision.waitingOn ?? 'No explicit request') : 'Assessment unavailable',
+    ],
     ['Developers', t.developers.map((d) => <Avatar key={d} subject={d} />)],
     ['Rounds', t.rounds],
     ['Open findings', t.openFindings],

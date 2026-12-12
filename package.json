@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "walkthrough": "npm run build && tsx e2e/walkthrough.ts",
     "build": "vite build",
     "typecheck": "tsc -b",
     "lint": "eslint .",

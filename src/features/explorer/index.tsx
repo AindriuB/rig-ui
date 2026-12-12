@@ -203,6 +203,7 @@ export function ExplorerPanel() {
   const repos = useStore((s) => s.repos);
   const teamCounts = openCountByTeam(useStore());
   const filters = useStore((s) => s.filters);
+  const workflow = useStore((s) => s.queueWorkflow);
   const clearFilters = useStore((s) => s.clearFilters);
   const sorted = [...teams].sort((a, b) => a.name.localeCompare(b.name));
   const inTeam = new Set(teams.flatMap((t) => t.repos));
@@ -211,6 +212,7 @@ export function ExplorerPanel() {
     .filter((k) => !inTeam.has(k))
     .sort();
   const hasFilter =
+    !!workflow ||
     !!filters.team ||
     filters.repos.length > 0 ||
     filters.developers.length > 0 ||

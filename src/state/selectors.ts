@@ -1,3 +1,4 @@
+import { workflowLabel, taskGraph } from './workflows';
 import type { TaskKey, TaskSummary, Team } from '../api/types';
 import type { AppState, Filters } from './store';
 
@@ -34,12 +35,15 @@ export function finalStates(s: AppState): string[] {
   return [...out];
 }
 
-export const inFlight = (s: AppState, task: TaskSummary): boolean =>
-  task.state !== 'stopped' && !finalStates(s).includes(task.state);
+export const inFlight = (s: Pick<AppState, 'workflows'>, task: TaskSummary): boolean =>
+  task.state !== 'stopped' &&
+  !(s.workflows !== 'unavailable'
+    ? (taskGraph(s.workflows, task.workflow)?.states.find((st) => st.name === task.state)?.final ??
+      FALLBACK_FINAL.includes(task.state))
+    : FALLBACK_FINAL.includes(task.state));
 
 function openTasks(s: AppState): TaskSummary[] {
-  const finals = new Set(finalStates(s));
-  return [...s.tasks.values()].filter((t) => t.state !== 'stopped' && !finals.has(t.state));
+  return [...s.tasks.values()].filter((t) => inFlight(s, t));
 }
 
 export function openCountByRepo(s: AppState): Map<string, number> {
@@ -66,11 +70,11 @@ export const since = (s: AppState, t: TaskSummary): string =>
 /** Visible tasks in a state, longest wait first. */
 export function tasksInState(s: AppState, workflow: string, state: string): TaskSummary[] {
   return visibleTasks(s)
-    .filter((t) => t.workflow.name === workflow && t.state === state)
+    .filter((t) => workflowLabel(t.workflow) === workflow && t.state === state)
     .sort((a, b) => Date.parse(since(s, a)) - Date.parse(since(s, b)));
 }
 
-export function taskOwner(s: AppState, key: TaskKey): string {
+export function activityContributor(s: AppState, key: TaskKey): string {
   return s.lastActor.get(key) ?? s.tasks.get(key)?.developers.at(-1) ?? 'unknown';
 }
 
@@ -85,7 +89,7 @@ export function presence(s: AppState, subject: string, now: Date): Presence {
 
 export function wipCount(s: AppState, subject: string): number {
   return openTasks(s).filter(
-    (t) => t.state !== 'planned' && taskOwner(s, `${t.repo}/${t.id}`) === subject,
+    (t) => t.state !== 'planned' && activityContributor(s, `${t.repo}/${t.id}`) === subject,
   ).length;
 }
 

@@ -10,6 +10,8 @@ import type {
   Team,
   WorkflowGraph,
 } from '../api/types';
+import { resolveEdge } from '../lib/workflow';
+import { edgeId, taskGraph, workflowLabel } from './workflows';
 import type { Focus, Landing } from './focus';
 import { closeStream, openStream, resetStreamState } from './stream';
 
@@ -60,14 +62,24 @@ export interface TransitionEmit {
   eventId: string;
 }
 
-export const queueModes = ['blocking', 'all', 'attention', 'mine', 'blocked'] as const;
+export const queueModes = [
+  'blocking',
+  'all',
+  'attention',
+  'mine',
+  'blocked',
+  'reviews',
+  'unknown',
+] as const;
 export type QueueMode = (typeof queueModes)[number];
 export const isQueueMode = (value: unknown): value is QueueMode =>
   queueModes.some((m) => m === value);
 
 export interface AppState {
   groupSteps?: boolean;
+  /** Shared exact workflow label for the queue and dashboard. */
   queueWorkflow?: string;
+  overviewQueue?: string;
   queueMode?: QueueMode;
   tasksLoadedAt: number;
   tasksTruncated: boolean;
@@ -78,6 +90,7 @@ export interface AppState {
   teams: Team[];
   repos: Repo[];
   workflows: WorkflowGraph[] | 'unavailable';
+  liveEdgeCounts: Map<WorkflowGraph, Map<string, number>>;
   stateAges: FlowStates;
   events: StoredEvent[];
   lastEventAt: Map<string, string>;
@@ -109,8 +122,7 @@ export interface AppState {
   setRunTask: (k: TaskKey | null) => void;
   flowMode: FlowMode;
   setFlowMode: (m: FlowMode) => void;
-  workflow: string | null;
-  setWorkflow: (w: string | null) => void;
+
   metricsQuery: MetricsQuery;
   setMetricsQuery: (q: MetricsQuery) => void;
   eventsTab: EventsTab;
@@ -144,6 +156,7 @@ const initialData = () => ({
   developers: [] as Developer[],
   teams: [] as Team[],
   repos: [] as Repo[],
+  liveEdgeCounts: new Map<WorkflowGraph, Map<string, number>>(),
   workflows: 'unavailable' as WorkflowGraph[] | 'unavailable',
   stateAges: { generatedAt: '', states: [] } as FlowStates,
   events: [] as StoredEvent[],
@@ -160,6 +173,7 @@ const initialData = () => ({
 
 const initialView = () => ({
   queueWorkflow: undefined,
+  overviewQueue: undefined,
   groupSteps: undefined,
   queueMode: undefined,
   filters: emptyFilters(),
@@ -169,10 +183,26 @@ const initialView = () => ({
   portalTab: 'flow' as PortalTab,
   runTask: null as TaskKey | null,
   flowMode: 'combined' as FlowMode,
-  workflow: null as string | null,
+
   metricsQuery: defaultMetricsQuery(),
   eventsTab: 'events' as EventsTab,
 });
+
+// A selection from a different workflow cannot describe the newly scoped view.
+export function workflowScope(state: AppState, queueWorkflow?: string) {
+  // The global palette can open a task without changing the current scope.
+  const { selection, tasks } = state;
+  if (state.queueWorkflow === queueWorkflow) {
+    if (!queueWorkflow || selection.kind === 'none') return { queueWorkflow };
+    if (selection.kind === 'state' && selection.workflow === queueWorkflow)
+      return { queueWorkflow };
+    if (selection.kind === 'task') {
+      const task = tasks.get(selection.key);
+      if (task && workflowLabel(task.workflow) === queueWorkflow) return { queueWorkflow };
+    }
+  }
+  return { queueWorkflow, selection: { kind: 'none' } as const, focus: { kind: 'none' } as const };
+}
 
 export const useStore = create<AppState>()((set) => ({
   ...initialData(),
@@ -195,14 +225,14 @@ export const useStore = create<AppState>()((set) => ({
     set((s) => ({
       filters: { ...s.filters, developers: toggle(s.filters.developers, d) },
     })),
-  clearFilters: () => set({ filters: emptyFilters() }),
+  clearFilters: () => set((s) => ({ filters: emptyFilters(), ...workflowScope(s) })),
   setSelection: (selection) => set({ selection }),
   setFocus: (focus) => set({ focus }),
   land: (eventId) => set({ landing: { eventId, at: Date.now() } }),
   setPortalTab: (portalTab) => set({ portalTab }),
   setRunTask: (runTask) => set({ runTask }),
   setFlowMode: (flowMode) => set({ flowMode }),
-  setWorkflow: (workflow) => set({ workflow }),
+
   setMetricsQuery: (metricsQuery) => set({ metricsQuery }),
   setEventsTab: (eventsTab) => set({ eventsTab }),
   openRun: (key) => {
@@ -229,5 +259,19 @@ export const transitions$ = {
 };
 
 export function emitTransition(t: TransitionEmit): void {
+  // The stream has deduplicated and applied this transition. Count it once
+  // per graph snapshot, regardless of which maps are currently mounted.
+  const { tasks, workflows, liveEdgeCounts } = useStore.getState();
+  const task = tasks.get(t.key);
+  if (workflows !== 'unavailable' && task?.workflow.name === t.workflow) {
+    const graph = taskGraph(workflows, task.workflow);
+    const edge = graph && resolveEdge(graph, t.from, t.to);
+    if (graph && edge) {
+      const counts = new Map(liveEdgeCounts.get(graph));
+      const id = edgeId(edge.from, edge.to);
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+      useStore.setState({ liveEdgeCounts: new Map(liveEdgeCounts).set(graph, counts) });
+    }
+  }
   for (const fn of [...listeners]) fn(t);
 }

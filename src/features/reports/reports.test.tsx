@@ -180,6 +180,29 @@ describe('views storage', () => {
 });
 
 describe('SavedViewsSection', () => {
+  it('clears a global task selection when reapplying a saved view of another version', async () => {
+    const { SavedViewsSection, store, views } = await freshAll();
+    const queueWorkflow = 'default v2';
+    store.setState({ queueWorkflow });
+    views.saveView('Second', {
+      filters: store.getState().filters,
+      flowMode: 'combined',
+      portalTab: 'flow',
+      queueWorkflow,
+    });
+    const first = tasksFixture.find((t) => t.workflow.version === 1)!;
+    store.getState().openRun(taskKey(first.repo, first.id));
+    expect(store.getState().queueWorkflow).toBe(queueWorkflow);
+    expect(store.getState().selection.kind).toBe('task');
+    render(<SavedViewsSection />);
+    fireEvent.click(screen.getByRole('button', { name: /Second/ }));
+    expect(store.getState()).toMatchObject({
+      queueWorkflow,
+      portalTab: 'flow',
+      selection: { kind: 'none' },
+    });
+  });
+
   it('AC1/AC3 saves through the form, shows errors, and applies a view', async () => {
     const { SavedViewsSection, store } = await freshAll();
     store.getState().setFilters({ repos: ['rig-ui'] });
@@ -299,6 +322,7 @@ describe('CSV', () => {
       'openFindings',
       'timeInState',
       'updated',
+      'waitingOn',
     ]);
     expect(parsed).toHaveLength(tasks.length + 1);
     expect(parsed[1]![3]).toBe('a, "b"\nc');

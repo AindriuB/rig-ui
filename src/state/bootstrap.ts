@@ -119,6 +119,7 @@ async function load(token: number): Promise<void> {
       lastEventAt,
       user: val(me) ?? null,
       workflows: val(workflows) ?? 'unavailable',
+      liveEdgeCounts: new Map(),
       stateAges: val(stateAges) ?? { generatedAt: '', states: [] },
       serverInfo: { uiVersion: version(val(ui)), hqVersion: version(val(hq)) },
       loadState: 'ready',

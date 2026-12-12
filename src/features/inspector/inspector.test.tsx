@@ -64,7 +64,9 @@ describe('InspectorPanel', () => {
 
   it('AC2 lists a state oldest wait first and selects on click', () => {
     load(task('a'), task('b'), task('c', { state: 'planned' }));
-    useStore.getState().setSelection({ kind: 'state', workflow: 'default', state: 'implementing' });
+    useStore
+      .getState()
+      .setSelection({ kind: 'state', workflow: 'default v3', state: 'implementing' });
     render(<InspectorPanel />);
     const rows = screen.getAllByRole('button');
     expect(rows).toHaveLength(2);
@@ -78,9 +80,11 @@ describe('InspectorPanel', () => {
 
   it('AC2 rows match tasksInState and show ticket key or short', () => {
     load(task('a', { external: 'jira:PROJ-9' }), task('b'));
-    useStore.getState().setSelection({ kind: 'state', workflow: 'default', state: 'implementing' });
+    useStore
+      .getState()
+      .setSelection({ kind: 'state', workflow: 'default v3', state: 'implementing' });
     render(<InspectorPanel />);
-    const want = tasksInState(useStore.getState(), 'default', 'implementing').map((t) => t.id);
+    const want = tasksInState(useStore.getState(), 'default v3', 'implementing').map((t) => t.id);
     const rows = screen.getAllByRole('button');
     expect(rows.map((r) => r.textContent)).toEqual(
       want.map((id) => expect.stringContaining(`Title ${id}`)),
@@ -102,7 +106,7 @@ describe('InspectorPanel', () => {
       'ID',
       'State',
       'Workflow',
-      'Owner',
+      'Waiting on',
       'Developers',
       'Rounds',
       'Open findings',
@@ -123,6 +127,29 @@ describe('InspectorPanel', () => {
     useStore.getState().setSelection({ kind: 'task', key: 'r/a' });
     fireEvent.click(await screen.findByRole('button', { name: 'Open run' }));
     expect(openRun).toHaveBeenCalledWith('r/a');
+  });
+
+  it('keeps unavailable assessment distinct from an assessed task with no request', () => {
+    load(task('a', { attention: null }));
+    vi.spyOn(api, 'getTask').mockReturnValue(new Promise(() => {}));
+    useStore.getState().setSelection({ kind: 'task', key: 'r/a' });
+    render(<InspectorPanel />);
+    expect(screen.getByText('Assessment unavailable')).toBeInTheDocument();
+    expect(screen.queryByText('No explicit request')).toBeNull();
+    act(() =>
+      load(
+        task('a', {
+          attention: {
+            v: 1,
+            state: 'implementing',
+            status: 'progress',
+            reason: 'Working',
+            waitingOnViewer: false,
+          },
+        }),
+      ),
+    );
+    expect(screen.getByText('No explicit request')).toBeInTheDocument();
   });
 
   it('AC3 no PR chip without pr', () => {
@@ -216,7 +243,9 @@ describe('InspectorPanel linking', () => {
   function setup() {
     load(task('a'), task('b'));
     useStore.setState({ workflows: [graph] });
-    useStore.getState().setSelection({ kind: 'state', workflow: 'default', state: 'implementing' });
+    useStore
+      .getState()
+      .setSelection({ kind: 'state', workflow: 'default v3', state: 'implementing' });
     render(<InspectorPanel />);
   }
 
@@ -237,10 +266,39 @@ describe('InspectorPanel linking', () => {
     );
   });
 
+  it('shows wildcard destinations without attributing global totals or inferring starts and endings', () => {
+    const definition = {
+      ...graph,
+      initial: 'planned',
+      states: [...graph.states, { name: 'parked', final: false, count: 0 }],
+      edges: [...graph.edges, { from: '*', to: 'reviewing', count: 99 }],
+    };
+    useStore.setState({ workflows: [definition] });
+    const select = (state: string) =>
+      act(() => useStore.getState().setSelection({ kind: 'state', workflow: 'default v3', state }));
+    render(<InspectorPanel />);
+    select('parked');
+    expect(screen.getByText('to reviewing')).toBeInTheDocument();
+    expect(screen.queryByText('99')).toBeNull();
+    expect(screen.queryByText(/Tasks start here|end of the flow/)).toBeNull();
+    select('implementing');
+    expect(screen.getAllByText('to reviewing')).toHaveLength(1);
+    expect(screen.getByTestId('insp-route-implementing-reviewing')).toHaveTextContent('7');
+    select('done');
+    expect(screen.queryByText('to reviewing')).toBeNull();
+    expect(screen.getByText(/end of the flow/)).toBeInTheDocument();
+    select('planned');
+    expect(screen.getByText(/Tasks start here/)).toBeInTheDocument();
+    act(() => useStore.setState({ workflows: [{ ...definition, edges: graph.edges }] }));
+    select('parked');
+    expect(screen.getByText('No outgoing transitions.')).toBeInTheDocument();
+    expect(screen.queryByText(/Tasks start here|end of the flow/)).toBeNull();
+  });
+
   it('AC2 shows the empty text', () => {
     useStore.setState({ workflows: [graph] });
     load();
-    useStore.getState().setSelection({ kind: 'state', workflow: 'default', state: 'done' });
+    useStore.getState().setSelection({ kind: 'state', workflow: 'default v3', state: 'done' });
     render(<InspectorPanel />);
     expect(screen.getByText('Nothing. This is the end of the flow.')).toBeInTheDocument();
   });

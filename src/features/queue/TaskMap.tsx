@@ -1,7 +1,9 @@
+import { taskGraph } from '../../state/workflows';
 import { useRef, useState } from 'react';
 import type { WorkflowGraph, TaskSummary, TransitionData } from '../../api/types';
 import { resolveEdge } from '../../lib';
 import { useStore, edgeId } from '../../state';
+import { StateList } from '../flow/StateList';
 import { FlowGraph } from '../flow/FlowGraph';
 import { workflowLabel } from './model';
 
@@ -38,10 +40,7 @@ export function TaskMap({
   const workflows = useStore((s) => s.workflows);
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const definition =
-    workflows === 'unavailable'
-      ? undefined
-      : workflows.find((w) => w.name === task.workflow.name && w.version === task.workflow.version);
+  const definition = workflows === 'unavailable' ? undefined : taskGraph(workflows, task.workflow);
   if (!definition)
     return <p className="queue-context">Map unavailable for {workflowLabel(task.workflow)}</p>;
   const projected = open ? project(definition, task.state, transitions) : null;
@@ -65,6 +64,15 @@ export function TaskMap({
           <strong>
             {workflowLabel(task.workflow)} · {task.id}
           </strong>
+          {projected && (
+            <StateList
+              graph={definition}
+              counts={projected.trail.entries}
+              current={task.state}
+              partial={partial}
+              hasUnmatchedTransitions={projected.missing > 0}
+            />
+          )}
           <button onClick={() => dialog.current?.close()}>Close map</button>
         </header>
         {projected && (

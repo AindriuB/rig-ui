@@ -4,7 +4,13 @@ import type { AppState, FlowMode, PortalTab } from '../state';
 
 export type RouteState = Pick<
   AppState,
-  'portalTab' | 'runTask' | 'flowMode' | 'queueMode' | 'queueWorkflow' | 'groupSteps'
+  | 'portalTab'
+  | 'runTask'
+  | 'flowMode'
+  | 'queueMode'
+  | 'queueWorkflow'
+  | 'groupSteps'
+  | 'overviewQueue'
 > & {
   filters: { team?: string; repos: string[]; developers: string[]; states: string[] };
 };
@@ -45,11 +51,13 @@ export function parseRoute(url: string): RouteState {
       out.runTask = `${repo}/${id}`;
     }
   }
+  const workflow = q.get('workflow');
+  if (workflow) out.queueWorkflow = workflow;
+  const overview = q.get('overviewQueue');
+  if (isQueueMode(overview) && overview !== 'reviews') out.overviewQueue = overview;
   const mode = q.get('queue');
   if (u.pathname === '/queue' || (out.runTask && isQueueMode(mode))) {
     if (q.get('group') === 'step') out.groupSteps = true;
-    const workflow = q.get('workflow');
-    if (workflow) out.queueWorkflow = workflow;
     out.queueMode = isQueueMode(mode) ? mode : 'blocking';
   }
   return out;
@@ -80,7 +88,8 @@ export function formatRoute(s: RouteState): string {
   if (s.flowMode === ('byDeveloper' satisfies FlowMode)) q.set('mode', 'lanes');
   if (s.queueMode && (s.portalTab === 'run' || s.queueMode !== 'blocking'))
     q.set('queue', s.queueMode);
-  if (s.queueMode && s.queueWorkflow) q.set('workflow', s.queueWorkflow);
+  if (s.overviewQueue) q.set('overviewQueue', s.overviewQueue);
+  if (s.queueWorkflow) q.set('workflow', s.queueWorkflow);
   if (s.queueMode && s.groupSteps) q.set('group', 'step');
   const qs = q.toString();
   return routePath(s) + (qs ? `?${qs}` : '');

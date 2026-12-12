@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { formatAgo, formatDuration, useNow } from '../../lib';
 import { PrChip, TrackerChip, useLinkConfig } from '../../links';
-import { filterTasks, useStore, type AppState } from '../../state';
+import { filterTasks, useStore, workflowScope, type AppState } from '../../state';
 import { buildRows, csvFilename, csvOf, downloadCsv, TABLE_COLUMNS, type TaskRow } from './csv';
 import { queueTasks } from '../queue/model';
 import { deleteView, renameView, saveView, useViews, type SavedView } from './views';
@@ -27,7 +27,6 @@ function useViewCounts(views: SavedView[]) {
 function useApplyView() {
   const setFilters = useStore((s) => s.setFilters);
   const setFlowMode = useStore((s) => s.setFlowMode);
-  const setPortalTab = useStore((s) => s.setPortalTab);
   return (v: SavedView) => {
     setFilters({
       team: v.filters.team,
@@ -38,14 +37,11 @@ function useApplyView() {
       to: undefined,
     });
     setFlowMode(v.flowMode);
-    if (v.queueMode)
-      useStore.setState({
-        portalTab: 'flow',
-        queueMode: v.queueMode,
-        groupSteps: v.groupSteps,
-        queueWorkflow: v.queueWorkflow,
-      });
-    else setPortalTab(v.portalTab);
+    useStore.setState((s) => ({
+      ...workflowScope(s, v.queueWorkflow),
+      portalTab: v.queueMode ? 'flow' : v.portalTab,
+      ...(v.queueMode && { queueMode: v.queueMode, groupSteps: v.groupSteps }),
+    }));
   };
 }
 
@@ -71,8 +67,8 @@ export function SavedViewsSection() {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const { filters, flowMode, portalTab } = useStore.getState();
-    const err = saveView(name, { filters, flowMode, portalTab });
+    const { filters, flowMode, portalTab, queueWorkflow } = useStore.getState();
+    const err = saveView(name, { filters, flowMode, portalTab, queueWorkflow });
     setError(err);
     if (!err) {
       setAdding(false);
@@ -234,13 +230,14 @@ export function TasksPanel() {
   const now = useNow(30000);
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null);
 
+  const queueWorkflow = useStore((s) => s.queueWorkflow);
   const rows = useMemo(() => {
-    const list = visible({ tasks, filters, teams });
+    const list = queueTasks(visible({ tasks, filters, teams }), { queueWorkflow });
     const built = buildRows({ tasks, lastActor, stateSince }, list, config, now);
     if (!sort) return built;
     const sign = sort.dir === 'asc' ? 1 : -1;
     return [...built].sort((a, b) => sign * compare(a.values[sort.key]!, b.values[sort.key]!));
-  }, [tasks, filters, teams, lastActor, stateSince, config, now, sort]);
+  }, [tasks, filters, teams, lastActor, stateSince, config, now, sort, queueWorkflow]);
 
   const toggleSort = (key: SortKey) =>
     setSort((s) =>
@@ -258,6 +255,7 @@ export function TasksPanel() {
     <div data-testid="panel-tasks" className="tasks">
       <div className="tasks-bar">
         <span>{rows.length} tasks</span>
+        {queueWorkflow && <span>Workflow · {queueWorkflow}</span>}
         <button type="button" onClick={exportAll}>
           Export CSV
         </button>
@@ -302,7 +300,7 @@ export function TasksPanel() {
                 <td>{v.title}</td>
                 <td>{v.state}</td>
                 <td>{v.workflow}</td>
-                <td>{v.owner}</td>
+                <td>{v.waitingOn}</td>
                 <td onClick={(e) => e.stopPropagation()}>
                   <TrackerChip external={r.task.external} />
                 </td>

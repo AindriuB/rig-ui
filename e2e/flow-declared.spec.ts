@@ -45,3 +45,18 @@ test('declared but unused edges and states render with count 0', async ({ signed
   await expect(page.getByTestId('flow-count-parked')).toHaveText('0');
   await expect(page.getByTestId('flow-node-parked')).not.toContainText('longest');
 });
+
+test('state list shows wildcard destinations even without a direct edge', async ({
+  signedIn: page,
+}) => {
+  await open(page);
+  await page.getByRole('button', { name: 'State list' }).click();
+  const list = page.getByRole('dialog', { name: 'Workflow state list' });
+  const parked = list.locator('details').filter({ hasText: 'parked' });
+  await parked.locator('summary').click();
+  await expect(parked.getByText('To · stopped')).toBeVisible();
+  await parked.getByRole('button', { name: 'Select parked' }).click();
+  const inspector = page.getByTestId('panel-inspector');
+  await expect(inspector.getByText('to stopped')).toBeVisible();
+  await expect(inspector).not.toContainText(/Tasks start here|end of the flow/);
+});

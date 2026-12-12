@@ -1,4 +1,4 @@
-import { test, expect, taskDetailFixture } from './support/test';
+import { test, expect, taskDetailFixture, workflowsFixture } from './support/test';
 
 for (const width of [320, 1280]) {
   test('queue to findings and back at ' + width, async ({ signedIn: page }) => {
@@ -216,4 +216,39 @@ test('ten child tasks can be filtered and opened without losing queue position',
   await expect(page.getByRole('heading', { name: 'Child tasks (10)' })).toBeVisible();
   await page.getByRole('button', { name: /Task queue/ }).click();
   await expect(row).toBeFocused();
+});
+
+test('task map state list warns when the history read failed', async ({ signedIn: page }) => {
+  const { repo, id } = taskDetailFixture;
+  await page.route('**/api/v1/tasks/' + id + '/events**', (route) =>
+    route.fulfill({ body: 'invalid JSON' }),
+  );
+  await page.goto('/run/' + repo + '/' + id + '?queue=all');
+  await expect(page.getByText('History unavailable or incomplete.')).toBeVisible();
+  await page.getByRole('button', { name: 'Open workflow map' }).click();
+  await page.getByRole('button', { name: 'State list' }).click();
+  const list = page.getByRole('dialog', { name: 'Workflow state list' });
+  await expect(
+    list.getByText(/recorded arrivals for this task. History may be incomplete/),
+  ).toBeVisible();
+});
+
+test('state list flags unmatched transitions even with a complete task history', async ({
+  signedIn: page,
+}) => {
+  const { repo, id } = taskDetailFixture;
+  const graph = workflowsFixture[0]!;
+  const edges = graph.edges.filter((e) => !(e.from === 'verified' && e.to === 'implementing'));
+  await page.route('**/api/v1/workflows*', (route) =>
+    route.fulfill({ json: { items: [{ ...graph, edges }] } }),
+  );
+  await page.goto('/run/' + repo + '/' + id + '?queue=all');
+  await expect(page.locator('.queue-history li')).toHaveCount(6);
+  await page.getByRole('button', { name: 'Open workflow map' }).click();
+  const warning = 'Some transitions have no matching route.';
+  await expect(page.getByRole('dialog', { name: 'Workflow map' })).toContainText(warning);
+  await page.getByRole('button', { name: 'State list' }).click();
+  const list = page.getByRole('dialog', { name: 'Workflow state list' });
+  await expect(list.getByText(warning, { exact: false })).toBeVisible();
+  await expect(list).not.toContainText('History may be incomplete.');
 });

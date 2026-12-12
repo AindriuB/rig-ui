@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FIXTURE_NOW, tasksFixture, workflowsFixture } from '../../api/fixtures';
 import { taskKey, type TaskSummary } from '../../api/types';
 import { formatDuration, orderStates } from '../../lib';
-import { resetStore, taskOwner, useStore } from '../../state';
+import { resetStore, activityContributor, useStore } from '../../state';
 import { Lanes } from './index';
 
 const reduced = vi.hoisted(() => ({ value: false }));
@@ -23,7 +23,7 @@ function load(tasks: TaskSummary[] = tasksFixture) {
   });
 }
 
-const owner = (t: TaskSummary) => taskOwner(useStore.getState(), keyOf(t));
+const owner = (t: TaskSummary) => activityContributor(useStore.getState(), keyOf(t));
 
 beforeEach(() => {
   resetStore();

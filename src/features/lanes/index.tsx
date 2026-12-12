@@ -65,11 +65,12 @@ function LaneChip({
   );
 }
 
-export function Lanes() {
+export function Lanes({ scope }: { scope?: string } = {}) {
   const tasks = useStore((s) => s.tasks);
   const lastActor = useStore((s) => s.lastActor);
   const workflows = useStore((s) => s.workflows);
-  const workflow = useStore((s) => s.workflow);
+  const selected = useStore((s) => s.queueWorkflow);
+  const queueWorkflow = scope ?? selected;
   const filters = useStore((s) => s.filters);
   const teams = useStore((s) => s.teams);
   const stateSince = useStore((s) => s.stateSince);
@@ -78,8 +79,8 @@ export function Lanes() {
   const { theme } = useTheme();
 
   const snap = useMemo(
-    () => ({ tasks, lastActor, workflows, workflow, filters, teams, stateSince }),
-    [tasks, lastActor, workflows, workflow, filters, teams, stateSince],
+    () => ({ tasks, lastActor, workflows, queueWorkflow, filters, teams, stateSince }),
+    [tasks, lastActor, workflows, queueWorkflow, filters, teams, stateSince],
   );
   const { columns, lanes } = useMemo(() => buildLanes(snap), [snap]);
 
