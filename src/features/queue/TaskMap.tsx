@@ -70,6 +70,7 @@ export function TaskMap({
               counts={projected.trail.entries}
               current={task.state}
               partial={partial}
+              hasUnmatchedTransitions={projected.missing > 0}
             />
           )}
           <button onClick={() => dialog.current?.close()}>Close map</button>

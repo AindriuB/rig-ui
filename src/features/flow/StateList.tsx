@@ -9,12 +9,14 @@ export function StateList({
   counts,
   current,
   partial,
+  hasUnmatchedTransitions,
   onSelect,
 }: {
   graph: WorkflowGraph;
   counts: Map<string, number>;
   current?: string;
   partial?: boolean;
+  hasUnmatchedTransitions?: boolean;
   onSelect?: (state: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -65,6 +67,7 @@ export function StateList({
           Expand a state to see declared transitions. Counts show{' '}
           {current === undefined ? 'matching tasks' : 'recorded arrivals for this task'}.
           {partial && ' History may be incomplete.'}
+          {hasUnmatchedTransitions && ' Some transitions have no matching route.'}
         </p>
         {open &&
           graph.states.map(({ name, final }) => (
