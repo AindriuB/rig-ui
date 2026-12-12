@@ -299,3 +299,62 @@ test('revision-specific requests update the viewer queue and clear on cancellati
   await expect(page.getByRole('button', { name: 'Waiting on me (0)' })).toBeVisible();
   await expect(page.locator('a[data-task]')).toHaveCount(0);
 });
+
+test('a moving tip invalidates the open review without changing the historical verdict', async ({
+  signedIn: page,
+}) => {
+  const start = new Date();
+  await page.clock.install({ time: start });
+  const revision = 'a'.repeat(40);
+  const moved = 'b'.repeat(40);
+  let head = revision;
+  const response = () => ({
+    ...base,
+    attention: {
+      v: 1,
+      state: base.state,
+      status: 'waiting',
+      reason: 'Review requested',
+      waitingOn: 'sam',
+      waitingOnViewer: true,
+      waitingSince: entered,
+      reviewRevision: revision,
+      checks: [{ stage: 'Tests', status: 'pass', evalId: check.data.id }],
+      head,
+      headObservedAt: start.toISOString(),
+      headExpiresAt: new Date(+start + 90000).toISOString(),
+      freshness: head === revision ? 'current' : 'stale',
+    },
+  });
+  await page.route('**/api/v1/tasks?*', (r) =>
+    r.fulfill({ json: { items: [response()], next: null } }),
+  );
+  await page.route('**/api/v1/tasks/' + base.id + '?*', (r) => r.fulfill({ json: response() }));
+  await page.route('**/api/v1/tasks/' + base.id + '/events?*', (r) =>
+    r.fulfill({
+      json: { items: [{ ...check, data: { ...check.data, sha: revision } }], next: null },
+    }),
+  );
+  await page.goto('/queue?queue=mine');
+  const matches = page.getByText('Requested revision matches branch tip');
+  const stale = page.getByText(/Branch changed/);
+  await expect(matches).toBeVisible();
+  head = moved;
+  await page.clock.fastForward(21000);
+  await expect(stale).toBeVisible();
+  await page.locator('a[data-task]').click();
+  await expect(page.getByText('Reported branch tip · ' + moved)).toBeVisible();
+  head = revision;
+  await page.clock.fastForward(21000);
+  await expect(matches).toBeVisible();
+  head = moved;
+  await page.clock.fastForward(21000);
+  await expect(stale).toBeVisible();
+  await page.getByRole('button', { name: 'View Tests result' }).click();
+  await expect(page.getByText('Referenced by review request').locator('..')).toBeFocused();
+  await page.clock.fastForward(30000);
+  await expect(page.getByText('Branch freshness unknown')).toBeVisible();
+  await expect(page.getByText(/Reported branch tip/)).toHaveCount(0);
+  await expect(page.getByText('Tests · pass', { exact: true })).toBeVisible();
+  await expect(page.getByText('Waiting on sam')).toBeVisible();
+});

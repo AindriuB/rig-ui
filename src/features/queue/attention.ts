@@ -14,6 +14,9 @@ type Assessment = {
   reviewRevision?: string;
   checks?: { stage: string; status: 'pass' | 'fail' | 'missing' | 'stale'; evalId?: string }[];
   head?: string;
+  freshness?: 'current' | 'stale' | 'unknown';
+  headObservedAt?: string;
+  headExpiresAt?: string;
   evidenceEventId?: string;
 };
 
@@ -138,4 +141,23 @@ export function findingRank(item: unknown) {
   if (item.severity === 'P1') return 0;
   if (item.severity === 'P2') return 1;
   return 2;
+}
+
+// Compare only the server's declared decision with its supporting observation.
+// A request-time pass never establishes freshness by itself.
+export function reviewFreshness(a: Assessment, now: number) {
+  if (
+    !a.reviewRevision ||
+    !a.head ||
+    !/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(a.head) ||
+    !text(a.headObservedAt) ||
+    !text(a.headExpiresAt)
+  )
+    return 'unknown';
+  const observed = Date.parse(a.headObservedAt);
+  const expires = Date.parse(a.headExpiresAt);
+  if (!(observed <= now && now < expires && expires - observed <= 90000)) return 'unknown';
+  if (a.freshness === 'current' && a.head === a.reviewRevision) return 'current';
+  if (a.freshness === 'stale' && a.head !== a.reviewRevision) return 'stale';
+  return 'unknown';
 }

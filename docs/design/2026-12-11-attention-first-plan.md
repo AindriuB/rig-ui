@@ -52,3 +52,11 @@ For a pilot with shared kit-loop v6, run the sibling HQ helper from this checkou
     ../rig-hq/scripts/request-review --with-review-field t-memn --cancel
 
 The helper temporarily adds a string field to the effective workflow for one invocation. It reads the configured task branch, here `task/review-request-rollout`. Confirm the SHA with `rig task situation t-memn --offline --json` before requesting review. A new request replaces an earlier one. The UI shows the requested revision and the reported checks as of that request.
+
+## Branch freshness · t-jbss
+
+For revision-specific requests the queue and task detail show whether the requested SHA matches the local task branch tip reported by the requesting relay. A changed branch keeps the reviewer and the original evidence visible. The match describes the revision only. A matching tip does not grant permission to advance.
+
+HQ migration 0016 and a relay running with `--review-heads` are required for live observations. Reproject older requests after upgrading HQ so their field event IDs are available. With a two-second relay loop, allow approximately 30 seconds for a sample and another 20 seconds for a visible review to refresh. No task history fetch is needed for these polls. Reports expire after 90 seconds. Missing or inconsistent reports and older HQ versions show **Branch freshness unknown**.
+
+The integration test `TestReviewBranchMove` in rig-hq exercises two Git commits and a single request through Rig, the relay and PostgreSQL. The browser test in `e2e/attention.spec.ts` advances the clock through a changed tip and expiry while keeping the original result reachable.

@@ -13,6 +13,7 @@ import { Controls } from './Controls';
 import { groupsFor, queueTasks } from './model';
 import { TaskMap } from './TaskMap';
 import { assessment, enteredAt, evaluations, findingRank, recordedState } from './attention';
+import { ReviewStatus } from './ReviewStatus';
 import './queue.css';
 
 type Mode = NonNullable<AppState['queueMode']>;
@@ -101,7 +102,15 @@ function Related({
   );
 }
 
-function Decision({ task, now }: { task: TaskSummary; now: Date }) {
+function Decision({
+  task,
+  now,
+  detail = false,
+}: {
+  task: TaskSummary;
+  now: Date;
+  detail?: boolean;
+}) {
   const a = assessment(task);
   if (!a) return null;
   const issues = a.checks?.filter((c) => c.status !== 'pass').length ?? 0;
@@ -110,6 +119,13 @@ function Decision({ task, now }: { task: TaskSummary; now: Date }) {
     <span className="queue-decision">
       <strong className={a.status === 'blocked' ? 'queue-alert' : ''}>{a.reason}</strong>
       {a.waitingOn && <span>Waiting on {a.waitingOn}</span>}
+      {a.reviewRevision && (
+        <ReviewStatus
+          key={typeof a.headObservedAt === 'string' ? a.headObservedAt : undefined}
+          task={task}
+          detail={detail}
+        />
+      )}
       {issues > 0 && (
         <span className="queue-alert">
           {issues === 1 ? '1 check needs review' : issues + ' checks need review'}
@@ -163,7 +179,7 @@ function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }
           <section className="queue-summary">
             <strong>{t.state}</strong>
             {entry && <span> · Entered {formatAgo(entry, now)}</span>}
-            {decision && <Decision task={t} now={now} />}
+            {decision && <Decision task={t} now={now} detail />}
             {!decision &&
               run?.detail &&
               (stored?.attention !== undefined || t.attention !== undefined) && (
@@ -214,10 +230,9 @@ function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }
                 ) : (
                   <p>No check summary available for this request.</p>
                 )}
-                <p className="queue-context">The branch may have changed since this request.</p>
               </>
             )}
-            {decision?.head && (
+            {decision?.head && !decision.reviewRevision && (
               <p>
                 Branch head · <code>{decision.head}</code>
               </p>

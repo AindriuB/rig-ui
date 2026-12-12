@@ -84,17 +84,33 @@ export function useRun(key: TaskKey | null): RunData | null {
     };
 
     let request = 0;
+    let poll: ReturnType<typeof setTimeout> | undefined;
+    let watching = false;
     const refreshDetail = (): void => {
+      clearTimeout(poll);
       const current = ++request;
       api
         .getTask(id, repo)
         .then((detail) => {
-          if (!stale && current === request) update((d) => ({ ...d, detail, detailFailed: false }));
+          if (stale || current !== request) return;
+          const a = detail.attention;
+          watching = typeof a === 'object' && a !== null && 'reviewRevision' in a;
+          update((d) => ({ ...d, detail, detailFailed: false }));
         })
         .catch(() => {
           if (!stale && current === request) update((d) => ({ ...d, detailFailed: true }));
+        })
+        .finally(() => {
+          if (!stale && current === request && watching)
+            poll = setTimeout(() => {
+              if (!document.hidden) refreshDetail();
+            }, 20000);
         });
     };
+    const resume = () => {
+      if (watching && !document.hidden) refreshDetail();
+    };
+    document.addEventListener('visibilitychange', resume);
 
     const upgradeThin = (): void => {
       let changed = false;
@@ -173,6 +189,8 @@ export function useRun(key: TaskKey | null): RunData | null {
 
     return () => {
       stale = true;
+      clearTimeout(poll);
+      document.removeEventListener('visibilitychange', resume);
       unsubscribe();
       unsubscribeStore();
     };
