@@ -11,7 +11,7 @@ import type {
   WorkflowGraph,
 } from '../api/types';
 import { resolveEdge } from '../lib/workflow';
-import { edgeId, taskGraph } from './workflows';
+import { edgeId, taskGraph, workflowLabel } from './workflows';
 import type { Focus, Landing } from './focus';
 import { closeStream, openStream, resetStreamState } from './stream';
 
@@ -190,9 +190,18 @@ const initialView = () => ({
 
 // A selection from a different workflow cannot describe the newly scoped view.
 export function workflowScope(state: AppState, queueWorkflow?: string) {
-  return state.queueWorkflow === queueWorkflow
-    ? { queueWorkflow }
-    : { queueWorkflow, selection: { kind: 'none' } as const, focus: { kind: 'none' } as const };
+  // The global palette can open a task without changing the current scope.
+  const { selection, tasks } = state;
+  if (state.queueWorkflow === queueWorkflow) {
+    if (!queueWorkflow || selection.kind === 'none') return { queueWorkflow };
+    if (selection.kind === 'state' && selection.workflow === queueWorkflow)
+      return { queueWorkflow };
+    if (selection.kind === 'task') {
+      const task = tasks.get(selection.key);
+      if (task && workflowLabel(task.workflow) === queueWorkflow) return { queueWorkflow };
+    }
+  }
+  return { queueWorkflow, selection: { kind: 'none' } as const, focus: { kind: 'none' } as const };
 }
 
 export const useStore = create<AppState>()((set) => ({
