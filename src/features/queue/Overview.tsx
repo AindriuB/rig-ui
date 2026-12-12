@@ -1,3 +1,4 @@
+import { dashboardPath } from '../../shell/home';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { api } from '../../api/client';
 import { taskKey, type TaskKey, type OverviewMode, type OverviewPage } from '../../api/types';
@@ -207,7 +208,7 @@ export function Overview() {
             </button>
           ) : (
             <>
-              <a href="/">Dashboard</a>
+              <a href={dashboardPath}>Dashboard</a>
               <a href={'/queue?' + queueParams}>Queue</a>
               <button disabled={pending} onClick={() => void read('refresh')}>
                 {pending ? 'Loading…' : 'Refresh'}

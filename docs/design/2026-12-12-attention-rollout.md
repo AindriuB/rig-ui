@@ -45,3 +45,14 @@ and where focus lands. A desktop accessibility tree cannot confirm this.
 Record whether an empty filtered view or incomplete assessment was mistaken
 for a clear queue. Revisit home only after the walkthrough supports the
 change and any accessibility blockers have been resolved.
+
+## Homelab pilot update · t-58dp
+
+Andrew chose to try Overview as the starting page on homelab. Build the
+homelab UI with `--build-arg VITE_OVERVIEW_HOME=1`. A fresh visit to
+`/` opens Overview. The dashboard remains available at `/dashboard` and
+the Dashboard link. Existing root URLs with filters still open the dashboard.
+Queue, report and task links keep their routes.
+
+Other builds retain the dashboard at home. Rebuild without the argument
+to end the pilot. The human walkthrough and iPhone checks above remain open.

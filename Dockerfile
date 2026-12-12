@@ -3,6 +3,7 @@ WORKDIR /web
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+ARG VITE_OVERVIEW_HOME=0
 RUN npm run build
 
 FROM node:24-slim AS server
