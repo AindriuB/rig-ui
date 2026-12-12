@@ -8,25 +8,34 @@ export function StateList({
   graph,
   counts,
   current,
+  partial,
   onSelect,
 }: {
   graph: WorkflowGraph;
   counts: Map<string, number>;
   current?: string;
+  partial?: boolean;
   onSelect?: (state: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const { start, incoming, outgoing } = useMemo(() => {
     const incoming = new Map<string, string[]>();
-    const outgoing = new Map<string, string[]>();
+    const outgoing = new Map<string, Set<string>>();
     for (const { name } of graph.states) {
       incoming.set(name, []);
-      outgoing.set(name, []);
+      outgoing.set(name, new Set());
     }
+    outgoing.set('*', new Set());
     for (const { from, to } of graph.edges) {
       incoming.get(to)?.push(from === '*' ? 'any state (*)' : from);
-      outgoing.get(from)?.push(to);
+      outgoing.get(from)?.add(to);
+    }
+    // Match the wildcard stubs on the map. A direct edge takes precedence.
+    for (const to of outgoing.get('*')!) {
+      for (const { name, final } of graph.states) {
+        if (!final && name !== to) outgoing.get(name)!.add(to);
+      }
     }
     return { start: startState(graph), incoming, outgoing };
   }, [graph]);
@@ -55,6 +64,7 @@ export function StateList({
         <p>
           Expand a state to see declared transitions. Counts show{' '}
           {current === undefined ? 'matching tasks' : 'recorded arrivals for this task'}.
+          {partial && ' History may be incomplete.'}
         </p>
         {open &&
           graph.states.map(({ name, final }) => (
@@ -66,7 +76,7 @@ export function StateList({
                 {current === name && ' · current'} · {counts.get(name) ?? 0}
               </summary>
               <div>From · {incoming.get(name)?.join(', ') || 'None'}</div>
-              <div>To · {outgoing.get(name)?.join(', ') || 'None'}</div>
+              <div>To · {[...outgoing.get(name)!].join(', ') || 'None'}</div>
               {onSelect && (
                 <Button
                   onClick={() => {

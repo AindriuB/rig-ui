@@ -217,3 +217,18 @@ test('ten child tasks can be filtered and opened without losing queue position',
   await page.getByRole('button', { name: /Task queue/ }).click();
   await expect(row).toBeFocused();
 });
+
+test('task map state list warns when the history read failed', async ({ signedIn: page }) => {
+  const { repo, id } = taskDetailFixture;
+  await page.route('**/api/v1/tasks/' + id + '/events**', (route) =>
+    route.fulfill({ body: 'invalid JSON' }),
+  );
+  await page.goto('/run/' + repo + '/' + id + '?queue=all');
+  await expect(page.getByText('History unavailable or incomplete.')).toBeVisible();
+  await page.getByRole('button', { name: 'Open workflow map' }).click();
+  await page.getByRole('button', { name: 'State list' }).click();
+  const list = page.getByRole('dialog', { name: 'Workflow state list' });
+  await expect(
+    list.getByText(/recorded arrivals for this task. History may be incomplete/),
+  ).toBeVisible();
+});

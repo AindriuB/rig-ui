@@ -65,7 +65,12 @@ export function TaskMap({
             {workflowLabel(task.workflow)} · {task.id}
           </strong>
           {projected && (
-            <StateList graph={definition} counts={projected.trail.entries} current={task.state} />
+            <StateList
+              graph={definition}
+              counts={projected.trail.entries}
+              current={task.state}
+              partial={partial}
+            />
           )}
           <button onClick={() => dialog.current?.close()}>Close map</button>
         </header>
