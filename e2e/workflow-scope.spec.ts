@@ -1,3 +1,4 @@
+import { openMap } from './support/open-map';
 import { test, expect, tasksFixture, workflowsFixture } from './support/test';
 test('Overview scope survives version switching, attention links and Dashboard round trips', async ({
   page,
@@ -54,6 +55,7 @@ test('Overview scope survives version switching, attention links and Dashboard r
   await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
   const summary = page.getByRole('navigation', { name: 'Workflow attention' });
   await expect(summary).toContainText('All tasks 2');
+  await openMap(page);
   await expect(page.getByTestId('flow-count-implementing')).toHaveText('2');
   await page.getByLabel('Workflow', { exact: true }).selectOption('default v1');
   await expect(summary).toContainText('All tasks 1');

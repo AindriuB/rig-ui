@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { openMap } from './support/open-map';
 import type { Page } from '@playwright/test';
 import { MIN_PITCH } from '../src/features/flow/graph/fit';
 import { chainWorkflow, kitLoopWorkflow, routeWorkflows } from './support/kit-loop';
@@ -8,6 +9,7 @@ const canvas = (page: Page) => page.getByTestId('flow-canvas');
 const kitLoopAt = async (page: Page, width: number, height: number) => {
   await page.setViewportSize({ width, height });
   await routeWorkflows(page, [kitLoopWorkflow]);
+  await openMap(page);
   await expect(page.getByTestId('flow-node-intake')).toBeVisible();
 };
 const num = async (page: Page, attr: string) => Number(await canvas(page).getAttribute(attr));
@@ -73,6 +75,7 @@ test('AC8 a 40-state chain at 1280x600 scales to the floor and scrolls the canva
 }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await routeWorkflows(page, [chainWorkflow(40)]);
+  await openMap(page);
   await expect(page.getByTestId('flow-node-s00')).toBeVisible();
   expect(await scaleAt(page)).toBe(0.75);
   const [sh, ch] = await canvas(page).evaluate((el) => [el.scrollHeight, el.clientHeight]);
@@ -99,6 +102,7 @@ test('AC10 at scale below 1 a transition flies a token and the counts move', asy
   emit,
 }) => {
   await page.setViewportSize({ width: 1280, height: 520 });
+  await openMap(page);
   await expect(page.getByTestId('flow-node-planned')).toBeVisible();
   await expect.poll(() => scaleAt(page)).toBeLessThan(1);
   const task = tasksFixture.find((t) => t.state === 'planned')!;
@@ -195,6 +199,7 @@ test('overlapping returns have separate counts clear of the main path', async ({
   );
   await page.setViewportSize({ width: 1280, height: 800 });
   await routeWorkflows(page, [graph]);
+  await openMap(page);
   await page.getByTestId('flow-node-s04').hover();
   const badges = page.locator('[data-testid^="flow-buscount-s04->"] rect');
   await expect(badges).toHaveCount(2);

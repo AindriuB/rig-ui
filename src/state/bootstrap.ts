@@ -27,7 +27,7 @@ async function loadTasks(marks: Map<TaskKey, number>) {
     all.push(...page.items);
     cursor = page.next ?? undefined;
   } while (cursor && all.length < TASK_CAP);
-  return { items: all, truncated: Boolean(cursor) };
+  return { items: all, truncated: Boolean(cursor), next: cursor };
 }
 
 /** Refresh only task pages. Keep the stream, pause setting and event log intact. */
@@ -45,7 +45,10 @@ export async function refreshTasks(): Promise<boolean> {
   if (token !== run) return false;
   const tasks = new Map<TaskKey, TaskSummary>();
   for (const t of page.items) tasks.set(`${t.repo}/${t.id}`, t);
-  drain({ tasks, tasksLoadedAt: Date.now(), tasksTruncated: page.truncated }, marks);
+  drain(
+    { tasks, tasksLoadedAt: Date.now(), tasksTruncated: page.truncated, tasksNext: page.next },
+    marks,
+  );
   return true;
 }
 
@@ -113,6 +116,7 @@ async function load(token: number): Promise<void> {
       tasks: taskMap,
       tasksLoadedAt: Date.now(),
       tasksTruncated: tasks.value.truncated,
+      tasksNext: tasks.value.next,
       developers: developers.value.items,
       teams: teams.value.items,
       repos: repos.value.items,

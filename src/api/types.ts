@@ -236,7 +236,9 @@ export interface WorkflowGraph {
   version: number | null;
   /** The declared start state; absent when rig-hq holds no definition. */
   initial?: string;
-  states: { name: string; final: boolean; count: number }[];
+  /** Optional author metadata. Grouping never implies an edge or a gate. */
+  groups?: { name: string; states: string[] }[];
+  states: { name: string; final: boolean; count: number; group?: string }[];
   /** `from` is a state name, or `'*'` for traffic only a wildcard rule allows. */
   edges: { from: string; to: string; count: number }[];
 }

@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { openMap } from './support/open-map';
 import type { Page } from '@playwright/test';
 import { kitLoopWorkflow, routeWorkflows } from './support/kit-loop';
 import { expect, sampleFeedItem, tasksFixture, test } from './support/test';
@@ -8,6 +9,7 @@ const attr = async (page: Page, a: string) => Number(await canvas(page).getAttri
 const kitLoop = async (page: Page, width = 1280, height = 800) => {
   await page.setViewportSize({ width, height });
   await routeWorkflows(page, [kitLoopWorkflow]);
+  await openMap(page);
   await expect(page.getByTestId('flow-node-intake')).toBeVisible();
 };
 const zoomTo = async (page: Page, scale: number) => {
@@ -213,6 +215,7 @@ for (const scale of [2, 0.5]) {
     emit,
   }) => {
     await page.setViewportSize({ width: 1280, height: 700 });
+    await openMap(page);
     await expect(page.getByTestId('flow-node-planned')).toBeVisible();
     await zoomTo(page, scale);
     const task = tasksFixture.find((t) => t.state === 'planned')!;

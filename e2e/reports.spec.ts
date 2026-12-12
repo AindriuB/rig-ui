@@ -1,3 +1,4 @@
+import { openMap } from './support/open-map';
 import type { Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { expect, tasksFixture, test, workflowsFixture } from './support/test';
@@ -62,6 +63,7 @@ test('saved views switch the inspector scope and a workflow-only filter can be c
   await explorer.getByLabel('View name').fill('Second');
   await explorer.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByLabel('Workflow', { exact: true }).selectOption('default v1');
+  await openMap(page);
   await page.getByTestId('flow-node-implementing').press('Enter');
   const inspector = page.getByTestId('panel-inspector');
   await expect(inspector).toContainText('Version 1');
@@ -99,6 +101,7 @@ test('Back and Forward clear inspector selections from other workflow versions',
   await views.getByRole('button', { name: 'Flow' }).click();
   const workflow = page.getByLabel('Workflow', { exact: true });
   await workflow.selectOption('default v2');
+  await openMap(page);
   const state = page.getByTestId('flow-node-implementing');
   const inspector = page.getByTestId('panel-inspector');
   await state.click();

@@ -28,8 +28,17 @@ export function WorkflowSummary({
   const status = useStore((s) => s.streamStatus);
   useWorkflowChecks(tasks.some((t) => t.guidance !== undefined));
   const counts = attentionSummary(tasks, now);
+  const scope = [
+    filters.team && 'Team ' + filters.team,
+    filters.repos.length && 'Repo ' + filters.repos.join(', '),
+    filters.developers.length && 'Involving ' + filters.developers.join(', '),
+    filters.states.length && 'State ' + filters.states.join(', '),
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <nav aria-label="Workflow attention" className="flow-summary">
+      {scope && <span className="flow-scope">{scope}</span>}
       {(['blocked', 'blocking', 'reviews', 'unknown', 'all'] as const).map((queueMode) => (
         <a
           key={queueMode}

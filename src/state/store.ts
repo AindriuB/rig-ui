@@ -83,6 +83,7 @@ export interface AppState {
   queueMode?: QueueMode;
   tasksLoadedAt: number;
   tasksTruncated: boolean;
+  tasksNext?: string;
   // data
   tasks: Map<TaskKey, TaskSummary>;
   stateSince: Map<TaskKey, string>;
@@ -151,6 +152,7 @@ const defaultMetricsQuery = (): MetricsQuery => {
 const initialData = () => ({
   tasksLoadedAt: 0,
   tasksTruncated: false,
+  tasksNext: undefined,
   tasks: new Map<TaskKey, TaskSummary>(),
   stateSince: new Map<TaskKey, string>(),
   developers: [] as Developer[],

@@ -1,0 +1,302 @@
+.flow-head {
+  gap: 10px;
+}
+.flow-choice {
+  display: flex;
+  gap: 3px;
+}
+.flow-choice .ui-btn {
+  padding: 4px 8px;
+}
+.flow-choice [aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.flow-dock {
+  display: none;
+}
+.flow-scope {
+  overflow-wrap: anywhere;
+}
+.flow-head-name {
+  flex: none;
+  overflow: hidden;
+}
+.flow-kpi,
+.flow-switch {
+  flex: none;
+  white-space: nowrap;
+}
+.disclosure {
+  container-type: inline-size;
+  height: 100%;
+  color: var(--fg);
+  background: var(--bg);
+  line-height: 1.55;
+}
+.stage-scroll {
+  height: 100%;
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.stage-controls,
+.stage-results,
+.stage-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.stage-controls {
+  margin-bottom: 8px;
+}
+.stage-controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.stage-controls input,
+.stage-controls select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  font: inherit;
+  background: var(--panel);
+  color: var(--fg);
+}
+.stage-controls input {
+  flex: 1 1 14rem;
+}
+.stage-results {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 4px 0 8px;
+}
+.stage-results label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.stage-results .ui-btn {
+  color: var(--fg);
+}
+.stage-row {
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+.stage-line {
+  padding: 4px 12px;
+}
+.stage-toggle {
+  display: grid;
+  flex: 1 1 55%;
+  text-align: left;
+  padding: 6px 0;
+  gap: 2px;
+  min-width: 0;
+}
+.stage-toggle span,
+.stage-tasks span,
+.journey small {
+  color: var(--muted);
+}
+.stage-toggle strong {
+  font-size: 14px;
+}
+.stage-line .ui-btn {
+  border-color: transparent;
+  background: transparent;
+  color: var(--link);
+}
+.stage-tasks,
+.stage-groups {
+  display: grid;
+  gap: 6px;
+  padding: 4px 12px 12px;
+}
+.stage-tasks button[data-task] {
+  display: grid;
+  padding: 8px 12px;
+  text-align: left;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.stage-pinned {
+  margin-bottom: 6px;
+}
+.stage-tasks button[aria-current='true'] {
+  border-color: var(--accent);
+}
+.stage-line:hover,
+.stage-tasks button[data-task]:hover {
+  background: var(--glow);
+}
+.journey {
+  padding: 12px 0;
+}
+.journey h3,
+.journey p {
+  margin: 6px 0 12px;
+}
+.journey .queue-decision {
+  display: grid;
+  gap: 4px;
+}
+.journey summary {
+  padding: 8px 0;
+  cursor: pointer;
+}
+.journey ol {
+  padding-left: 32px;
+}
+.journey li {
+  border-top: 1px solid var(--line);
+}
+.journey li::marker {
+  color: var(--muted);
+}
+@container (max-width: 430px) {
+  .stage-scroll {
+    padding: 8px;
+  }
+  .stage-controls label {
+    width: 100%;
+  }
+  .stage-controls select {
+    flex: 1;
+  }
+  .stage-line {
+    gap: 0;
+    align-items: stretch;
+  }
+  .stage-toggle {
+    flex-basis: 100%;
+  }
+  .stage-line .ui-btn {
+    padding-left: 0;
+  }
+  .disclosure button,
+  .stage-controls input,
+  .stage-controls select,
+  .journey summary {
+    min-height: 44px;
+  }
+}
+.flow-list {
+  white-space: normal;
+}
+.rig-dock {
+  container: workflow-dock / size;
+}
+@container workflow-dock (max-width: 656px) {
+  /* Dockview positions and clips each overlay. Expand the active workflow
+     over the dock without changing stored panel sizes or moving focus. */
+  .dv-render-overlay:has(> .dock-panel:not(.dock-panel-hidden) > .flow-panel[data-docked='false']) {
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    transform: none !important;
+    background: var(--bg);
+    z-index: 20 !important;
+  }
+  .dv-shell:has(.dock-panel:not(.dock-panel-hidden) > .flow-panel[data-docked='false'])
+    > :not(.dv-render-overlay:has(.flow-panel)) {
+    visibility: hidden;
+  }
+  .flow-dock {
+    display: block;
+    flex: none;
+    color: var(--link);
+  }
+  .flow-panel .flow-head,
+  .flow-panel .flow-summary {
+    flex: none;
+    overflow: auto;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    padding: 4px 8px;
+  }
+  .flow-panel .flow-summary {
+    min-height: 40px;
+  }
+  .flow-panel .flow-head button,
+  .flow-panel .flow-head select {
+    min-height: 44px;
+  }
+  .flow-panel .flow-head-name {
+    max-width: 48%;
+  }
+  .flow-panel .flow-body {
+    min-height: 100px;
+  }
+  .flow-panel {
+    overflow: auto;
+  }
+}
+
+/* Let zoomed dashboard chrome scroll independently instead of forcing the
+   workflow below a viewport shorter than the vertical activity bar. */
+.shell:has(.flow-panel) {
+  grid-template-rows: 40px minmax(0, 1fr) 26px;
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+.shell:has(.flow-panel) .shell-activity,
+.shell:has(.flow-panel) .shell-status {
+  overflow: auto;
+}
+.shell:has(.flow-panel) .shell-title {
+  min-width: 0;
+}
+.shell:has(.flow-panel) .shell-crumb {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container workflow-dock (max-width: 656px) and (min-height: 440px) {
+  .flow-panel[data-docked='false'] .flow-head,
+  .flow-panel[data-docked='false'] .flow-summary {
+    flex-wrap: wrap;
+    white-space: normal;
+    gap: 4px 10px;
+  }
+  .flow-panel[data-docked='false'] .flow-summary {
+    max-height: 24%;
+    padding: 6px 10px;
+  }
+  .flow-panel[data-docked='false'] .flow-summary a {
+    min-height: 28px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .flow-panel[data-docked='false'] .flow-head {
+    max-height: 30%;
+  }
+  .flow-panel[data-view='combined'] .flow-switch button:first-child,
+  .flow-panel[data-view='map'] .flow-switch button:first-child {
+    display: none;
+  }
+  .flow-dock {
+    order: 4;
+  }
+  .flow-switch {
+    order: 5;
+  }
+  .flow-kpi {
+    order: 3;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+  }
+  .flow-kpi strong {
+    font-size: 11px;
+  }
+  .flow-list-open {
+    order: 2;
+  }
+}
