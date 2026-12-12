@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import type { WorkflowGraph, TaskSummary, TransitionData } from '../../api/types';
 import { resolveEdge } from '../../lib';
 import { useStore, edgeId } from '../../state';
+import { StateList } from '../flow/StateList';
 import { FlowGraph } from '../flow/FlowGraph';
 import { workflowLabel } from './model';
 
@@ -63,6 +64,15 @@ export function TaskMap({
           <strong>
             {workflowLabel(task.workflow)} · {task.id}
           </strong>
+          {projected && (
+            <StateList
+              graph={definition}
+              counts={projected.trail.entries}
+              current={task.state}
+              partial={partial}
+              hasUnmatchedTransitions={projected.missing > 0}
+            />
+          )}
           <button onClick={() => dialog.current?.close()}>Close map</button>
         </header>
         {projected && (

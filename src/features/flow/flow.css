@@ -101,15 +101,22 @@
   fill: none;
   stroke-width: 2;
 }
+.flow-label {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font: 600 13.5px/20px var(--font-sans);
+  color: var(--fg);
+}
 .flow-name {
-  font-size: 13.5px;
-  font-weight: 600;
-  fill: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .flow-meta {
   font-size: 11px;
   font-weight: 400;
-  fill: var(--muted);
+  color: var(--muted);
 }
 .flow-cnt {
   font-size: 14px;
@@ -360,6 +367,7 @@
 }
 
 .flow-head {
+  overflow: auto;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -448,4 +456,60 @@
 }
 .flow-summary b {
   color: var(--fg);
+}
+
+.flow-list-open {
+  flex: none;
+}
+.flow-list {
+  width: min(32rem, 94vw);
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0 16px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--fg);
+  font: 14px/1.5 var(--font-sans);
+  overflow-wrap: anywhere;
+}
+.flow-list::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+.flow-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  padding: 8px 0;
+}
+.flow-list details {
+  border-top: 1px solid var(--line);
+}
+.flow-list summary {
+  padding: 12px 0;
+  cursor: pointer;
+}
+.flow-list details[open] {
+  padding-bottom: 12px;
+}
+.flow-list details button {
+  white-space: normal;
+  margin-top: 8px;
+}
+@media (max-width: 600px) {
+  .flow-head {
+    padding: 4px;
+  }
+  .flow-list-open,
+  .flow-list button {
+    min-height: 44px;
+  }
+  .queue-map header {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
 }
