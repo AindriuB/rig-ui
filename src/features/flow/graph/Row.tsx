@@ -79,19 +79,13 @@ export function Row(p: RowProps) {
           strokeLinejoin="round"
         />
       )}
-      <text className="flow-name" x={barX + 14} y={y + 4.5}>
-        {row.name}
-        {row.start && (
-          <tspan className="flow-meta" dx={6}>
-            start
-          </tspan>
-        )}
-        {row.final && (
-          <tspan className="flow-meta" dx={6}>
-            done
-          </tspan>
-        )}
-      </text>
+      <foreignObject x={barX + 14} y={y - 10} width={p.out || p.into ? 108 : 144} height={20}>
+        <div className="flow-label">
+          <span className="flow-name">{row.name}</span>
+          {row.start && <span className="flow-meta">start</span>}
+          {row.final && <span className="flow-meta">done</span>}
+        </div>
+      </foreignObject>
       <text className="flow-cnt" data-testid={`flow-count-${row.name}`} x={barX + 168} y={y + 5}>
         {of === undefined ? row.count : of}
         {of !== undefined && <tspan className="flow-of">{` of ${row.all}`}</tspan>}

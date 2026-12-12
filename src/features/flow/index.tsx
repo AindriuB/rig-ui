@@ -5,6 +5,7 @@ import { Button } from '../../ui';
 import { Lanes } from '../lanes';
 import { workflowChoices, workflowLabel } from '../../state/workflows';
 import { WorkflowSummary } from './WorkflowSummary';
+import { StateList } from './StateList';
 import { FlowGraph } from './FlowGraph';
 import './flow.css';
 
@@ -37,10 +38,9 @@ export function FlowPanel() {
   );
   const stageCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    if (!graph)
-      for (const task of visible) counts.set(task.state, (counts.get(task.state) ?? 0) + 1);
-    return [...counts].sort((a, b) => b[1] - a[1]);
-  }, [graph, visible]);
+    for (const task of visible) counts.set(task.state, (counts.get(task.state) ?? 0) + 1);
+    return counts;
+  }, [visible]);
   const kpis = useMemo(() => {
     const s = { workflows };
     const fix = visible.filter((t) => t.rounds > 1).length;
@@ -63,6 +63,17 @@ export function FlowPanel() {
   return (
     <div data-testid="panel-flow" className="flow-panel">
       <div className="flow-head">
+        {graph && flowMode === 'combined' && (
+          <StateList
+            graph={graph}
+            counts={stageCounts}
+            onSelect={(state) =>
+              useStore
+                .getState()
+                .setSelection({ kind: 'state', workflow: workflowLabel(graph), state })
+            }
+          />
+        )}
         {choices.size > 1 || selected ? (
           <select
             className="flow-head-name"
@@ -133,20 +144,22 @@ export function FlowPanel() {
                   ? 'Map history unavailable until all versions can be checked.'
                   : 'No separate map for this workflow version.'}
             </span>{' '}
-            {stageCounts.length ? (
+            {stageCounts.size ? (
               <>
                 <h3>Current tasks by state</h3>
-                {stageCounts.map(([state, count]) => (
-                  <button
-                    type="button"
-                    key={state}
-                    onClick={() =>
-                      useStore.getState().setSelection({ kind: 'state', workflow: label!, state })
-                    }
-                  >
-                    {state} · {count}
-                  </button>
-                ))}
+                {[...stageCounts]
+                  .sort((a, b) => b[1] - a[1])
+                  .map(([state, count]) => (
+                    <button
+                      type="button"
+                      key={state}
+                      onClick={() =>
+                        useStore.getState().setSelection({ kind: 'state', workflow: label!, state })
+                      }
+                    >
+                      {state} · {count}
+                    </button>
+                  ))}
               </>
             ) : (
               <p>No loaded tasks match this scope.</p>

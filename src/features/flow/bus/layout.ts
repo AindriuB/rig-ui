@@ -147,7 +147,7 @@ function asGraph(input: BusInput, edges: BusEdge[]): WorkflowGraph {
 
 /**
  * Row order, after rig's drawGraph: the initial state, then the main path (the
- * longest simple path from it; ties go to one ending in a state with no way
+ * longest simple path found within the search budget; ties prefer no way
  * out, then to the lower successor ranks). Remaining states follow in
  * depth-first preorder (from the initial state, then each `*` target), with the
  * first one that has edges both to and from the initial state hoisted above it.
@@ -198,13 +198,19 @@ function rowOrder(input: BusInput, edges: BusEdge[], initial: string | undefined
     }
     return false;
   };
+  // Enumerating every simple path can freeze a branching graph. Keep the
+  // best spine found in deterministic successor order within this budget.
+  // The preorder above still includes every state outside that spine.
+  let remainingEdges = 20_000;
   const walkPath = (u: string) => {
     if (better()) {
       best = cur.slice();
       bestRanks = ranks.slice();
     }
-    (succ.get(u) ?? []).forEach(({ to }, rank) => {
-      if (onPath.has(to)) return;
+    for (const [rank, { to }] of (succ.get(u) ?? []).entries()) {
+      if (remainingEdges <= 0) break;
+      remainingEdges--;
+      if (onPath.has(to)) continue;
       onPath.add(to);
       cur.push(to);
       ranks.push(rank);
@@ -212,7 +218,7 @@ function rowOrder(input: BusInput, edges: BusEdge[], initial: string | undefined
       cur.pop();
       ranks.pop();
       onPath.delete(to);
-    });
+    }
   };
   walkPath(initial);
 
