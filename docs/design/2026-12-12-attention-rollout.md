@@ -23,12 +23,12 @@ report reference does not establish that the referenced file is accessible.
 
 ## Moderated walkthrough still required
 
-Use the [audit prompts](2026-12-11-attention-first-audit.md#walkthrough-to-run-before-rollout)
-without demonstrating the controls. Run separately with a developer and a
-lead. Start from the [rig-ui scope](https://rig-ui.local/overview?repo=github.com%2FAindriuB%2Frig-ui).
-Use a controlled test project for scenarios absent from live data, especially
-the superseded pass and a task resolving during reconnect. Avoid changing
-real review assignments for a demo.
+Run the [facilitated walkthrough](walkthrough/README.md) with a developer
+and a lead separately. The [prompts](walkthrough/prompts.md) follow the
+[audit](2026-12-11-attention-first-audit.md#walkthrough-to-run-before-rollout).
+Use the [observation sheet](walkthrough/observations.csv) for each session.
+The practice server uses synthetic tasks so the facilitator can resolve a
+review during reconnect without changing live assignments.
 
 On an iPhone in Safari with VoiceOver enabled, navigate by headings and
 links, then swipe through a row. Check that the selected scope, workflow

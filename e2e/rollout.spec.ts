@@ -1,3 +1,4 @@
+import { rolloutData } from './support/rollout-data';
 import { chromium, type Page } from '@playwright/test';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -7,124 +8,15 @@ import { test, expect, taskDetailFixture as base } from './support/test';
 async function walkthrough(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const start = Date.now();
-  const iso = (offset: number) => new Date(start + offset).toISOString();
-  const sha = 'a'.repeat(40);
-  const tasks = Array.from({ length: 600 }, (_, i) => ({
-    ...base,
-    repo: 'org/project-' + (i % 5),
-    workflow: { name: 'delivery', version: (i % 2) + 1 },
-    developers: [i % 3 === 0 ? 'Sam' : 'Ada'],
-    id: 'T' + i,
-    short: 't-' + i,
-    title: 'Change ' + i,
-    openBlocking: 0,
-    openFindings: 0,
-    state: 'review',
-  }));
-  const request = {
-    v: 1,
-    state: 'review',
-    status: 'waiting',
-    waitingOn: 'Sam',
-    waitingOnViewer: false,
-    reason: 'Review requested',
-    waitingSince: iso(-7200000),
-    reviewRevision: sha,
-    checks: [{ stage: 'Tests', status: 'pass', evalId: 'result' }],
-    freshness: 'stale',
-    head: 'b'.repeat(40),
-    headObservedAt: iso(-500),
-    headExpiresAt: iso(89500),
-  };
-  const check = {
-    state: 'review',
-    who: 'agent',
-    action: 'review',
-    expiresAt: iso(90000),
-    partial: false,
-    blockers: [{ to: 'approved', reason: 'Missing code review', next: 'Run code-review' }],
-  };
-  const target = {
-    ...tasks[1]!,
-    title: 'Verify new checkout',
-    attention: request,
-    guidance: check,
-  };
-  const tasksInOrder = [
-    target,
-    ...tasks.filter((t) => t.id !== target.id).map((t) => ({ ...t, guidance: check })),
-  ];
-  const groups = [1, 2].map((version) => ({
-    name: 'delivery',
-    version,
-    all: 300,
-    attention: 300,
-    mine: 0,
-    blocked: 300,
-    blocking: 0,
-    unknown: 0,
-    oldest: version === 2 ? request.waitingSince : null,
-  }));
   let resolved = false;
+  const { target } = rolloutData(start, resolved);
   const reads: string[] = [];
-  await page.route('**/api/v1/overview?*', (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    const offset = Number(params.get('cursor') || 0);
-    const limit = Number(params.get('limit'));
-    reads.push('page ' + offset);
-    const items = resolved ? tasksInOrder.slice(1) : tasksInOrder;
-    return route.fulfill({
-      json: {
-        asOf: iso(0),
-        revision: resolved ? '2' : '1',
-        groups: resolved
-          ? [groups[0], { ...groups[1], attention: 299, blocked: 299, oldest: null }]
-          : groups,
-        items: items.slice(offset, offset + limit),
-        next: offset + limit < items.length ? String(offset + limit) : null,
-      },
-    });
-  });
-  await page.route('**/api/v1/tasks/T1?*', (route) =>
-    route.fulfill({
-      json: resolved
-        ? { ...target, attention: undefined, guidance: { ...check, blockers: [] } }
-        : target,
-    }),
-  );
-  await page.route('**/api/v1/tasks/T1/events?*', (route) => {
-    reads.push('history');
-    return route.fulfill({
-      json: {
-        next: null,
-        items: [
-          {
-            v: 1,
-            id: 'event',
-            kind: 'eval',
-            time: iso(-7600000),
-            seq: 1,
-            actor: 'tester',
-            data: {
-              id: 'result',
-              stage: 'Tests',
-              sha,
-              verdict: 'pass',
-              evidence: ['reports/checkout.txt'],
-            },
-          },
-          {
-            v: 1,
-            id: 'note',
-            kind: 'note',
-            time: iso(-1000),
-            seq: 2,
-            actor: 'Sam',
-            data: { text: 'Any news?' },
-          },
-        ],
-      },
-    });
+  await page.route(/[/]api[/]v1[/](overview|tasks[/]T[0-9]+)/, (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/overview'))
+      reads.push('page ' + (url.searchParams.get('cursor') || 0));
+    if (url.pathname.endsWith('/events')) reads.push('history');
+    return route.fulfill({ json: rolloutData(start, resolved).read(url) });
   });
   await page.goto('/overview?team=pilot');
   const rows = page.locator('.queue-list a');
