@@ -3,6 +3,8 @@ import { useNow } from '../../lib';
 import { filterTasks, inFlight, useStore } from '../../state';
 import { Button } from '../../ui';
 import { Lanes } from '../lanes';
+import { workflowChoices, workflowLabel } from '../../state/workflows';
+import { WorkflowSummary } from './WorkflowSummary';
 import { FlowGraph } from './FlowGraph';
 import './flow.css';
 
@@ -10,8 +12,8 @@ export const UNAVAILABLE_MESSAGE = 'Workflow graph needs rig-hq 0.3.0 (GET /v1/w
 
 export function FlowPanel() {
   const workflows = useStore((s) => s.workflows);
-  const selected = useStore((s) => s.workflow);
-  const setWorkflow = useStore((s) => s.setWorkflow);
+  const truncated = useStore((s) => s.tasksTruncated);
+  const selected = useStore((s) => s.queueWorkflow);
   const flowMode = useStore((s) => s.flowMode);
   const setFlowMode = useStore((s) => s.setFlowMode);
   const tasks = useStore((s) => s.tasks);
@@ -20,17 +22,27 @@ export function FlowPanel() {
   const setFocus = useStore((s) => s.setFocus);
   const now = useNow(1000);
 
-  const graph = useMemo(() => {
-    if (workflows === 'unavailable') return null;
-    return workflows.find((w) => w.name === selected) ?? workflows[0] ?? null;
-  }, [workflows, selected]);
-
+  const choices = useMemo(
+    () => workflowChoices(workflows === 'unavailable' ? [] : workflows, tasks.values(), truncated),
+    [workflows, tasks, truncated],
+  );
+  const label = selected ?? choices.keys().next().value;
+  const graph = label ? choices.get(label) : null;
+  const visible = useMemo(
+    () =>
+      filterTasks(tasks.values(), filters, teams).filter(
+        (t) => workflowLabel(t.workflow) === label,
+      ),
+    [tasks, filters, teams, label],
+  );
+  const stageCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (!graph)
+      for (const task of visible) counts.set(task.state, (counts.get(task.state) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1]);
+  }, [graph, visible]);
   const kpis = useMemo(() => {
-    if (!graph) return { inProgress: 0, fixLoopRate: 0, fix: 0, total: 0 };
-    const s = useStore.getState();
-    const visible = filterTasks(tasks.values(), filters, teams).filter(
-      (t) => t.workflow.name === graph.name,
-    );
+    const s = { workflows };
     const fix = visible.filter((t) => t.rounds > 1).length;
     return {
       inProgress: visible.filter((t) => inFlight(s, t)).length,
@@ -38,9 +50,9 @@ export function FlowPanel() {
       fix,
       total: visible.length,
     };
-  }, [graph, tasks, filters, teams]);
+  }, [visible, workflows]);
 
-  if (workflows === 'unavailable') {
+  if (workflows === 'unavailable' && !label) {
     return (
       <div data-testid="panel-flow" className="flow-panel">
         <p className="flow-unavailable">{UNAVAILABLE_MESSAGE}</p>
@@ -51,21 +63,28 @@ export function FlowPanel() {
   return (
     <div data-testid="panel-flow" className="flow-panel">
       <div className="flow-head">
-        {workflows.length > 1 ? (
+        {choices.size > 1 || selected ? (
           <select
             className="flow-head-name"
             aria-label="Workflow"
-            value={graph?.name ?? ''}
-            onChange={(e) => setWorkflow(e.target.value)}
+            value={label}
+            onChange={(e) =>
+              useStore.setState({
+                queueWorkflow: e.target.value || undefined,
+                selection: { kind: 'none' },
+              })
+            }
           >
-            {workflows.map((w) => (
-              <option key={w.name} value={w.name}>
-                {w.name}
+            <option value="">Default workflow</option>
+            {selected && !choices.has(selected) && <option value={selected}>{selected}</option>}
+            {[...choices.keys()].map((key) => (
+              <option key={key} value={key}>
+                {key}
               </option>
             ))}
           </select>
         ) : (
-          <span className="flow-head-name">{graph?.name ?? 'No workflow'}</span>
+          <span className="flow-head-name">{label ?? 'No workflow'}</span>
         )}
         <div
           className="flow-kpi"
@@ -101,12 +120,41 @@ export function FlowPanel() {
           </Button>
         </div>
       </div>
+      {label && <WorkflowSummary tasks={visible} workflow={label} now={now.getTime()} />}
       <div className="flow-body">
         {flowMode === 'byDeveloper' ? (
-          <Lanes />
-        ) : graph ? (
-          <FlowGraph key={graph.name} graph={graph} now={now} />
-        ) : null}
+          <Lanes scope={label} />
+        ) : !graph ? (
+          <div className="flow-unavailable">
+            <span>
+              {workflows === 'unavailable'
+                ? UNAVAILABLE_MESSAGE
+                : truncated
+                  ? 'Map history unavailable until all versions can be checked.'
+                  : 'No separate map for this workflow version.'}
+            </span>{' '}
+            {stageCounts.length ? (
+              <>
+                <h3>Current tasks by state</h3>
+                {stageCounts.map(([state, count]) => (
+                  <button
+                    type="button"
+                    key={state}
+                    onClick={() =>
+                      useStore.getState().setSelection({ kind: 'state', workflow: label!, state })
+                    }
+                  >
+                    {state} · {count}
+                  </button>
+                ))}
+              </>
+            ) : (
+              <p>No loaded tasks match this scope.</p>
+            )}
+          </div>
+        ) : (
+          <FlowGraph key={label} graph={graph} now={now} />
+        )}
       </div>
     </div>
   );

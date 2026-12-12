@@ -51,6 +51,7 @@ function Related({
   const queueMode = useStore((s) => s.queueMode);
   const groupSteps = useStore((s) => s.groupSteps);
   const queueWorkflow = useStore((s) => s.queueWorkflow);
+  const overviewQueue = useStore((s) => s.overviewQueue);
   const parent = useStore((s) =>
     task.parent ? s.tasks.get(taskKey(task.repo, task.parent)) : undefined,
   );
@@ -65,6 +66,7 @@ function Related({
         queueMode,
         groupSteps,
         queueWorkflow,
+        overviewQueue,
         portalTab: 'run',
         runTask: key,
       })}
@@ -476,6 +478,7 @@ function List({
   const loaded = useStore((s) => s.tasksLoadedAt);
   const truncated = useStore((s) => s.tasksTruncated);
   const queueWorkflow = useStore((s) => s.queueWorkflow);
+  const overviewQueue = useStore((s) => s.overviewQueue);
   const groupSteps = useStore((s) => s.groupSteps);
   const loadedTasks = [...tasks.values()];
   const hasChecks = loadedTasks.some((t) => t.guidance !== undefined);
@@ -484,7 +487,12 @@ function List({
   const all = queueTasks(filterTasks(tasks.values(), filters, teams), { queueWorkflow });
   const affected = all.filter((t) => t.openBlocking > 0);
   const rows = queueTasks(all, { queueMode: mode }, now.getTime());
-  const assessedMode = mode === 'attention' || mode === 'mine' || mode === 'blocked';
+  const assessedMode =
+    mode === 'unknown' ||
+    mode === 'reviews' ||
+    mode === 'attention' ||
+    mode === 'mine' ||
+    mode === 'blocked';
   const enhanced = hasChecks || assessedMode || loadedTasks.some((t) => t.attention !== undefined);
   const reviewOnly =
     !hasChecks &&
@@ -532,6 +540,15 @@ function List({
         </p>
       )}
       <div className="queue-switch">
+        {(['reviews', 'unknown'] as const).map((key) => {
+          const count = queueTasks(all, { queueMode: key }, now.getTime()).length;
+          if (mode !== key && (!count || !enhanced)) return null;
+          return (
+            <button key={key} aria-pressed={mode === key} onClick={() => choose(key)}>
+              {key === 'reviews' ? 'Review requests' : 'Unassessed'} ({count})
+            </button>
+          );
+        })}
         {enhanced &&
           (['attention', 'mine', 'blocked'] as const)
             .filter((key) => !reviewOnly || key !== 'blocked')
@@ -558,11 +575,13 @@ function List({
         <section className="queue-summary" role="status">
           {all.length ? (
             <>
-              {assessedMode
-                ? unknown
-                  ? 'No confirmed matches. Some assessments are unavailable.'
-                  : 'No matching assessments in the loaded tasks.'
-                : 'No open blocking findings in the loaded tasks.'}{' '}
+              {mode === 'unknown'
+                ? 'No unassessed tasks in this snapshot.'
+                : assessedMode
+                  ? unknown
+                    ? 'No confirmed matches. Some assessments are unavailable.'
+                    : 'No matching assessments in the loaded tasks.'
+                  : 'No open blocking findings in the loaded tasks.'}{' '}
               <button onClick={() => choose('all')}>View all tasks</button>
             </>
           ) : scoped ? (
@@ -595,6 +614,7 @@ function List({
                       queueMode: mode,
                       groupSteps,
                       queueWorkflow,
+                      overviewQueue,
                     })}
                     onClick={(e) => {
                       if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.button !== 0)
@@ -639,6 +659,7 @@ export function Queue({ mode }: { mode: Mode }) {
   const status = useStore((s) => s.streamStatus);
   const filters = useStore((s) => s.filters);
   const workflow = useStore((s) => s.queueWorkflow);
+  const overviewQueue = useStore((s) => s.overviewQueue);
   const [refresh, setRefresh] = useState<'idle' | 'pending' | 'failed'>('idle');
   const [expanded, setExpanded] = useState(false);
   const [revision, retry] = useState(0);
@@ -689,7 +710,7 @@ export function Queue({ mode }: { mode: Mode }) {
               ← Dashboard
             </button>
           )}
-          {!id && <a href={overviewHref(filters, workflow)}>Overview</a>}
+          {!id && <a href={overviewHref(filters, workflow, overviewQueue)}>Overview</a>}
           <button disabled={!id && refresh === 'pending'} onClick={() => void reload()}>
             {!id && refresh === 'pending' ? 'Refreshing…' : 'Refresh'}
           </button>

@@ -1,6 +1,7 @@
+import { graphFor, workflowLabel } from '../../state/workflows';
 import type { TaskSummary } from '../../api/types';
 import { orderStates } from '../../lib';
-import { filterTasks, taskOwner, wipCount, type AppState } from '../../state';
+import { filterTasks, activityContributor, inFlight, type AppState } from '../../state';
 
 export const UNASSIGNED = 'unassigned';
 const FALLBACK_LAST = ['merged', 'done'];
@@ -19,47 +20,52 @@ export interface LanesModel {
 
 export type Slice = Pick<
   AppState,
-  'tasks' | 'lastActor' | 'workflows' | 'workflow' | 'filters' | 'teams' | 'stateSince'
+  'tasks' | 'lastActor' | 'workflows' | 'queueWorkflow' | 'filters' | 'teams' | 'stateSince'
 >;
 
 const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 export function buildLanes(s: Slice): LanesModel {
-  // taskOwner, wipCount and finalStates read only the fields in Slice.
+  // Group by activity for display only. Assignments require an explicit request.
   const snap = s as AppState;
   const all = filterTasks(s.tasks.values(), s.filters, s.teams);
-  let visible = all;
+  const graph = s.workflows === 'unavailable' ? undefined : graphFor(s.workflows, s.queueWorkflow);
+  const scope = s.queueWorkflow ?? (graph && workflowLabel(graph));
+  const visible = scope ? all.filter((t) => workflowLabel(t.workflow) === scope) : all;
   let columns: string[];
   if (s.workflows === 'unavailable') {
-    const names = [...new Set(all.map((t) => t.state))].sort(byName);
+    const names = [...new Set(visible.map((t) => t.state))].sort(byName);
     columns = [
       ...names.filter((n) => !FALLBACK_LAST.includes(n)),
       ...FALLBACK_LAST.filter((n) => names.includes(n)),
     ];
   } else {
-    const graph = s.workflows.find((w) => w.name === s.workflow) ?? s.workflows[0];
     columns = graph ? orderStates(graph) : [];
-    if (graph) visible = all.filter((t) => t.workflow.name === graph.name);
+
     const extra = [...new Set(visible.map((t) => t.state))].filter((n) => !columns.includes(n));
     columns = [...columns, ...extra.sort(byName)];
   }
 
-  const owned = new Map<string, TaskSummary[]>();
+  const byContributor = new Map<string, TaskSummary[]>();
   for (const t of visible) {
-    const o = taskOwner(snap, `${t.repo}/${t.id}`);
-    const lane = o === 'unknown' ? UNASSIGNED : o;
+    const o = activityContributor(snap, `${t.repo}/${t.id}`);
+    const contributor =
+      s.filters.developers.length && !s.filters.developers.includes(o)
+        ? (t.developers.find((d) => s.filters.developers.includes(d)) ?? o)
+        : o;
+    const lane = contributor === 'unknown' ? UNASSIGNED : contributor;
     // A developer filter removes the other developers' lanes.
     if (s.filters.developers.length && !s.filters.developers.includes(lane)) continue;
-    const list = owned.get(lane) ?? [];
+    const list = byContributor.get(lane) ?? [];
     list.push(t);
-    owned.set(lane, list);
+    byContributor.set(lane, list);
   }
-  const ids = [...owned.keys()].filter((k) => k !== UNASSIGNED).sort(byName);
-  if (owned.has(UNASSIGNED)) ids.push(UNASSIGNED);
+  const ids = [...byContributor.keys()].filter((k) => k !== UNASSIGNED).sort(byName);
+  if (byContributor.has(UNASSIGNED)) ids.push(UNASSIGNED);
   const lanes = ids.map((id) => ({
     id,
-    tasks: owned.get(id)!,
-    wip: wipCount(snap, id === UNASSIGNED ? 'unknown' : id),
+    tasks: byContributor.get(id)!,
+    wip: byContributor.get(id)!.filter((t) => inFlight(snap, t) && t.state !== 'planned').length,
   }));
   return { columns, lanes };
 }

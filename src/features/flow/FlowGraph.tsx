@@ -1,3 +1,4 @@
+import { workflowLabel, sameWorkflow } from '../../state/workflows';
 import {
   useCallback,
   useEffect,
@@ -14,7 +15,6 @@ import {
   edgeId as focusEdgeId,
   filterTasks,
   since,
-  taskOwner,
   transitions$,
   selectLit,
   useLit,
@@ -75,7 +75,9 @@ export function FlowGraph({
   const litFromFocus = useLit();
   // With no hover focus, the pinned state selection lights the graph as hover would.
   const pinned =
-    hoverFocus.kind === 'none' && selection.kind === 'state' && selection.workflow === graph.name
+    hoverFocus.kind === 'none' &&
+    selection.kind === 'state' &&
+    selection.workflow === workflowLabel(graph)
       ? selection.state
       : null;
   const focus = useMemo(
@@ -206,6 +208,9 @@ export function FlowGraph({
     };
     const onTransition = (t: TransitionEmit) => {
       if (t.workflow !== graph.name) return;
+      const s = useStore.getState();
+      const task = s.tasks.get(t.key);
+      if (!task || !sameWorkflow(task.workflow, graph)) return;
       // A transition with no explicit edge is carried by the `*` edge to its target.
       const edge = resolveEdge(graph, t.from, t.to);
       const eid = edge ? focusEdgeId(edge.from, edge.to) : focusEdgeId(t.from, t.to);
@@ -217,8 +222,6 @@ export function FlowGraph({
         });
       }
       if (!nodeNames.has(t.from) || !nodeNames.has(t.to)) return;
-      const s = useStore.getState();
-      const task = s.tasks.get(t.key);
       if (!task || filterTasks([task], s.filters, s.teams).length === 0) return;
       const route = routeOf.get(eid);
       if (reducedRef.current || !route) {
@@ -272,9 +275,9 @@ export function FlowGraph({
       );
     }
     const snapshot = { tasks, stateSince, lastActor, filters, teams } as AppState;
-    const inWorkflow = [...tasks.values()].filter((t) => t.workflow.name === graph.name);
-    const visible = filterTasks(tasks.values(), filters, teams).filter(
-      (t) => t.workflow.name === graph.name,
+    const inWorkflow = [...tasks.values()].filter((t) => sameWorkflow(t.workflow, graph));
+    const visible = filterTasks(tasks.values(), filters, teams).filter((t) =>
+      sameWorkflow(t.workflow, graph),
     );
     const byName = new Map(graph.states.map((s) => [s.name, s]));
     const meta = new Map(layout.rows.map((r) => [r.state, r]));
@@ -301,7 +304,7 @@ export function FlowGraph({
         all: inWorkflow.filter((t) => t.state === name).length,
         waitSeconds,
         oldestId: final || !oldest ? null : oldest.id,
-        owners: [...new Set(here.map((t) => taskOwner(snapshot, `${t.repo}/${t.id}`)))],
+        owners: [...new Set(here.flatMap((t) => t.developers))],
         longest: false,
       };
       if (m?.action !== undefined) row.action = m.action;
@@ -472,7 +475,7 @@ export function FlowGraph({
     ['State', barX + 14, 'start'],
     ['Tasks here', barX + 168, 'start'],
     ['Oldest has waited', barX + 236, 'start'],
-    ['Holding tasks', barX + 372, 'start'],
+    ['Contributors', barX + 372, 'start'],
   ];
   if (currentStep !== undefined) heads.splice(1, 3, ['Arrivals', barX + 168, 'start']);
   if (hasAction) heads.push(['Next step', barR - 12, 'end']);
@@ -541,7 +544,7 @@ export function FlowGraph({
                   currentStep !== undefined
                     ? currentStep === r.state
                     : selection.kind === 'state' &&
-                      selection.workflow === graph.name &&
+                      selection.workflow === workflowLabel(graph) &&
                       selection.state === r.state
                 }
                 view={view}
@@ -553,7 +556,7 @@ export function FlowGraph({
                 readOnly={currentStep !== undefined}
                 hover={edgeProps.hover}
                 onSelect={() =>
-                  setSelection({ kind: 'state', workflow: graph.name, state: r.state })
+                  setSelection({ kind: 'state', workflow: workflowLabel(graph), state: r.state })
                 }
               />
             );

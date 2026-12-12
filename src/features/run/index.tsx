@@ -1,3 +1,4 @@
+import { taskGraph } from '../../state/workflows';
 import { useMemo } from 'react';
 import type { TaskKey } from '../../api/types';
 import { formatDuration, useNow } from '../../lib';
@@ -52,13 +53,13 @@ function Run({ taskKey }: { taskKey: TaskKey }) {
   const now = useNow(15_000);
   const sorted = useMemo(() => [...(run?.events ?? [])].sort(byOrder), [run?.events]);
   const t = run?.detail ?? stored;
-  const workflowName = t?.workflow.name;
+  const workflowRef = t?.workflow;
   const finals = useMemo(() => {
     if (workflows === 'unavailable') return FALLBACK_FINAL;
-    const own = workflows.find((w) => w.name === workflowName);
+    const own = workflowRef && taskGraph(workflows, workflowRef);
     if (!own) return FALLBACK_FINAL;
     return own.states.filter((st) => st.final).map((st) => st.name);
-  }, [workflows, workflowName]);
+  }, [workflows, workflowRef]);
   const stays = useMemo(() => buildStays(sorted, now, finals), [sorted, now, finals]);
 
   return (

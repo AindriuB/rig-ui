@@ -1,8 +1,10 @@
+import { assessment } from '../queue/attention';
+import { workflowLabel } from '../../state/workflows';
 import type { TaskSummary } from '../../api/types';
 import { parseExternal, toCsv, type CsvColumn } from '../../lib';
 import { prUrl, trackerUrl, type LinkConfig } from '../../links';
 import { prNumber } from '../../links/urls';
-import { since, taskOwner, type AppState } from '../../state';
+import { since, type AppState } from '../../state';
 
 export interface TaskRow {
   task: TaskSummary;
@@ -19,7 +21,7 @@ export const TABLE_COLUMNS = [
   { key: 'title', label: 'Title' },
   { key: 'state', label: 'State' },
   { key: 'workflow', label: 'Workflow' },
-  { key: 'owner', label: 'Owner' },
+  { key: 'waitingOn', label: 'Waiting on' },
   { key: 'ticket', label: 'Ticket' },
   { key: 'pr', label: 'PR' },
   { key: 'rounds', label: 'Rounds' },
@@ -44,6 +46,7 @@ export const CSV_COLUMNS: CsvColumn[] = [
   { key: 'openFindings' },
   { key: 'timeInState' },
   { key: 'updated' },
+  { key: 'waitingOn' },
 ];
 
 const rfc3339 = (iso: string): string => {
@@ -72,8 +75,10 @@ export function buildRows(
         slug: task.slug,
         title: task.title,
         state: task.state,
-        workflow: task.workflow.name,
-        owner: taskOwner(state as AppState, `${task.repo}/${task.id}`),
+        workflow: workflowLabel(task.workflow),
+        // Keep the legacy CSV column. HQ does not supply an owner.
+        owner: '',
+        waitingOn: assessment(task)?.waitingOn ?? '',
         ticket: ext?.key ?? '',
         pr: prNumber(pr) ?? '',
         rounds: task.rounds,

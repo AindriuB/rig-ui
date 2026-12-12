@@ -60,14 +60,24 @@ export interface TransitionEmit {
   eventId: string;
 }
 
-export const queueModes = ['blocking', 'all', 'attention', 'mine', 'blocked'] as const;
+export const queueModes = [
+  'blocking',
+  'all',
+  'attention',
+  'mine',
+  'blocked',
+  'reviews',
+  'unknown',
+] as const;
 export type QueueMode = (typeof queueModes)[number];
 export const isQueueMode = (value: unknown): value is QueueMode =>
   queueModes.some((m) => m === value);
 
 export interface AppState {
   groupSteps?: boolean;
+  /** Shared exact workflow label for the queue and dashboard. */
   queueWorkflow?: string;
+  overviewQueue?: string;
   queueMode?: QueueMode;
   tasksLoadedAt: number;
   tasksTruncated: boolean;
@@ -109,8 +119,7 @@ export interface AppState {
   setRunTask: (k: TaskKey | null) => void;
   flowMode: FlowMode;
   setFlowMode: (m: FlowMode) => void;
-  workflow: string | null;
-  setWorkflow: (w: string | null) => void;
+
   metricsQuery: MetricsQuery;
   setMetricsQuery: (q: MetricsQuery) => void;
   eventsTab: EventsTab;
@@ -160,6 +169,7 @@ const initialData = () => ({
 
 const initialView = () => ({
   queueWorkflow: undefined,
+  overviewQueue: undefined,
   groupSteps: undefined,
   queueMode: undefined,
   filters: emptyFilters(),
@@ -169,7 +179,7 @@ const initialView = () => ({
   portalTab: 'flow' as PortalTab,
   runTask: null as TaskKey | null,
   flowMode: 'combined' as FlowMode,
-  workflow: null as string | null,
+
   metricsQuery: defaultMetricsQuery(),
   eventsTab: 'events' as EventsTab,
 });
@@ -202,7 +212,7 @@ export const useStore = create<AppState>()((set) => ({
   setPortalTab: (portalTab) => set({ portalTab }),
   setRunTask: (runTask) => set({ runTask }),
   setFlowMode: (flowMode) => set({ flowMode }),
-  setWorkflow: (workflow) => set({ workflow }),
+
   setMetricsQuery: (metricsQuery) => set({ metricsQuery }),
   setEventsTab: (eventsTab) => set({ eventsTab }),
   openRun: (key) => {

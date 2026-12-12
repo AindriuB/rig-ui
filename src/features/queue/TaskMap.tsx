@@ -1,3 +1,4 @@
+import { taskGraph } from '../../state/workflows';
 import { useRef, useState } from 'react';
 import type { WorkflowGraph, TaskSummary, TransitionData } from '../../api/types';
 import { resolveEdge } from '../../lib';
@@ -38,10 +39,7 @@ export function TaskMap({
   const workflows = useStore((s) => s.workflows);
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const definition =
-    workflows === 'unavailable'
-      ? undefined
-      : workflows.find((w) => w.name === task.workflow.name && w.version === task.workflow.version);
+  const definition = workflows === 'unavailable' ? undefined : taskGraph(workflows, task.workflow);
   if (!definition)
     return <p className="queue-context">Map unavailable for {workflowLabel(task.workflow)}</p>;
   const projected = open ? project(definition, task.state, transitions) : null;

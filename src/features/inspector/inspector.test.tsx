@@ -64,7 +64,9 @@ describe('InspectorPanel', () => {
 
   it('AC2 lists a state oldest wait first and selects on click', () => {
     load(task('a'), task('b'), task('c', { state: 'planned' }));
-    useStore.getState().setSelection({ kind: 'state', workflow: 'default', state: 'implementing' });
+    useStore
+      .getState()
+      .setSelection({ kind: 'state', workflow: 'default v3', state: 'implementing' });
     render(<InspectorPanel />);
     const rows = screen.getAllByRole('button');
     expect(rows).toHaveLength(2);
@@ -78,9 +80,11 @@ describe('InspectorPanel', () => {
 
   it('AC2 rows match tasksInState and show ticket key or short', () => {
     load(task('a', { external: 'jira:PROJ-9' }), task('b'));
-    useStore.getState().setSelection({ kind: 'state', workflow: 'default', state: 'implementing' });
+    useStore
+      .getState()
+      .setSelection({ kind: 'state', workflow: 'default v3', state: 'implementing' });
     render(<InspectorPanel />);
-    const want = tasksInState(useStore.getState(), 'default', 'implementing').map((t) => t.id);
+    const want = tasksInState(useStore.getState(), 'default v3', 'implementing').map((t) => t.id);
     const rows = screen.getAllByRole('button');
     expect(rows.map((r) => r.textContent)).toEqual(
       want.map((id) => expect.stringContaining(`Title ${id}`)),
@@ -102,7 +106,7 @@ describe('InspectorPanel', () => {
       'ID',
       'State',
       'Workflow',
-      'Owner',
+      'Waiting on',
       'Developers',
       'Rounds',
       'Open findings',
@@ -216,7 +220,9 @@ describe('InspectorPanel linking', () => {
   function setup() {
     load(task('a'), task('b'));
     useStore.setState({ workflows: [graph] });
-    useStore.getState().setSelection({ kind: 'state', workflow: 'default', state: 'implementing' });
+    useStore
+      .getState()
+      .setSelection({ kind: 'state', workflow: 'default v3', state: 'implementing' });
     render(<InspectorPanel />);
   }
 
@@ -240,7 +246,7 @@ describe('InspectorPanel linking', () => {
   it('AC2 shows the empty text', () => {
     useStore.setState({ workflows: [graph] });
     load();
-    useStore.getState().setSelection({ kind: 'state', workflow: 'default', state: 'done' });
+    useStore.getState().setSelection({ kind: 'state', workflow: 'default v3', state: 'done' });
     render(<InspectorPanel />);
     expect(screen.getByText('Nothing. This is the end of the flow.')).toBeInTheDocument();
   });

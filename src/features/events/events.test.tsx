@@ -1,3 +1,4 @@
+import { tasksFixture } from '../../api/fixtures';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -281,7 +282,27 @@ describe('graph linking', () => {
       { from: 'reviewing', to: 'implementing', count: 0 },
     ],
   };
-  const withWf = () => useStore.setState({ workflows: [wf], workflow: 'kit' });
+  const withWf = () =>
+    useStore.setState({
+      workflows: [wf],
+      tasks: new Map([
+        [
+          'rig-hq/t-1',
+          { ...tasksFixture[0]!, repo: 'rig-hq', id: 't-1', workflow: { name: 'kit', version: 1 } },
+        ],
+      ]),
+    });
+  it('does not attach unknown or other-version tasks to the active graph', () => {
+    withWf();
+    useStore.setState({
+      workflows: [wf, { ...wf, version: 2 }],
+      queueWorkflow: 'kit v2',
+      events: stored([tr({ task: 'missing' }), tr({}, { from: 'reviewing', to: 'implementing' })]),
+    });
+    render(<EventsPanel />);
+    expect(screen.queryByRole('button', { name: /Select state/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('sent back')).not.toBeInTheDocument();
+  });
   const rowOf = (id: string) => screen.getByTestId(`ev-to-${id}`).closest('li')!;
 
   it('shows swatches for from and to', () => {
@@ -346,7 +367,7 @@ describe('graph linking', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Select state implementing' }));
     expect(useStore.getState().selection).toEqual({
       kind: 'state',
-      workflow: 'kit',
+      workflow: 'kit v1',
       state: 'implementing',
     });
     expect(useStore.getState().runTask).toBeNull();

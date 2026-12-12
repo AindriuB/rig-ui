@@ -223,7 +223,15 @@ export function Overview() {
   }, [pending]);
   const total = (k: OverviewMode) => data?.groups.reduce((sum, g) => sum + g[k], 0) ?? 0;
   const queueParams = new URLSearchParams(params);
-  queueParams.set('queue', mode === 'unknown' ? 'all' : mode);
+  queueParams.set('queue', mode);
+  const dashboardParams = new URLSearchParams();
+  for (const key of ['team', 'repo', 'dev', 'state', 'workflow'])
+    for (const value of params.getAll(key)) dashboardParams.append(key, value);
+  if (params.has('queue')) {
+    dashboardParams.set('overviewQueue', mode);
+    queueParams.set('overviewQueue', mode);
+  }
+  const dashboard = dashboardPath + (dashboardParams.size ? '?' + dashboardParams : '');
   const scope = [...params].filter(([key]) => key !== 'queue');
   return (
     <main className="queue overview" ref={main}>
@@ -244,7 +252,7 @@ export function Overview() {
             </button>
           ) : (
             <>
-              <a href={dashboardPath}>Dashboard</a>
+              <a href={dashboard}>Dashboard</a>
               <a href={'/queue?' + queueParams}>Queue</a>
               <button disabled={pending} onClick={() => void read('refresh')}>
                 {pending ? 'Loading…' : 'Refresh'}

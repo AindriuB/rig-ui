@@ -66,7 +66,7 @@ describe('flow graph', () => {
     const nodes = screen.getAllByTestId(/^flow-node-/).map((n) => n.dataset.testid);
     expect(nodes).toEqual(states.map((s) => `flow-node-${s}`));
     const canvas = screen.getByTestId('flow-canvas');
-    for (const h of ['State', 'Tasks here', 'Oldest has waited', 'Holding tasks']) {
+    for (const h of ['State', 'Tasks here', 'Oldest has waited', 'Contributors']) {
       expect(within(canvas).getByText(h)).toBeInTheDocument();
     }
     expect(within(canvas).queryByText('Next step')).toBeNull();
@@ -297,7 +297,7 @@ describe('flow graph', () => {
     fireEvent.click(screen.getByTestId('flow-node-reviewed'));
     expect(useStore.getState().selection).toEqual({
       kind: 'state',
-      workflow: 'default',
+      workflow: 'default v1',
       state: 'reviewed',
     });
   });
@@ -306,7 +306,9 @@ describe('flow graph', () => {
     await ready();
     expect(screen.getByTestId('flow-node-merged')).not.toHaveAttribute('data-focus');
     act(() =>
-      useStore.getState().setSelection({ kind: 'state', workflow: 'default', state: 'reviewed' }),
+      useStore
+        .getState()
+        .setSelection({ kind: 'state', workflow: 'default v1', state: 'reviewed' }),
     );
     expect(screen.getByTestId('flow-node-reviewed')).toHaveAttribute('data-focus', 'lit');
     expect(screen.getByTestId('flow-node-merged')).toHaveAttribute('data-focus', 'dim');
@@ -343,7 +345,9 @@ describe('flow graph', () => {
     await ready();
     expect(screen.getByTestId('flow-ring-reviewed')).toHaveStyle({ opacity: '0' });
     act(() =>
-      useStore.getState().setSelection({ kind: 'state', workflow: 'default', state: 'reviewed' }),
+      useStore
+        .getState()
+        .setSelection({ kind: 'state', workflow: 'default v1', state: 'reviewed' }),
     );
     const ring = screen.getByTestId('flow-ring-reviewed');
     expect(ring.style.stroke).toBe('var(--fg)');

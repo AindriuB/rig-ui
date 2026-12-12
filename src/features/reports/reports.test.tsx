@@ -299,6 +299,7 @@ describe('CSV', () => {
       'openFindings',
       'timeInState',
       'updated',
+      'waitingOn',
     ]);
     expect(parsed).toHaveLength(tasks.length + 1);
     expect(parsed[1]![3]).toBe('a, "b"\nc');
