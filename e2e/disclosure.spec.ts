@@ -50,17 +50,15 @@ test('search the entire busy workflow and return from the recorded Journey with 
   }));
   const target = items[599]!;
   const path = work[599]!.path;
-  const events = path
-    .slice(1)
-    .map((to, i) => ({
-      kind: 'transition',
-      id: 'visit-' + i,
-      v: 1,
-      seq: i + 1,
-      time: new Date(Date.now() - (path.length - i) * 1000).toISOString(),
-      actor: 'Cyd',
-      data: { from: states[path[i]!], to: states[to] },
-    }));
+  const events = path.slice(1).map((to, i) => ({
+    kind: 'transition',
+    id: 'visit-' + i,
+    v: 1,
+    seq: i + 1,
+    time: new Date(Date.now() - (path.length - i) * 1000).toISOString(),
+    actor: 'Cyd',
+    data: { from: states[path[i]!], to: states[to] },
+  }));
   await page.route('**/api/v1/tasks?*', (route) => {
     const params = new URL(route.request().url()).searchParams;
     const start = Number(params.get('cursor') || 0),

@@ -91,7 +91,9 @@ it('preserves explicit detail, focus and selected task through resize, filtering
     useStore.setState({
       streamStatus: 'live',
       workflows: [{ ...graph }],
-      tasks: new Map([[keyOf(task), { ...task, state: 'reviewed' }]]),
+      tasks: new Map([
+        [keyOf(task), { ...task, state: 'reviewed', updated: new Date().toISOString() }],
+      ]),
     });
     window.dispatchEvent(new Event('online'));
   });
@@ -122,4 +124,112 @@ it('search continues beyond the dashboard cap with opaque cursors, scope checks 
   expect(screen.getByText(/1 matching tasks/)).toBeVisible();
   expect(screen.getByText('Partial results')).toBeVisible();
   expect(useStore.getState().tasks.size).toBe(1);
+});
+
+it('keeps continuation-only selections across Back and clearing search, then prefers a live update', async () => {
+  useStore.setState({ tasksNext: 'opaque', tasksTruncated: true });
+  const match = { ...task, id: 't-extra', title: 'Extra result' };
+  vi.spyOn(api, 'getTasks').mockResolvedValue({ items: [match], next: null });
+  vi.spyOn(api, 'getTask').mockResolvedValue(match);
+  vi.spyOn(api, 'getTaskEvents').mockResolvedValue({ items: [], next: null });
+  render(<FlowPanel />);
+  const search = screen.getByLabelText('Search workflow');
+  fireEvent.change(search, { target: { value: 't-extra' } });
+  fireEvent.click(await screen.findByRole('button', { name: /Extra result/ }));
+  await screen.findByText('Assessment unavailable');
+  expect(screen.queryByText('Outside the current loaded filters')).toBeNull();
+  fireEvent.click(screen.getByText('Back to stages'));
+  fireEvent.change(search, { target: { value: '' } });
+  expect(screen.getByRole('button', { name: /Selected · t-extra/ })).not.toHaveTextContent(
+    /Outside/,
+  );
+  act(() => useStore.getState().setFilters({ states: ['reviewed'] }));
+  expect(screen.getByRole('button', { name: /Selected · t-extra/ })).toHaveTextContent(
+    'Outside filters',
+  );
+  act(() =>
+    useStore.setState({ tasks: new Map([[keyOf(match), { ...match, state: 'reviewed' }]]) }),
+  );
+  expect(
+    screen.getByRole('button', { name: /Selected · t-extra · reviewed/ }),
+  ).not.toHaveTextContent(/Outside/);
+});
+
+it('does not reopen an obsolete Journey after selecting a different state in Map', async () => {
+  vi.spyOn(api, 'getTask').mockResolvedValue(task);
+  vi.spyOn(api, 'getTaskEvents').mockResolvedValue({ items: [], next: null });
+  render(<FlowPanel />);
+  fireEvent.change(screen.getByLabelText('Workflow detail'), { target: { value: 'Tasks' } });
+  fireEvent.click(screen.getByRole('button', { name: /A selected task/ }));
+  await screen.findByText('Assessment unavailable');
+  fireEvent.click(screen.getByRole('button', { name: 'Map' }));
+  fireEvent.click(screen.getByTestId('flow-node-reviewed'));
+  fireEvent.click(screen.getByRole('button', { name: 'Stages' }));
+  expect(screen.queryByText('Journey')).toBeNull();
+  expect(screen.getByLabelText('Search workflow')).toBeVisible();
+  expect(useStore.getState().selection).toMatchObject({ kind: 'state', state: 'reviewed' });
+});
+
+it('follows a focused stage across a page boundary when a live transition empties an earlier stage', () => {
+  const states = Array.from({ length: 12 }, (_, i) => ({
+    name: 'stage-' + i,
+    final: false,
+    count: 1,
+  }));
+  const items = states.map(({ name }) => ({ ...task, id: name, state: name }));
+  useStore.setState({
+    workflows: [{ ...graph, states, edges: [] }],
+    tasks: new Map(items.map((t) => [keyOf(t), t])),
+  });
+  render(<FlowPanel />);
+  fireEvent.click(screen.getByRole('button', { name: 'Next stages' }));
+  const toggle = screen.getByRole('button', { name: 'stage-10 · 1' });
+  act(() => toggle.focus());
+  const first = items[0]!;
+  act(() =>
+    useStore.setState((s) => ({
+      tasks: new Map(s.tasks).set(keyOf(first), { ...first, state: 'stage-1' }),
+    })),
+  );
+  expect(toggle).toHaveFocus();
+  expect(screen.getByText('1–10 of 11 stages')).toBeVisible();
+  act(() => toggle.blur());
+  expect(toggle).toBeVisible();
+});
+
+it('explains task detail that is newer than the dashboard snapshot', async () => {
+  vi.spyOn(api, 'getTask').mockResolvedValue({
+    ...task,
+    state: 'reviewed',
+    updated: new Date().toISOString(),
+  });
+  vi.spyOn(api, 'getTaskEvents').mockResolvedValue({ items: [], next: null });
+  render(<FlowPanel />);
+  fireEvent.change(screen.getByLabelText('Workflow detail'), { target: { value: 'Tasks' } });
+  fireEvent.click(screen.getByRole('button', { name: /A selected task/ }));
+  await screen.findByText(/Dashboard shows implementing.*task detail shows reviewed/);
+  expect(screen.getByText(/Current state · reviewed/)).toBeVisible();
+  expect(screen.queryByText(/Current state · implementing/)).toBeNull();
+});
+
+it('describes the start and final flags, measured wait and explicit requests on the toggle', () => {
+  const waiting = {
+    ...task,
+    state: 'planned',
+    stateEnteredAt: new Date(Date.now() - 60000).toISOString(),
+    attention: {
+      v: 1,
+      state: 'planned',
+      status: 'waiting',
+      waitingOn: 'Sam',
+      waitingOnViewer: false,
+      reason: 'Review',
+    },
+  };
+  useStore.setState({ tasks: new Map([[keyOf(waiting), waiting]]) });
+  render(<FlowPanel />);
+  expect(screen.getByRole('button', { name: 'planned · 1' })).toHaveAccessibleDescription(
+    /Start · Oldest known entry · 1m ago · 1 requested/,
+  );
+  expect(screen.getByRole('button', { name: 'merged · 0' })).toHaveAccessibleDescription('Final');
 });

@@ -18,20 +18,31 @@ export function Journey({ task, now }: { task: TaskSummary; now: Date }) {
   ) {
     return <p role="status">This task is no longer in this workflow version.</p>;
   }
-  const current = stored ?? detail ?? task;
+  const snapshot = stored ?? task;
+  const conflict = detail && snapshot.state !== detail.state;
+  const delta = detail ? Date.parse(detail.updated) - Date.parse(snapshot.updated) : 0;
+  const current = detail && !run.detailFailed && delta > 0 ? detail : snapshot;
+  const uncertain = conflict && (!Number.isFinite(delta) || delta === 0 || run.detailFailed);
   const events = run?.events.slice().sort(byOrder) ?? [];
   const stays = buildStays(events, now, []);
   const repeats = stays.filter((s) => s.visit > 1).length;
   const recorded = recordedState(detail?.task, current.state);
-  const valid =
-    detail && !run.detailFailed && !recorded?.incomplete && current.state === detail.state;
+  const valid = detail && !run.detailFailed && !recorded?.incomplete && !conflict;
   const request = valid ? assessment(detail) : undefined;
   const checks = evaluations(events.slice().reverse(), recorded?.evals);
   return (
     <article className="journey">
       <small>
-        {key} · Current state · {current.state}
+        {key} · {uncertain ? 'Current state unconfirmed' : 'Current state · ' + current.state}
       </small>
+      {conflict && (
+        <p role="status">
+          Dashboard shows {snapshot.state}, task detail shows {detail.state}.{' '}
+          {uncertain
+            ? 'The latest state could not be confirmed.'
+            : 'Showing the more recent update.'}
+        </p>
+      )}
       <h3>{current.title}</h3>
       <p>Contributors · {current.developers.join(', ') || 'Unknown'}</p>
       {valid ? (

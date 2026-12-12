@@ -1,7 +1,7 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { TaskSummary, WorkflowGraph } from '../../api/types';
 import { formatDuration, outgoingRoutes } from '../../lib';
-import { filterTasks, useStore } from '../../state';
+import { filterTasks, useStore, type Selection } from '../../state';
 import { workflowLabel } from '../../state/workflows';
 import { Button } from '../../ui';
 import { assessment, guidance } from '../queue/attention';
@@ -93,6 +93,7 @@ function StageRow({
   onToggle: () => void;
   onOpen: (item: Detail, origin: HTMLElement) => void;
 }) {
+  const description = useId();
   const [all, setAll] = useState(false);
   const wait = oldest(row.tasks, now);
   const requests = row.tasks.filter((t) => assessment(t)?.waitingOn).length;
@@ -106,11 +107,12 @@ function StageRow({
           aria-expanded={expanded}
           onClick={onToggle}
           aria-label={row.name + ' · ' + count}
+          aria-describedby={description}
         >
           <strong>
             <span aria-hidden="true">{expanded ? '▾' : '▸'}</span> {row.name} · {count}
           </strong>
-          <span>
+          <span id={description}>
             {row.start && 'Start · '}
             {row.final
               ? 'Final'
@@ -183,15 +185,21 @@ export function Disclosure({
   const [empty, setEmpty] = useState(false);
   const [offset, setOffset] = useState(0);
   const [expanded, setExpanded] = useState(new Map<string, boolean>());
-  const [detail, setDetail] = useState<Detail | null>(null);
-  const [focused, setFocused] = useState<string>();
+  const [opened, setOpened] = useState<{ item: Detail; owner: Selection; visible: boolean }>();
+  const [focused, setFocused] = useState<{ name: string; inTasks: boolean }>();
   const selection = useStore((s) => s.selection);
   const setSelection = useStore((s) => s.setSelection);
   const stored = useStore((s) => s.tasks);
   const filters = useStore((s) => s.filters);
   const teams = useStore((s) => s.teams);
-  const selected = selection.kind === 'task' ? stored.get(selection.key) : undefined;
+  // A new shared selection supersedes local detail, even while Stages is hidden.
+  // Keep the search result for Back when it lives beyond the snapshot cap.
+  const active = opened?.owner === selection ? opened : undefined;
+  const detail = active?.visible ? active.item : null;
+  const fallback = active && 'task' in active.item ? active.item.task : undefined;
+  const selected = selection.kind === 'task' ? (stored.get(selection.key) ?? fallback) : undefined;
   const pinned = selected && workflowLabel(selected.workflow) === workflow ? selected : undefined;
+  const outside = pinned && !filterTasks([pinned], filters, teams).length;
   const searching = !!query.trim();
   const extra = useSearchPages(searching);
 
@@ -224,10 +232,18 @@ export function Disclosure({
   const occupied = matches.filter((r) => r.tasks.length);
   const showEmpty = empty || !occupied.length || searching || matches.length <= PAGE_SIZE;
   const rows = showEmpty ? matches : occupied;
+  // Keep the keyed row mounted if a live update shifts its page boundary.
+  const index = focused ? rows.findIndex((row) => row.name === focused.name) : -1;
   const start = Math.min(
-    offset,
+    index < 0 ? offset : Math.floor(index / PAGE_SIZE) * PAGE_SIZE,
     Math.max(0, Math.floor((rows.length - 1) / PAGE_SIZE) * PAGE_SIZE),
   );
+  useLayoutEffect(() => {
+    const target = document.activeElement;
+    if (focused && target && viewport.current?.contains(target)) {
+      target.scrollIntoView({ block: 'nearest' });
+    }
+  }, [start, wide, focused]);
   const compact = all.length > PAGE_SIZE || tasks.length > 25;
   const autoTasks = wide && (!compact || tasks.length <= 2);
   const current = searching
@@ -244,11 +260,16 @@ export function Disclosure({
     if ('task' in item && source.hasAttribute('data-task')) {
       setExpanded((previous) => new Map(previous).set(item.task.state, true));
     }
-    setDetail(item);
-    if ('task' in item) setSelection({ kind: 'task', key: keyOf(item.task) });
-    else setSelection({ kind: 'state', workflow, state: item.state });
+    const owner: Selection =
+      'task' in item
+        ? { kind: 'task', key: keyOf(item.task) }
+        : { kind: 'state', workflow, state: item.state };
+    setOpened({ item, owner, visible: true });
+    setSelection(owner);
   };
+  const close = () => setOpened((prev) => prev && { ...prev, visible: false });
   useLayoutEffect(() => {
+    if (!active) origin.current = null;
     if (hidden) return;
     if (detail) back.current?.focus();
     else if (origin.current) {
@@ -258,7 +279,7 @@ export function Disclosure({
       if (target.isConnected) target.focus({ preventScroll: true });
       else search.current?.focus();
     }
-  }, [detail, hidden]);
+  }, [active, detail, hidden]);
 
   return (
     <div hidden={hidden} className="disclosure" ref={panel} data-level={current}>
@@ -301,7 +322,7 @@ export function Disclosure({
         {pinned && (
           <Button className="stage-pinned" onClick={(e) => open({ task: pinned }, e.currentTarget)}>
             Selected · {pinned.id} · {pinned.state}
-            {!tasks.includes(pinned) && ' · Outside filters'}
+            {outside && ' · Outside filters'}
           </Button>
         )}
         {extra.pending && <p role="status">Searching later pages…</p>}
@@ -389,18 +410,21 @@ export function Disclosure({
             </div>
             {!rows.length && <p>No matches in this scope.</p>}
             <div
-              onFocus={(e) =>
-                setFocused(
-                  e.target.closest('.stage-tasks')?.closest<HTMLElement>('[data-state]')?.dataset
-                    .state,
-                )
-              }
-              onBlur={() => setFocused(undefined)}
+              onFocus={(e) => {
+                const name = e.target.closest<HTMLElement>('[data-state]')?.dataset.state;
+                if (name !== undefined)
+                  setFocused({ name, inTasks: !!e.target.closest('.stage-tasks') });
+              }}
+              onBlur={() => {
+                setOffset(start);
+                setFocused(undefined);
+              }}
             >
               {rows.slice(start, start + PAGE_SIZE).map((row) => {
                 const isOpen =
                   expanded.get(row.name) ??
-                  (current === 'Tasks' || (focused === row.name && level === 'Auto'));
+                  (current === 'Tasks' ||
+                    (focused?.name === row.name && focused.inTasks && level === 'Auto'));
                 return (
                   <StageRow
                     key={row.name}
@@ -427,18 +451,16 @@ export function Disclosure({
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
               e.stopPropagation();
-              setDetail(null);
+              close();
             }
           }}
         >
-          <button type="button" className="ui-btn" ref={back} onClick={() => setDetail(null)}>
+          <button type="button" className="ui-btn" ref={back} onClick={close}>
             Back to stages
           </button>
           {'task' in detail ? (
             <>
-              {!tasks.some((t) => keyOf(t) === keyOf(detail.task)) && (
-                <p role="status">Outside the current loaded filters</p>
-              )}
+              {outside && <p role="status">Outside the current loaded filters</p>}
               <Journey task={detail.task} now={now} />
             </>
           ) : graph ? (
