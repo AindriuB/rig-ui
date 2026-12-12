@@ -180,8 +180,18 @@ export function Decision({
   );
 }
 
-export function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }) {
-  const run = useRun(id);
+export function Details({
+  id,
+  onOpen,
+  overview = false,
+  fromAttention = false,
+}: {
+  id: TaskKey;
+  onOpen: (key: TaskKey) => void;
+  overview?: boolean;
+  fromAttention?: boolean;
+}) {
+  const run = useRun(id, overview);
   const stored = useStore((s) => s.tasks.get(id));
   const t = run?.detail ?? stored;
   const transitions = run?.events.filter(isTransition).sort(byOrder).reverse() ?? [];
@@ -192,6 +202,17 @@ export function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) =>
       ? assessment(run.detail)
       : undefined;
   const state = t ? recordedState(run?.detail?.task, t.state) : undefined;
+  const current =
+    run?.detail && !run.detailFailed && !state?.incomplete
+      ? guidance(run.detail, now.getTime())
+      : undefined;
+  const cleared =
+    fromAttention &&
+    current &&
+    !current.partial &&
+    current.who === 'agent' &&
+    current.blockers.length === 0 &&
+    t?.attention === undefined;
   const last = transitions[0];
   const fallback =
     t?.stateEnteredAt === undefined &&
@@ -221,6 +242,11 @@ export function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) =>
         <>
           <Context task={t} />
           <section className="queue-summary">
+            {cleared && (
+              <p role="status">
+                No longer needs attention. Return to Overview and show updates to refresh the list.
+              </p>
+            )}
             <strong>{t.state}</strong>
             {entry && <span> · Entered {formatAgo(entry, now)}</span>}
             {decision && <Decision task={t} now={now} detail />}

@@ -53,7 +53,7 @@ async function loadHistory(id: string, repo: string, isStale: () => boolean): Pr
 }
 
 /** Loads a task's whole history, then keeps it current from live transitions. */
-export function useRun(key: TaskKey | null): RunData | null {
+export function useRun(key: TaskKey | null, pollDetail = false): RunData | null {
   const [data, setData] = useState<RunData | null>(null);
 
   useEffect(() => {
@@ -96,7 +96,10 @@ export function useRun(key: TaskKey | null): RunData | null {
           if (stale || current !== request) return;
           const a = detail.attention;
           workflow ||= detail.guidance !== undefined;
-          watching = workflow || (typeof a === 'object' && a !== null && 'reviewRevision' in a);
+          watching =
+            pollDetail ||
+            workflow ||
+            (typeof a === 'object' && a !== null && 'reviewRevision' in a);
           update((d) => ({ ...d, detail, detailFailed: false }));
         })
         .catch(() => {
@@ -113,6 +116,7 @@ export function useRun(key: TaskKey | null): RunData | null {
       if (watching && !document.hidden) refreshDetail();
     };
     document.addEventListener('visibilitychange', resume);
+    if (pollDetail) window.addEventListener('online', refreshDetail);
 
     const upgradeThin = (): void => {
       let changed = false;
@@ -199,10 +203,11 @@ export function useRun(key: TaskKey | null): RunData | null {
       stale = true;
       clearTimeout(poll);
       document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('online', refreshDetail);
       unsubscribe();
       unsubscribeStore();
     };
-  }, [key]);
+  }, [key, pollDetail]);
 
   return key && data && data.key === key ? data : null;
 }

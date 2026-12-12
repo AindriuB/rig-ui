@@ -49,6 +49,9 @@ export function Overview() {
   const main = useRef<HTMLElement>(null);
   const origin = useRef<{ link: HTMLElement; scroll: number } | null>(null);
   const snapshot = useRef<OverviewPage | undefined>(undefined);
+  // Preserve the reader's place when the selected task leaves the queue.
+  const lastOpened = useRef<TaskKey | null>(null);
+  const restore = useRef<TaskKey[] | null>(null);
   const request = useRef(0);
   const now = useNow(2000);
   function href(queue: OverviewMode, scope = workflow, key?: TaskKey) {
@@ -60,6 +63,7 @@ export function Overview() {
     return '/overview?' + q;
   }
   const open = (key: TaskKey) => {
+    if (!id) lastOpened.current = key;
     if (!id)
       origin.current = {
         link: document.activeElement as HTMLElement,
@@ -92,6 +96,18 @@ export function Overview() {
         .catch(() => {});
   }, [id]);
 
+  useLayoutEffect(() => {
+    if (!restore.current || !data || id) return;
+    const rows = new Map(data.items.map((item, i) => [taskKey(item.repo, item.id), i]));
+    const survivor = restore.current.find((key) => rows.has(key));
+    const el = main.current;
+    const link = survivor
+      ? el?.querySelectorAll<HTMLAnchorElement>('.queue-list a').item(rows.get(survivor)!)
+      : null;
+    (link ?? el?.querySelector<HTMLElement>('#overview-results'))?.focus();
+    restore.current = null;
+  }, [data, id]);
+
   async function read(kind: 'initial' | 'refresh' | 'poll' | 'more') {
     const token = ++request.current;
     const before = snapshot.current;
@@ -115,7 +131,12 @@ export function Overview() {
       setChanged(false);
       snapshot.current = page;
       setData(page);
-      if (kind === 'refresh') main.current!.scrollTop = 0;
+      if (kind === 'refresh') {
+        const keys = before?.items.map((item) => taskKey(item.repo, item.id)) ?? [];
+        const index = lastOpened.current ? keys.indexOf(lastOpened.current) : -1;
+        if (index >= 0) restore.current = keys.slice(index);
+        else main.current!.scrollTop = 0;
+      }
       if (more)
         requestAnimationFrame(() =>
           main.current
@@ -194,7 +215,17 @@ export function Overview() {
             </>
           )}
         </nav>
-        {id && <Details key={id} id={id} onOpen={open} />}
+        {id && (
+          <Details
+            key={id}
+            id={id}
+            onOpen={open}
+            overview
+            fromAttention={
+              mode === 'attention' && data?.items.some((t) => taskKey(t.repo, t.id) === id)
+            }
+          />
+        )}
         <div hidden={!!id}>
           <h1>Overview</h1>
           <div className="overview-scope">
@@ -254,6 +285,7 @@ export function Overview() {
                           {first && (
                             <small>
                               <a
+                                aria-label={'Open first task needing attention in ' + label}
                                 href={href(mode, workflow, first)}
                                 onClick={(e) => follow(e, first)}
                               >
@@ -267,7 +299,11 @@ export function Overview() {
                           {modes.map(
                             (k) =>
                               g[k] > 0 && (
-                                <a key={k} href={href(k, label)}>
+                                <a
+                                  key={k}
+                                  aria-label={labels[k] + ' ' + g[k] + ' · ' + label}
+                                  href={href(k, label)}
+                                >
                                   {labels[k]} <b>{g[k]}</b>
                                 </a>
                               ),
@@ -279,15 +315,32 @@ export function Overview() {
                 </section>
               )}
               <section>
-                <h2>{labels[mode]}</h2>
+                <h2 tabIndex={-1} id="overview-results">
+                  {labels[mode]}
+                </h2>
                 <p className="queue-context">
                   {data.items.length} of {total(mode)} tasks
                 </p>
                 {!data.items.length && (
                   <p>
-                    {total('all')
-                      ? 'No tasks match this queue.'
-                      : 'No visible tasks in this scope.'}
+                    {!total('all') ? (
+                      'No visible tasks in this scope.'
+                    ) : mode === 'attention' && total('unknown') > 0 ? (
+                      <>
+                        No confirmed matches.{' '}
+                        <a href={href('unknown')}>
+                          Review {total('unknown')} unassessed{' '}
+                          {total('unknown') === 1 ? 'task' : 'tasks'}
+                        </a>
+                      </>
+                    ) : (
+                      <>
+                        No tasks match this queue.{' '}
+                        <a href={href('all')}>
+                          View all {total('all')} {total('all') === 1 ? 'task' : 'tasks'} in scope
+                        </a>
+                      </>
+                    )}
                   </p>
                 )}
                 <ul className="queue-list">
