@@ -79,3 +79,20 @@ running. Unchecked gates remain partial. Checks expire after 90 seconds or
 on a new task event. The queue refreshes observations every 30 seconds when
 it has seen guidance, and the task view polls every 20 seconds. Refresh the
 queue once after enabling the first relay.
+
+## Stage 4 · Overview (t-mwq5)
+
+Open **Overview** from the dashboard or queue, or visit `/overview`. The
+dashboard remains the home page. Team, repository, contributor, step and
+workflow scope travel with the link. Each count opens a filtered page.
+Workflows are grouped by name and version. The first affected task and oldest
+explicit request are shown when available. Counts overlap, so a task with both
+a review request and a blocked move appears once in **Needs attention**.
+
+HQ reads counts and a page in one repeatable-read transaction. The first
+request loads 40 summaries and the workflow counts. **Load more** follows
+the cursor without the dashboard's 5,000-task ceiling. Opening a task fetches
+its evidence and workflow definition on demand. Go back to return to the
+same row. A reconnect or a 30-second check can surface **Show updates**.
+Applying updates restarts paging so results from different revisions stay
+separate. Expired guidance is marked unavailable until a fresh read.

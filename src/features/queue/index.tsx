@@ -22,6 +22,7 @@ import {
 } from './attention';
 import { ReviewStatus } from './ReviewStatus';
 import { useWorkflowChecks } from './useWorkflowChecks';
+import { overviewHref } from './overviewRoute';
 import './queue.css';
 
 type Mode = NonNullable<AppState['queueMode']>;
@@ -110,7 +111,7 @@ function Related({
   );
 }
 
-function WorkflowDecision({
+export function WorkflowDecision({
   task,
   now,
   detail = false,
@@ -145,7 +146,7 @@ function WorkflowDecision({
   );
 }
 
-function Decision({
+export function Decision({
   task,
   now,
   detail = false,
@@ -179,7 +180,7 @@ function Decision({
   );
 }
 
-function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }) {
+export function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }) {
   const run = useRun(id);
   const stored = useStore((s) => s.tasks.get(id));
   const t = run?.detail ?? stored;
@@ -605,6 +606,8 @@ export function Queue({ mode }: { mode: Mode }) {
   useTheme();
   const id = useStore((s) => (s.portalTab === 'run' ? s.runTask : null));
   const status = useStore((s) => s.streamStatus);
+  const filters = useStore((s) => s.filters);
+  const workflow = useStore((s) => s.queueWorkflow);
   const [refresh, setRefresh] = useState<'idle' | 'pending' | 'failed'>('idle');
   const [expanded, setExpanded] = useState(false);
   const [revision, retry] = useState(0);
@@ -655,6 +658,7 @@ export function Queue({ mode }: { mode: Mode }) {
               ← Dashboard
             </button>
           )}
+          {!id && <a href={overviewHref(filters, workflow)}>Overview</a>}
           <button disabled={!id && refresh === 'pending'} onClick={() => void reload()}>
             {!id && refresh === 'pending' ? 'Refreshing…' : 'Refresh'}
           </button>

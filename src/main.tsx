@@ -5,10 +5,11 @@ import './theme/index.css';
 import App from './App';
 import { bootstrap } from './state';
 
-void bootstrap();
+import { Overview } from './features/queue/Overview';
+
+const overview = location.pathname === '/overview';
+if (!overview) void bootstrap();
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+  <StrictMode>{overview ? <Overview /> : <App />}</StrictMode>,
 );

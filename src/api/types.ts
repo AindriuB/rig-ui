@@ -248,3 +248,16 @@ export interface WorkflowList {
 export function isReviewChange(event: RigEvent) {
   return event.kind === 'field' && event.data?.name === 'reviewRequest';
 }
+
+export type OverviewMode = 'attention' | 'mine' | 'blocked' | 'blocking' | 'unknown' | 'all';
+export type WorkflowCounts = WorkflowRef &
+  Record<OverviewMode, number> & {
+    oldest: string | null;
+    firstRepo?: string;
+    firstId?: string;
+  };
+export interface OverviewPage extends TaskPage {
+  revision: string;
+  asOf: string;
+  groups: WorkflowCounts[];
+}

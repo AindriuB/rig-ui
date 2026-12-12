@@ -1,3 +1,4 @@
+import { overviewHref } from '../features/queue/overviewRoute';
 import { useState } from 'react';
 import { PaletteTrigger } from '../features/palette';
 import { useStore } from '../state';
@@ -18,6 +19,9 @@ export function TitleBar({ onResetLayout }: { onResetLayout: () => void }) {
   return (
     <header className="shell-title">
       <Mark />
+      <a className="shell-queue" href={overviewHref(filters)}>
+        Overview
+      </a>
       <button
         className="shell-queue"
         onClick={() => useStore.setState({ queueMode: 'blocking', portalTab: 'flow' })}
