@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
-import type { RigEvent, TaskDetail, TaskKey } from '../../api/types';
+import { isReviewChange, type RigEvent, type TaskDetail, type TaskKey } from '../../api/types';
 import { transitions$, useStore } from '../../state';
 import { buildStays, byOrder, unwrapEvent } from './model';
 
@@ -109,14 +109,14 @@ export function useRun(key: TaskKey | null): RunData | null {
       if (s.events === prev.events) return;
       upgradeThin();
       // Events are prepended, sometimes in batches during replay. Only merge
-      // new evaluations and claim changes for this task, with one detail refresh per batch.
+      // new evaluations, review requests and claim changes for this task, with one detail refresh per batch.
       let changed = false;
       for (const row of s.events) {
         if (row === prev.events[0]) break;
         if (
           row.item.repo !== repo ||
           row.item.task !== id ||
-          (row.event.kind !== 'eval' && row.event.kind !== 'claim')
+          (row.event.kind !== 'eval' && row.event.kind !== 'claim' && !isReviewChange(row.event))
         )
           continue;
         if (put(row.event, false)) changed = true;

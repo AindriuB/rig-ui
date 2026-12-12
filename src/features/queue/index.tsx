@@ -104,11 +104,17 @@ function Related({
 function Decision({ task, now }: { task: TaskSummary; now: Date }) {
   const a = assessment(task);
   if (!a) return null;
+  const issues = a.checks?.filter((c) => c.status !== 'pass').length ?? 0;
   const wait = a.waitingSince ? (now.getTime() - Date.parse(a.waitingSince)) / 1000 : -1;
   return (
     <span className="queue-decision">
       <strong className={a.status === 'blocked' ? 'queue-alert' : ''}>{a.reason}</strong>
       {a.waitingOn && <span>Waiting on {a.waitingOn}</span>}
+      {issues > 0 && (
+        <span className="queue-alert">
+          {issues === 1 ? '1 check needs review' : issues + ' checks need review'}
+        </span>
+      )}
       {wait >= 0 && <span>Waiting for {formatDuration(wait)}</span>}
     </span>
   );
@@ -147,7 +153,7 @@ function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }
   const evidence =
     decision?.evidenceEventId && checks.find((c) => c.eventId === decision.evidenceEventId);
   const findingHeading = useRef<HTMLHeadingElement>(null);
-  const evidenceRow = useRef<HTMLLIElement>(null);
+  const evidenceRows = useRef(new Map<string, HTMLLIElement>());
   return (
     <>
       <h1 tabIndex={-1}>{t?.title ?? id}</h1>
@@ -163,6 +169,54 @@ function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }
               (stored?.attention !== undefined || t.attention !== undefined) && (
                 <p role="status">Current assessment unavailable.</p>
               )}
+            {decision?.reviewRevision && (
+              <>
+                <p>
+                  Requested revision · <code>{decision.reviewRevision}</code>
+                </p>
+                {decision.checks?.length ? (
+                  <>
+                    <strong>Checks at request time</strong>
+                    <ul className="queue-checks">
+                      {decision.checks.map((check, i) => {
+                        const result = checks.find(
+                          (c) => c.id === check.evalId && c.stage === check.stage,
+                        );
+                        return (
+                          <li key={i}>
+                            {check.stage} ·{' '}
+                            <span className={check.status === 'pass' ? '' : 'queue-alert'}>
+                              {
+                                {
+                                  pass: 'Passed',
+                                  fail: 'Failed',
+                                  stale: 'Different revision',
+                                  missing: 'No result',
+                                }[check.status]
+                              }
+                            </span>
+                            {result && (
+                              <>
+                                {' '}
+                                <button
+                                  aria-label={'View ' + check.stage + ' result'}
+                                  onClick={() => evidenceRows.current.get(result.id)?.focus()}
+                                >
+                                  View result
+                                </button>
+                              </>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
+                ) : (
+                  <p>No check summary available for this request.</p>
+                )}
+                <p className="queue-context">The branch may have changed since this request.</p>
+              </>
+            )}
             {decision?.head && (
               <p>
                 Branch head · <code>{decision.head}</code>
@@ -184,7 +238,7 @@ function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }
               <p role="status">HQ skipped some events. Recorded state may be incomplete.</p>
             )}
             {evidence && (
-              <button onClick={() => evidenceRow.current?.focus()}>
+              <button onClick={() => evidenceRows.current.get(evidence.id)?.focus()}>
                 View {evidence.stage} evidence
               </button>
             )}
@@ -223,12 +277,18 @@ function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }
                 className="insp-item"
                 key={c.id}
                 tabIndex={-1}
-                ref={c === evidence ? evidenceRow : undefined}
+                ref={(node) => {
+                  if (node) evidenceRows.current.set(c.id, node);
+                  else evidenceRows.current.delete(c.id);
+                }}
               >
                 <strong>
                   {c.stage} · {c.verdict}
                 </strong>{' '}
                 on <code>{c.sha}</code>
+                {decision?.checks?.some(
+                  (check) => check.evalId === c.id && check.stage === c.stage,
+                ) && <span className="insp-meta">Referenced by review request</span>}
                 <span className="insp-meta">
                   {c.actor} · {new Date(c.time).toLocaleString()}
                 </span>
@@ -323,8 +383,14 @@ function List({
   const affected = all.filter((t) => t.openBlocking > 0);
   const rows = queueTasks(all, { queueMode: mode });
   const assessedMode = mode === 'attention' || mode === 'mine' || mode === 'blocked';
-  const enhanced = assessedMode || [...tasks.values()].some((t) => t.attention !== undefined);
-  const unknown = enhanced ? all.filter((t) => !assessment(t)).length : 0;
+  const loadedTasks = [...tasks.values()];
+  const enhanced = assessedMode || loadedTasks.some((t) => t.attention !== undefined);
+  const reviewOnly =
+    enhanced &&
+    mode !== 'blocked' &&
+    loadedTasks.some((t) => assessment(t)?.reviewRevision) &&
+    loadedTasks.every((t) => t.attention === undefined || assessment(t)?.reviewRevision);
+  const unknown = enhanced && !reviewOnly ? all.filter((t) => !assessment(t)).length : 0;
   const scoped =
     queueWorkflow ||
     filters.team ||
@@ -346,6 +412,9 @@ function List({
       </p>
       {truncated && <p role="status">Partial results. More tasks exist beyond the loaded pages.</p>}
       <Controls expanded={expanded} onExpand={onExpand} />
+      {reviewOnly && (
+        <p className="queue-context">Attention counts include explicit review requests only.</p>
+      )}
       {unknown > 0 && (
         <p role="status">
           Assessment unavailable for {unknown} of {all.length} tasks. Counts for attention,
@@ -354,12 +423,14 @@ function List({
       )}
       <div className="queue-switch">
         {enhanced &&
-          (['attention', 'mine', 'blocked'] as const).map((key) => (
-            <button key={key} aria-pressed={mode === key} onClick={() => choose(key)}>
-              {{ attention: 'Needs attention', mine: 'Waiting on me', blocked: 'Blocked' }[key]} (
-              {queueTasks(all, { queueMode: key }).length})
-            </button>
-          ))}
+          (['attention', 'mine', 'blocked'] as const)
+            .filter((key) => !reviewOnly || key !== 'blocked')
+            .map((key) => (
+              <button key={key} aria-pressed={mode === key} onClick={() => choose(key)}>
+                {{ attention: 'Needs attention', mine: 'Waiting on me', blocked: 'Blocked' }[key]} (
+                {queueTasks(all, { queueMode: key }).length})
+              </button>
+            ))}
         <button aria-pressed={mode === 'blocking'} onClick={() => choose('blocking')}>
           Blocking findings ({affected.length})
         </button>
@@ -423,7 +494,9 @@ function List({
                     <span>
                       {t.state}
                       <Decision task={t} now={now} />
-                      {enhanced && !assessment(t) && <small>Assessment unavailable</small>}
+                      {enhanced && !reviewOnly && !assessment(t) && (
+                        <small>Assessment unavailable</small>
+                      )}
                     </span>
                     <span className={t.openBlocking ? 'queue-alert' : ''}>
                       {countLabel(t.openBlocking)}

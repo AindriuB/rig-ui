@@ -234,3 +234,68 @@ test('HQ entry time and recorded checks survive missing history and a live claim
   await expect(page.getByText(/Claim recorded by worker/)).toHaveCount(0);
   await expect(page.getByText('Tests · pass')).toBeVisible();
 });
+
+test('revision-specific requests update the viewer queue and clear on cancellation', async ({
+  signedIn: page,
+  emit,
+}) => {
+  const t = { ...base, title: 'Review changes' };
+  const review = {
+    v: 1,
+    state: t.state,
+    status: 'waiting',
+    reason: 'Review requested',
+    waitingOn: 'sam',
+    waitingOnViewer: true,
+    waitingSince: entered,
+    reviewRevision: 'a'.repeat(40),
+    checks: [
+      { stage: 'Tests', status: 'stale', evalId: check.data.id },
+      { stage: 'Build', status: 'missing' },
+    ],
+  };
+  let active = false;
+  await page.route('**/api/v1/tasks?*', (r) => r.fulfill({ json: { items: [t], next: null } }));
+  await page.route('**/api/v1/tasks/' + t.id + '?*', (r) =>
+    r.fulfill({ json: active ? { ...t, attention: review } : t }),
+  );
+  await page.route('**/api/v1/tasks/' + t.id + '/events?*', (r) =>
+    r.fulfill({ json: { items: [check], next: null } }),
+  );
+  await page.goto('/queue?queue=all');
+  await expect(page.locator('a[data-task]')).toHaveCount(1);
+  const change = async (value: string, seq: number) =>
+    emit({
+      repo: t.repo,
+      task: t.id,
+      developer: 'Ada',
+      clone: 'dev',
+      receivedAt: updated,
+      event: {
+        v: 1,
+        id: 'review-' + seq,
+        seq,
+        kind: 'field',
+        actor: 'Ada',
+        time: updated,
+        data: { name: 'reviewRequest', value },
+      },
+    });
+  active = true;
+  await change('opaque', 1001);
+  await page.getByRole('button', { name: 'Waiting on me (1)' }).click();
+  await expect(page.getByRole('button', { name: /^Blocked / })).toHaveCount(0);
+  await page.locator('a[data-task]').click();
+  await expect(page.getByText('Requested revision · ' + review.reviewRevision)).toBeVisible();
+  await expect(page.getByText('Tests · Different revision')).toBeVisible();
+  await expect(page.getByText('Build · No result')).toBeVisible();
+  await page.getByRole('button', { name: 'View Tests result' }).click();
+  await expect(page.getByText('Referenced by review request').locator('..')).toBeFocused();
+  await expect(page.getByText(/Branch head/)).toHaveCount(0);
+  active = false;
+  await change('', 1002);
+  await expect(page.getByText('Review requested')).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Waiting on me (0)' })).toBeVisible();
+  await expect(page.locator('a[data-task]')).toHaveCount(0);
+});

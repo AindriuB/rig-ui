@@ -25,7 +25,7 @@ export interface TaskSummary {
   pr?: unknown;
   openFindings: number;
   openBlocking: number;
-  /** Optional prototype read. Absent on current HQ. */
+  /** Viewer-specific assessment. Absent without an active request or on older HQ. */
   attention?: unknown;
   rounds: number;
   developers: string[];
@@ -242,4 +242,8 @@ export interface WorkflowGraph {
 
 export interface WorkflowList {
   items: WorkflowGraph[];
+}
+
+export function isReviewChange(event: RigEvent) {
+  return event.kind === 'field' && event.data?.name === 'reviewRequest';
 }

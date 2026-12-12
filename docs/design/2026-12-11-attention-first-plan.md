@@ -33,3 +33,22 @@ The [browser scenarios](../../e2e/queue.spec.ts) cover same-name workflow versio
 ## Stage 3 handoff
 
 The [Rig and HQ audit](2026-12-11-attention-hq-audit.md) records the current read capabilities and the missing upstream decisions. Task details now prioritise open findings and show recorded state entry, reasons, revisions and historical evaluations where supported. The proposed reviewer, wait and freshness decisions are covered by mock scenarios only. The next dependency is agreement on the read contract and its authoritative inputs before building the organisation-wide roll-up.
+
+## Stage 3 follow-up · 12 December
+
+The first production source for **Needs attention** and **Waiting on me** is an explicit, revision-specific review request. Workflows opt in with a string field named `reviewRequest`. See the rig-hq README and `scripts/request-review` for the CLI and rollout. The reviewer is an HQ subject visible in the task log. Only HQ decides whether it matches the caller.
+
+When requests are the only available assessments, the queue limits attention counts to requests and keeps **Blocking findings** separate. The task shows time since the request, the requested SHA, and the reported stage results with links to the recorded evidence. A subsequent evaluation invalidates the check summary. Re-request to capture new results. Cancellation, reassignment and step changes clear the earlier assignment.
+
+The request records Rig's judgement at the time it was made. A live branch feed and authoritative workflow-wide blocking decisions are still outstanding. The other assessment types in the original proposal remain mock scenarios.
+
+## Homelab pilot · t-memn
+
+On 12 December, homelab was running build `review-7da646ee-0b0b2802` with HQ schema 15. The rig-ui relay targets `https://rig.local` and the repo is mapped to team `homelab`. The UI is at [the rig-ui queue](https://rig-ui.local/queue?repo=github.com%2FAindriuB%2Frig-ui&queue=all).
+
+For a pilot with shared kit-loop v6, run the sibling HQ helper from this checkout. Replace HQ_SUBJECT with the intended reviewer's exact, shareable HQ subject. The identifier is visible in task history even after cancellation.
+
+    ../rig-hq/scripts/request-review --with-review-field t-memn HQ_SUBJECT
+    ../rig-hq/scripts/request-review --with-review-field t-memn --cancel
+
+The helper temporarily adds a string field to the effective workflow for one invocation. It reads the configured task branch, here `task/review-request-rollout`. Confirm the SHA with `rig task situation t-memn --offline --json` before requesting review. A new request replaces an earlier one. The UI shows the requested revision and the reported checks as of that request.

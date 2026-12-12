@@ -1,6 +1,6 @@
 import type { RigEvent, TaskSummary } from '../../api/types';
 
-// Proposed HQ read, exercised by the mock only. Never infer these fields from
+// HQ supplies review requests. Never infer these fields from
 // state names, contributor lists, recorded SHAs or the viewer's display name.
 type Assessment = {
   v: 1;
@@ -11,6 +11,8 @@ type Assessment = {
   waitingOn?: string;
   waitingOnViewer: boolean;
   waitingSince?: string;
+  reviewRevision?: string;
+  checks?: { stage: string; status: 'pass' | 'fail' | 'missing' | 'stale'; evalId?: string }[];
   head?: string;
   evidenceEventId?: string;
 };
@@ -36,6 +38,30 @@ export function assessment(task: TaskSummary): Assessment | undefined {
     if (a[key] !== undefined && !text(a[key])) return;
   }
   if (typeof a.waitingSince === 'string' && !Number.isFinite(Date.parse(a.waitingSince))) return;
+  if (a.reviewRevision !== undefined) {
+    if (
+      !text(a.reviewRevision) ||
+      !/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(a.reviewRevision) ||
+      a.status !== 'waiting' ||
+      !text(a.waitingOn) ||
+      !text(a.waitingSince)
+    )
+      return;
+  }
+  if (
+    a.checks !== undefined &&
+    (!a.reviewRevision ||
+      !Array.isArray(a.checks) ||
+      !a.checks.every(
+        (c) =>
+          record(c) &&
+          text(c.stage) &&
+          (c.status === 'missing' ||
+            ((c.status === 'pass' || c.status === 'fail' || c.status === 'stale') &&
+              text(c.evalId))),
+      ))
+  )
+    return;
   return a as Assessment;
 }
 

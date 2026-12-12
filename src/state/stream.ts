@@ -1,6 +1,7 @@
 import { api, ApiError, streamUrl } from '../api/client';
 import {
   taskKey,
+  isReviewChange,
   type FeedItem,
   type TaskDetail,
   type TaskKey,
@@ -285,6 +286,28 @@ function applyTransition(d: Draft, key: TaskKey, frame: Frame, emits: Transition
   // A decision for an earlier snapshot must not reappear after a retry.
   // Notes are history only and do not reset a review wait.
   if (event.kind === 'note') return;
+  // The subject match is private to the viewer. Re-read it from HQ, never
+  // from the raw field payload. Drop late responses after another change.
+  const review =
+    typeof task.attention === 'object' &&
+    task.attention !== null &&
+    'reviewRevision' in task.attention;
+  if (isReviewChange(event) || (event.kind === 'eval' && (review || task.attention === null))) {
+    const invalidated = { ...task, attention: null };
+    d.tasks.set(key, invalidated);
+    void api.getTask(task.id, task.repo).then(
+      (detail) => {
+        const s = useStore.getState();
+        if (s.tasks.get(key) !== invalidated || detail.state !== task.state) return;
+        useStore.setState({ tasks: new Map(s.tasks).set(key, pickSummary(detail)) });
+      },
+      () => {
+        /* keep unavailable until refresh */
+      },
+    );
+    return;
+  }
+  if ((review || task.attention === null) && event.kind !== 'transition') return;
   const snapshot = task.attention === undefined ? task : { ...task, attention: null };
   if (event.kind !== 'transition') {
     if (snapshot !== task) d.tasks.set(key, snapshot);
