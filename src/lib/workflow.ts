@@ -24,6 +24,23 @@ export function startState(graph: WorkflowGraph): string | undefined {
   return roots[0] ?? names[0];
 }
 
+/** Expand wildcard routes for display while preserving the original edge and its shared count. */
+export function outgoingRoutes(graph: WorkflowGraph) {
+  type Edge = WorkflowGraph['edges'][number];
+  const routes = new Map(graph.states.map(({ name }) => [name, new Map<string, Edge>()]));
+  for (const edge of graph.edges) {
+    if (edge.from !== '*') routes.get(edge.from)?.set(edge.to, edge);
+  }
+  for (const edge of graph.edges) {
+    if (edge.from !== '*') continue;
+    for (const { name, final } of graph.states) {
+      const targets = routes.get(name)!;
+      if (!final && name !== edge.to && !targets.has(edge.to)) targets.set(edge.to, edge);
+    }
+  }
+  return routes;
+}
+
 /** The explicit (from, to) edge, else the `*` edge to `to`, else null. */
 export function resolveEdge(
   graph: WorkflowGraph,

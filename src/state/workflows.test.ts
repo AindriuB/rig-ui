@@ -48,6 +48,16 @@ it('counts distinct tasks despite overlapping or expired assessments and never a
       blockers: [{ to: 'merged', reason: 'Missing checks', next: 'Run tests' }],
     },
   };
+  const fresh = { ...review, guidance: { ...review.guidance, partial: false } };
+  expect(attentionSummary([fresh], now)).toMatchObject({ reviews: 1, blocked: 1, partial: false });
+  for (const task of [fresh, { ...fresh, guidance: null }]) {
+    expect(attentionSummary([task], now + 11000)).toMatchObject({
+      reviews: 1,
+      unknown: 0,
+      blocked: 0,
+      partial: true,
+    });
+  }
   const other = { ...b, openBlocking: 0, developers: ['Sam'], guidance: review.guidance };
   expect(attentionSummary([review, review, other], now)).toEqual({
     all: 2,

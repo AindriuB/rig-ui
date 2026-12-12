@@ -39,3 +39,5 @@ export function graphFor(graphs: WorkflowGraph[], label?: string) {
 export function taskGraph(graphs: WorkflowGraph[], ref: WorkflowRef) {
   return graphs.find((g) => sameWorkflow(g, ref));
 }
+
+export const edgeId = (from: string, to: string): string => `${from}->${to}`;

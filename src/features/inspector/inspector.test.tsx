@@ -129,6 +129,29 @@ describe('InspectorPanel', () => {
     expect(openRun).toHaveBeenCalledWith('r/a');
   });
 
+  it('keeps unavailable assessment distinct from an assessed task with no request', () => {
+    load(task('a', { attention: null }));
+    vi.spyOn(api, 'getTask').mockReturnValue(new Promise(() => {}));
+    useStore.getState().setSelection({ kind: 'task', key: 'r/a' });
+    render(<InspectorPanel />);
+    expect(screen.getByText('Assessment unavailable')).toBeInTheDocument();
+    expect(screen.queryByText('No explicit request')).toBeNull();
+    act(() =>
+      load(
+        task('a', {
+          attention: {
+            v: 1,
+            state: 'implementing',
+            status: 'progress',
+            reason: 'Working',
+            waitingOnViewer: false,
+          },
+        }),
+      ),
+    );
+    expect(screen.getByText('No explicit request')).toBeInTheDocument();
+  });
+
   it('AC3 no PR chip without pr', () => {
     load(task('a'));
     vi.spyOn(api, 'getTask').mockReturnValue(new Promise(() => {}));
@@ -241,6 +264,35 @@ describe('InspectorPanel linking', () => {
     expect(screen.getByTestId('insp-route-implementing-reviewing')).toHaveTextContent(
       'to reviewing7',
     );
+  });
+
+  it('shows wildcard destinations without attributing global totals or inferring starts and endings', () => {
+    const definition = {
+      ...graph,
+      initial: 'planned',
+      states: [...graph.states, { name: 'parked', final: false, count: 0 }],
+      edges: [...graph.edges, { from: '*', to: 'reviewing', count: 99 }],
+    };
+    useStore.setState({ workflows: [definition] });
+    const select = (state: string) =>
+      act(() => useStore.getState().setSelection({ kind: 'state', workflow: 'default v3', state }));
+    render(<InspectorPanel />);
+    select('parked');
+    expect(screen.getByText('to reviewing')).toBeInTheDocument();
+    expect(screen.queryByText('99')).toBeNull();
+    expect(screen.queryByText(/Tasks start here|end of the flow/)).toBeNull();
+    select('implementing');
+    expect(screen.getAllByText('to reviewing')).toHaveLength(1);
+    expect(screen.getByTestId('insp-route-implementing-reviewing')).toHaveTextContent('7');
+    select('done');
+    expect(screen.queryByText('to reviewing')).toBeNull();
+    expect(screen.getByText(/end of the flow/)).toBeInTheDocument();
+    select('planned');
+    expect(screen.getByText(/Tasks start here/)).toBeInTheDocument();
+    act(() => useStore.setState({ workflows: [{ ...definition, edges: graph.edges }] }));
+    select('parked');
+    expect(screen.getByText('No outgoing transitions.')).toBeInTheDocument();
+    expect(screen.queryByText(/Tasks start here|end of the flow/)).toBeNull();
   });
 
   it('AC2 shows the empty text', () => {

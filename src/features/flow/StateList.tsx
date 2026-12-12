@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import type { WorkflowGraph } from '../../api/types';
-import { startState } from '../../lib/workflow';
+import { outgoingRoutes, startState } from '../../lib/workflow';
 import { workflowLabel } from '../../state/workflows';
 import { Button } from '../../ui';
 
@@ -23,23 +23,11 @@ export function StateList({
   const [open, setOpen] = useState(false);
   const { start, incoming, outgoing } = useMemo(() => {
     const incoming = new Map<string, string[]>();
-    const outgoing = new Map<string, Set<string>>();
-    for (const { name } of graph.states) {
-      incoming.set(name, []);
-      outgoing.set(name, new Set());
-    }
-    outgoing.set('*', new Set());
+    for (const { name } of graph.states) incoming.set(name, []);
     for (const { from, to } of graph.edges) {
-      incoming.get(to)?.push(from === '*' ? 'any state (*)' : from);
-      outgoing.get(from)?.add(to);
+      incoming.get(to)?.push(from === '*' ? 'any active state (*)' : from);
     }
-    // Match the wildcard stubs on the map. A direct edge takes precedence.
-    for (const to of outgoing.get('*')!) {
-      for (const { name, final } of graph.states) {
-        if (!final && name !== to) outgoing.get(name)!.add(to);
-      }
-    }
-    return { start: startState(graph), incoming, outgoing };
+    return { start: startState(graph), incoming, outgoing: outgoingRoutes(graph) };
   }, [graph]);
   return (
     <>
@@ -79,7 +67,7 @@ export function StateList({
                 {current === name && ' · current'} · {counts.get(name) ?? 0}
               </summary>
               <div>From · {incoming.get(name)?.join(', ') || 'None'}</div>
-              <div>To · {[...outgoing.get(name)!].join(', ') || 'None'}</div>
+              <div>To · {[...outgoing.get(name)!.keys()].join(', ') || 'None'}</div>
               {onSelect && (
                 <Button
                   onClick={() => {

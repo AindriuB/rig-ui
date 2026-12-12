@@ -387,37 +387,36 @@ describe('flow graph', () => {
       states: kitLoopFixture.states.map((s) => ({ name: s.name, final: s.final, count: 1 })),
       edges: [...kitLoopFixture.edges, { from: '*', to: 'stopped', count: 3 }],
     };
+    const event = {
+      v: 1,
+      id: 'e1',
+      seq: 1,
+      time: FIXTURE_NOW,
+      actor: 'ada',
+      kind: 'transition' as const,
+      data: { from: 'intake', to: 'planned' },
+    };
+    const task = {
+      ...tasksFixture[0]!,
+      id: 't-0001',
+      repo: 'rig',
+      workflow: { name: g.name, version: 0 },
+    };
+    const other = { ...task, repo: 'other', workflow: { name: g.name, version: 1 } };
     useStore.setState({
-      events: [
-        {
-          cursor: '1',
-          item: {
-            repo: 'rig',
-            task: 't-0001',
-            developer: 'ada',
-            clone: 'c',
-            receivedAt: FIXTURE_NOW,
-            event: {
-              v: 1,
-              id: 'e1',
-              seq: 1,
-              time: FIXTURE_NOW,
-              actor: 'ada',
-              kind: 'transition',
-              data: { from: 'intake', to: 'planned' },
-            },
-          },
-          event: {
-            v: 1,
-            id: 'e1',
-            seq: 1,
-            time: FIXTURE_NOW,
-            actor: 'ada',
-            kind: 'transition',
-            data: { from: 'intake', to: 'planned' },
-          },
+      tasks: new Map([task, other].map((t) => [taskKey(t.repo, t.id), t])),
+      events: ['unknown', 'other', 'rig'].map((repo, i) => ({
+        cursor: String(3 - i),
+        item: {
+          repo,
+          task: task.id,
+          developer: repo === 'rig' ? 'ada' : 'wrong',
+          clone: 'c',
+          receivedAt: FIXTURE_NOW,
+          event,
         },
-      ] as never,
+        event,
+      })),
     });
     render(<FlowGraph graph={g} now={new Date(FIXTURE_NOW)} />);
     const hit = screen.getByTestId('flow-edge-intake-planned').nextElementSibling!;
@@ -426,6 +425,57 @@ describe('flow graph', () => {
     fireEvent.mouseLeave(hit);
     fireEvent.mouseMove(screen.getByTestId('flow-stub-stopped').querySelector('.flow-hit')!);
     expect(screen.getByTestId('flow-tip')).toHaveTextContent('Any active state → stopped');
+  });
+
+  it('counts hidden and visible transitions once per version and keeps task history separate', async () => {
+    reduced.value = true;
+    const second = { ...workflow, version: 2 };
+    const task = {
+      ...tasksFixture[0]!,
+      repo: 'other',
+      workflow: { name: workflow.name, version: 2 },
+    };
+    const key = taskKey(task.repo, task.id);
+    useStore.setState({
+      tasks: new Map(useStore.getState().tasks).set(key, task),
+      workflows: [workflow, second],
+    });
+    await ready();
+    const choose = (version: number) =>
+      fireEvent.change(screen.getByLabelText('Workflow'), {
+        target: { value: 'default v' + version },
+      });
+    const count = () =>
+      Number(screen.getByTestId('flow-edge-planned-implementing').getAttribute('data-count'));
+    const base = count();
+    act(() => emitTransition(transition(0)));
+    expect(count()).toBe(base + 1);
+    choose(2);
+    expect(count()).toBe(base);
+    act(() => emitTransition(transition(0)));
+    expect(count()).toBe(base);
+    act(() => emitTransition(transition(0, { key })));
+    expect(count()).toBe(base + 1);
+    choose(1);
+    expect(count()).toBe(base + 2);
+    const trail = {
+      step: 'implementing',
+      states: new Set(['implementing']),
+      entries: new Map(),
+      edges: new Map([['planned->implementing', 7]]),
+    };
+    const taskMap = render(
+      <FlowGraph graph={workflow} now={new Date(FIXTURE_NOW)} trail={trail} />,
+    );
+    act(() => emitTransition(transition(0)));
+    expect(within(taskMap.container).getByTestId('flow-edge-planned-implementing')).toHaveAttribute(
+      'data-count',
+      '7',
+    );
+    taskMap.unmount();
+    expect(count()).toBe(base + 3);
+    act(() => useStore.setState({ workflows: [{ ...workflow }, second] }));
+    expect(count()).toBe(base);
   });
 
   it('AC8 a legend sits under the graph', async () => {

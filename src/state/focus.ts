@@ -1,4 +1,4 @@
-import { graphFor, sameWorkflow } from './workflows';
+import { edgeId, graphFor, sameWorkflow } from './workflows';
 import { useMemo } from 'react';
 import type { TaskKey, TaskSummary, WorkflowGraph } from '../api/types';
 import { taskKey } from '../api/types';
@@ -37,7 +37,7 @@ export interface Lit {
   avatars: boolean;
 }
 
-export const edgeId = (from: string, to: string): string => `${from}->${to}`;
+export { edgeId };
 
 const emptyLit = (active: boolean): Lit => ({
   active,

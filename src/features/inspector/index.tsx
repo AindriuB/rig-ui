@@ -5,7 +5,14 @@ import { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { api } from '../../api/client';
 import type { TaskDetail, TaskKey, TaskSummary } from '../../api/types';
-import { formatAgo, formatDuration, isFixLoop, useNow } from '../../lib';
+import {
+  formatAgo,
+  formatDuration,
+  isFixLoop,
+  outgoingRoutes,
+  startState,
+  useNow,
+} from '../../lib';
 import { PrChip, TrackerChip, type PrRef } from '../../links';
 import { since, activityContributor, tasksInState, useLit, useStore } from '../../state';
 import { Avatar, Button, StateChip } from '../../ui';
@@ -58,11 +65,17 @@ function Routes({ workflow, state }: { workflow: string; state: string }) {
         {dir === 'in' ? `from ${e.from === '*' ? 'any active state' : e.from}` : `to ${e.to}`}
       </span>
       {isFixLoop(graph, e.from, e.to) && <span className="insp-meta">sent back</span>}
-      <span className="insp-age">{e.count}</span>
+      {dir === 'out' && e.from === '*' ? (
+        <span className="insp-meta">from any active state</span>
+      ) : (
+        <span className="insp-age">{e.count}</span>
+      )}
     </li>
   );
   const ins = graph.edges.filter((e) => e.to === state);
-  const outs = graph.edges.filter((e) => e.from === state);
+  const outs = [...(outgoingRoutes(graph).get(state)?.values() ?? [])];
+  const start = startState(graph) === state;
+  const final = graph.states.some((s) => s.name === state && s.final);
   return (
     <>
       <section>
@@ -70,7 +83,9 @@ function Routes({ workflow, state }: { workflow: string; state: string }) {
         {ins.length ? (
           <ul className="insp-list">{ins.map((e) => row(e, 'in'))}</ul>
         ) : (
-          <p className="insp-meta">Nothing. Tasks start here.</p>
+          <p className="insp-meta">
+            {start ? 'Nothing. Tasks start here.' : 'No incoming transitions.'}
+          </p>
         )}
       </section>
       <section>
@@ -78,7 +93,9 @@ function Routes({ workflow, state }: { workflow: string; state: string }) {
         {outs.length ? (
           <ul className="insp-list">{outs.map((e) => row(e, 'out'))}</ul>
         ) : (
-          <p className="insp-meta">Nothing. This is the end of the flow.</p>
+          <p className="insp-meta">
+            {final ? 'Nothing. This is the end of the flow.' : 'No outgoing transitions.'}
+          </p>
         )}
       </section>
     </>
@@ -181,6 +198,7 @@ function TaskView({ taskKey }: { taskKey: TaskKey }) {
   const now = useNow(30_000);
   const t: TaskSummary | undefined = stored ?? detail ?? undefined;
   if (!t) return <p className="insp-hint">Loading {taskKey}…</p>;
+  const decision = assessment(t);
   const sinceIso = t.stateEnteredAt ?? stateSince ?? t.updated;
   const children = detail?.children ?? [];
   const rows: [string, React.ReactNode][] = [
@@ -188,7 +206,10 @@ function TaskView({ taskKey }: { taskKey: TaskKey }) {
     ['ID', t.id],
     ['State', <StateChip key="s" state={t.state} />],
     ['Workflow', `${t.workflow.name} v${t.workflow.version}`],
-    ['Waiting on', assessment(t)?.waitingOn ?? 'No explicit request'],
+    [
+      'Waiting on',
+      decision ? (decision.waitingOn ?? 'No explicit request') : 'Assessment unavailable',
+    ],
     ['Developers', t.developers.map((d) => <Avatar key={d} subject={d} />)],
     ['Rounds', t.rounds],
     ['Open findings', t.openFindings],

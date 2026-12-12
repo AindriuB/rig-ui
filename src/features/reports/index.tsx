@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { formatAgo, formatDuration, useNow } from '../../lib';
 import { PrChip, TrackerChip, useLinkConfig } from '../../links';
-import { filterTasks, useStore, type AppState } from '../../state';
+import { filterTasks, useStore, workflowScope, type AppState } from '../../state';
 import { buildRows, csvFilename, csvOf, downloadCsv, TABLE_COLUMNS, type TaskRow } from './csv';
 import { queueTasks } from '../queue/model';
 import { deleteView, renameView, saveView, useViews, type SavedView } from './views';
@@ -27,7 +27,6 @@ function useViewCounts(views: SavedView[]) {
 function useApplyView() {
   const setFilters = useStore((s) => s.setFilters);
   const setFlowMode = useStore((s) => s.setFlowMode);
-  const setPortalTab = useStore((s) => s.setPortalTab);
   return (v: SavedView) => {
     setFilters({
       team: v.filters.team,
@@ -38,17 +37,11 @@ function useApplyView() {
       to: undefined,
     });
     setFlowMode(v.flowMode);
-    if (v.queueMode)
-      useStore.setState({
-        portalTab: 'flow',
-        queueMode: v.queueMode,
-        groupSteps: v.groupSteps,
-        queueWorkflow: v.queueWorkflow,
-      });
-    else {
-      useStore.setState({ queueWorkflow: v.queueWorkflow });
-      setPortalTab(v.portalTab);
-    }
+    useStore.setState((s) => ({
+      ...workflowScope(s, v.queueWorkflow),
+      portalTab: v.queueMode ? 'flow' : v.portalTab,
+      ...(v.queueMode && { queueMode: v.queueMode, groupSteps: v.groupSteps }),
+    }));
   };
 }
 
@@ -262,6 +255,7 @@ export function TasksPanel() {
     <div data-testid="panel-tasks" className="tasks">
       <div className="tasks-bar">
         <span>{rows.length} tasks</span>
+        {queueWorkflow && <span>Workflow · {queueWorkflow}</span>}
         <button type="button" onClick={exportAll}>
           Export CSV
         </button>

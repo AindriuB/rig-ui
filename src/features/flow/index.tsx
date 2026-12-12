@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNow } from '../../lib';
-import { filterTasks, inFlight, useStore } from '../../state';
+import { filterTasks, inFlight, useStore, workflowScope } from '../../state';
 import { Button } from '../../ui';
 import { Lanes } from '../lanes';
 import { workflowChoices, workflowLabel } from '../../state/workflows';
@@ -80,10 +80,7 @@ export function FlowPanel() {
             aria-label="Workflow"
             value={label}
             onChange={(e) =>
-              useStore.setState({
-                queueWorkflow: e.target.value || undefined,
-                selection: { kind: 'none' },
-              })
+              useStore.setState((s) => workflowScope(s, e.target.value || undefined))
             }
           >
             <option value="">Default workflow</option>

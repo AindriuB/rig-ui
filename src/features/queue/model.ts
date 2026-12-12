@@ -63,6 +63,6 @@ export function attentionSummary(tasks: TaskSummary[], now: number) {
     reviews: count('reviews'),
     unknown: count('unknown'),
     all: unique.length,
-    partial: unique.some((t) => guidance(t, now)?.partial),
+    partial: unique.some((t) => t.guidance !== undefined && guidance(t, now)?.partial !== false),
   };
 }

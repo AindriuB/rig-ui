@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useStore } from '../../state';
+import { useStore, workflowScope } from '../../state';
 import { saveView, useViews } from '../reports/views';
 import { workflowLabel } from './model';
 
@@ -18,6 +18,7 @@ export function Controls({
   const teams = useStore((s) => s.teams);
   const filters = useStore((s) => s.filters);
   const set = useStore((s) => s.setFilters);
+  const clearFilters = useStore((s) => s.clearFilters);
   const workflow = useStore((s) => s.queueWorkflow);
   const grouped = useStore((s) => s.groupSteps);
   const views = useViews();
@@ -31,7 +32,7 @@ export function Controls({
   };
   const labels = { repos: 'Repo', developers: 'Involving', states: 'Step' };
   const changeWorkflow = (value: string) =>
-    useStore.setState({ queueWorkflow: value || undefined });
+    useStore.setState((s) => workflowScope(s, value || undefined));
   const chips: { label: string; remove: () => void }[] = [];
   if (workflow) chips.push({ label: workflow, remove: () => changeWorkflow('') });
   if (filters.team)
@@ -118,13 +119,13 @@ export function Controls({
               onChange={(e) => {
                 const v = views.find((view) => view.id === e.target.value);
                 if (v) {
-                  useStore.setState({
+                  useStore.setState((s) => ({
                     filters: v.filters,
                     flowMode: v.flowMode,
                     queueMode: v.queueMode ?? 'all',
                     groupSteps: v.groupSteps,
-                    queueWorkflow: v.queueWorkflow,
-                  });
+                    ...workflowScope(s, v.queueWorkflow),
+                  }));
                   setMessage('Applied ' + v.name);
                 }
               }}
@@ -169,14 +170,7 @@ export function Controls({
               {c.label} ×
             </button>
           ))}
-          <button
-            onClick={() => {
-              useStore.getState().clearFilters();
-              changeWorkflow('');
-            }}
-          >
-            Clear filters
-          </button>
+          <button onClick={clearFilters}>Clear filters</button>
         </div>
       )}
     </>

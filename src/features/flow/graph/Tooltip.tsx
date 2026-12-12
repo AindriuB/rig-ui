@@ -1,5 +1,7 @@
 import { formatDuration } from '../../../lib';
-import type { StoredEvent } from '../../../state';
+import { taskKey, type WorkflowGraph } from '../../../api/types';
+import { sameWorkflow } from '../../../state/workflows';
+import type { AppState, StoredEvent } from '../../../state';
 import type { RowModel, TipTarget } from './model';
 import type { BusLayout } from '../bus';
 
@@ -8,6 +10,8 @@ export interface TipData {
   layout: BusLayout;
   count: (from: string, to: string, base: number) => number;
   events: StoredEvent[];
+  graph: WorkflowGraph;
+  tasks: AppState['tasks'];
 }
 
 export function Tooltip({
@@ -59,10 +63,17 @@ function content(t: TipTarget, d: TipData) {
   if (t.kind === 'edge') {
     const base = baseCount(d.layout, t.from, t.to);
     const n = d.count(t.from, t.to, base.count);
-    const latest = d.events.find(
-      (e) =>
-        e.event.kind === 'transition' && e.event.data.from === t.from && e.event.data.to === t.to,
-    );
+    const latest = d.events.find(({ event, item }) => {
+      if (
+        !item.task ||
+        event.kind !== 'transition' ||
+        event.data.from !== t.from ||
+        event.data.to !== t.to
+      )
+        return false;
+      const task = d.tasks.get(taskKey(item.repo, item.task));
+      return task && sameWorkflow(task.workflow, d.graph);
+    });
     const gate = base.gate;
     return (
       <>

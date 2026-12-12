@@ -10,6 +10,8 @@ import type {
   Team,
   WorkflowGraph,
 } from '../api/types';
+import { resolveEdge } from '../lib/workflow';
+import { edgeId, taskGraph } from './workflows';
 import type { Focus, Landing } from './focus';
 import { closeStream, openStream, resetStreamState } from './stream';
 
@@ -88,6 +90,7 @@ export interface AppState {
   teams: Team[];
   repos: Repo[];
   workflows: WorkflowGraph[] | 'unavailable';
+  liveEdgeCounts: Map<WorkflowGraph, Map<string, number>>;
   stateAges: FlowStates;
   events: StoredEvent[];
   lastEventAt: Map<string, string>;
@@ -153,6 +156,7 @@ const initialData = () => ({
   developers: [] as Developer[],
   teams: [] as Team[],
   repos: [] as Repo[],
+  liveEdgeCounts: new Map<WorkflowGraph, Map<string, number>>(),
   workflows: 'unavailable' as WorkflowGraph[] | 'unavailable',
   stateAges: { generatedAt: '', states: [] } as FlowStates,
   events: [] as StoredEvent[],
@@ -184,6 +188,13 @@ const initialView = () => ({
   eventsTab: 'events' as EventsTab,
 });
 
+// A selection from a different workflow cannot describe the newly scoped view.
+export function workflowScope(state: AppState, queueWorkflow?: string) {
+  return state.queueWorkflow === queueWorkflow
+    ? { queueWorkflow }
+    : { queueWorkflow, selection: { kind: 'none' } as const, focus: { kind: 'none' } as const };
+}
+
 export const useStore = create<AppState>()((set) => ({
   ...initialData(),
   ...initialView(),
@@ -205,7 +216,7 @@ export const useStore = create<AppState>()((set) => ({
     set((s) => ({
       filters: { ...s.filters, developers: toggle(s.filters.developers, d) },
     })),
-  clearFilters: () => set({ filters: emptyFilters() }),
+  clearFilters: () => set((s) => ({ filters: emptyFilters(), ...workflowScope(s) })),
   setSelection: (selection) => set({ selection }),
   setFocus: (focus) => set({ focus }),
   land: (eventId) => set({ landing: { eventId, at: Date.now() } }),
@@ -239,5 +250,19 @@ export const transitions$ = {
 };
 
 export function emitTransition(t: TransitionEmit): void {
+  // The stream has deduplicated and applied this transition. Count it once
+  // per graph snapshot, regardless of which maps are currently mounted.
+  const { tasks, workflows, liveEdgeCounts } = useStore.getState();
+  const task = tasks.get(t.key);
+  if (workflows !== 'unavailable' && task?.workflow.name === t.workflow) {
+    const graph = taskGraph(workflows, task.workflow);
+    const edge = graph && resolveEdge(graph, t.from, t.to);
+    if (graph && edge) {
+      const counts = new Map(liveEdgeCounts.get(graph));
+      const id = edgeId(edge.from, edge.to);
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+      useStore.setState({ liveEdgeCounts: new Map(liveEdgeCounts).set(graph, counts) });
+    }
+  }
   for (const fn of [...listeners]) fn(t);
 }

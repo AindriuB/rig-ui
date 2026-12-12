@@ -166,12 +166,7 @@ export function FlowGraph({
   );
   const routeOf = layout.routes;
 
-  // Counts of transitions seen since load, on top of the observed totals.
-  const [liveCounts, setLiveCounts] = useState<{ workflow: string; counts: Map<string, number> }>({
-    workflow: graph.name,
-    counts: new Map(),
-  });
-  const live = liveCounts.workflow === graph.name ? liveCounts.counts : null;
+  const live = useStore((s) => s.liveEdgeCounts.get(graph));
   const count = useCallback(
     (from: string, to: string, base: number) =>
       trail
@@ -214,13 +209,6 @@ export function FlowGraph({
       // A transition with no explicit edge is carried by the `*` edge to its target.
       const edge = resolveEdge(graph, t.from, t.to);
       const eid = edge ? focusEdgeId(edge.from, edge.to) : focusEdgeId(t.from, t.to);
-      if (edge) {
-        setLiveCounts((cur) => {
-          const counts = new Map(cur.workflow === graph.name ? cur.counts : []);
-          counts.set(eid, (counts.get(eid) ?? 0) + 1);
-          return { workflow: graph.name, counts };
-        });
-      }
       if (!nodeNames.has(t.from) || !nodeNames.has(t.to)) return;
       if (!task || filterTasks([task], s.filters, s.teams).length === 0) return;
       const route = routeOf.get(eid);
@@ -564,7 +552,12 @@ export function FlowGraph({
           <Tokens flights={flights} theme={theme} barR={barR} />
         </svg>
         {tip && flights.length === 0 && (
-          <Tooltip target={tip.target} x={tip.x} y={tip.y} data={{ rows, layout, count, events }} />
+          <Tooltip
+            target={tip.target}
+            x={tip.x}
+            y={tip.y}
+            data={{ rows, layout, count, events, graph, tasks }}
+          />
         )}
       </div>
       <Legend ref={legendRef} />

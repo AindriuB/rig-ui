@@ -55,4 +55,8 @@ test('state list shows wildcard destinations even without a direct edge', async 
   const parked = list.locator('details').filter({ hasText: 'parked' });
   await parked.locator('summary').click();
   await expect(parked.getByText('To · stopped')).toBeVisible();
+  await parked.getByRole('button', { name: 'Select parked' }).click();
+  const inspector = page.getByTestId('panel-inspector');
+  await expect(inspector.getByText('to stopped')).toBeVisible();
+  await expect(inspector).not.toContainText(/Tasks start here|end of the flow/);
 });
