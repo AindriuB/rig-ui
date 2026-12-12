@@ -25,8 +25,9 @@ export interface TaskSummary {
   pr?: unknown;
   openFindings: number;
   openBlocking: number;
-  /** Optional prototype read. Absent on current HQ. */
+  /** Viewer-specific assessment. Absent without an active request or on older HQ. */
   attention?: unknown;
+  guidance?: unknown;
   rounds: number;
   developers: string[];
   created: string;
@@ -242,4 +243,21 @@ export interface WorkflowGraph {
 
 export interface WorkflowList {
   items: WorkflowGraph[];
+}
+
+export function isReviewChange(event: RigEvent) {
+  return event.kind === 'field' && event.data?.name === 'reviewRequest';
+}
+
+export type OverviewMode = 'attention' | 'mine' | 'blocked' | 'blocking' | 'unknown' | 'all';
+export type WorkflowCounts = WorkflowRef &
+  Record<OverviewMode, number> & {
+    oldest: string | null;
+    firstRepo?: string;
+    firstId?: string;
+  };
+export interface OverviewPage extends TaskPage {
+  revision: string;
+  asOf: string;
+  groups: WorkflowCounts[];
 }

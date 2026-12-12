@@ -1,3 +1,4 @@
+import { dashboardPath } from './home';
 import { isQueueMode } from '../state/store';
 import type { AppState, FlowMode, PortalTab } from '../state';
 
@@ -66,7 +67,7 @@ export function routePath(s: Pick<RouteState, 'portalTab' | 'runTask' | 'queueMo
   if (s.queueMode) return '/queue';
   return s.portalTab === 'metrics' || s.portalTab === 'tasks' || s.portalTab === 'reports'
     ? `/${s.portalTab}`
-    : '/';
+    : dashboardPath;
 }
 
 /** Inverse of `parseRoute`. */

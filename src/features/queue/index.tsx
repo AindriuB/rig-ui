@@ -12,7 +12,17 @@ import { useRun } from '../run/useRun';
 import { Controls } from './Controls';
 import { groupsFor, queueTasks } from './model';
 import { TaskMap } from './TaskMap';
-import { assessment, enteredAt, evaluations, findingRank, recordedState } from './attention';
+import {
+  assessment,
+  guidance,
+  enteredAt,
+  evaluations,
+  findingRank,
+  recordedState,
+} from './attention';
+import { ReviewStatus } from './ReviewStatus';
+import { useWorkflowChecks } from './useWorkflowChecks';
+import { overviewHref } from './overviewRoute';
 import './queue.css';
 
 type Mode = NonNullable<AppState['queueMode']>;
@@ -101,31 +111,110 @@ function Related({
   );
 }
 
-function Decision({ task, now }: { task: TaskSummary; now: Date }) {
+export function WorkflowDecision({
+  task,
+  now,
+  detail = false,
+}: {
+  task: TaskSummary;
+  now: Date;
+  detail?: boolean;
+}) {
+  const g = guidance(task, now.getTime());
+  if (!g) return task.guidance === undefined ? null : <small>Workflow checks unavailable</small>;
+  return (
+    <span className="queue-decision">
+      <strong>
+        {g.who === 'human' ? 'Human action required' : 'Agent step'} ·{' '}
+        {g.action.replace(/[-_]/g, ' ')}
+      </strong>
+      {g.blockers.slice(0, detail ? undefined : 1).map((b, i) => (
+        <span key={i}>
+          <span className="queue-alert">
+            Move to {b.to} blocked · {b.reason}
+          </span>
+          <span>{b.next}</span>
+        </span>
+      ))}
+      {!detail && g.blockers.length > 1 && (
+        <span>
+          +{g.blockers.length - 1} more {g.blockers.length === 2 ? 'blocker' : 'blockers'}
+        </span>
+      )}
+      {g.partial && <span>Some checks could not be verified</span>}
+    </span>
+  );
+}
+
+export function Decision({
+  task,
+  now,
+  detail = false,
+}: {
+  task: TaskSummary;
+  now: Date;
+  detail?: boolean;
+}) {
   const a = assessment(task);
   if (!a) return null;
+  const issues = a.checks?.filter((c) => c.status !== 'pass').length ?? 0;
   const wait = a.waitingSince ? (now.getTime() - Date.parse(a.waitingSince)) / 1000 : -1;
   return (
     <span className="queue-decision">
       <strong className={a.status === 'blocked' ? 'queue-alert' : ''}>{a.reason}</strong>
       {a.waitingOn && <span>Waiting on {a.waitingOn}</span>}
+      {a.reviewRevision && (
+        <ReviewStatus
+          key={typeof a.headObservedAt === 'string' ? a.headObservedAt : undefined}
+          task={task}
+          detail={detail}
+        />
+      )}
+      {issues > 0 && (
+        <span className="queue-alert">
+          {issues === 1 ? '1 check needs review' : issues + ' checks need review'}
+        </span>
+      )}
       {wait >= 0 && <span>Waiting for {formatDuration(wait)}</span>}
     </span>
   );
 }
 
-function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }) {
-  const run = useRun(id);
+export function Details({
+  id,
+  onOpen,
+  onRetry,
+  overview = false,
+  fromAttention = false,
+}: {
+  id: TaskKey;
+  onOpen: (key: TaskKey) => void;
+  onRetry?: () => void;
+  overview?: boolean;
+  fromAttention?: boolean;
+}) {
+  const run = useRun(id, overview);
   const stored = useStore((s) => s.tasks.get(id));
   const t = run?.detail ?? stored;
   const transitions = run?.events.filter(isTransition).sort(byOrder).reverse() ?? [];
-  const now = useNow(60000);
+  const now = useNow(t?.guidance !== undefined ? 2000 : 60000);
   const findings = run?.detail?.findings?.slice().sort((a, b) => findingRank(a) - findingRank(b));
   const decision =
     run?.detail && !run.detailFailed && (!stored || stored.state === run.detail.state)
       ? assessment(run.detail)
       : undefined;
   const state = t ? recordedState(run?.detail?.task, t.state) : undefined;
+  const current =
+    run?.detail && !run.detailFailed && !state?.incomplete
+      ? guidance(run.detail, now.getTime())
+      : undefined;
+  const cleared =
+    fromAttention &&
+    current &&
+    !current.partial &&
+    current.who === 'agent' &&
+    current.blockers.length === 0 &&
+    t?.attention === undefined;
   const last = transitions[0];
   const fallback =
     t?.stateEnteredAt === undefined &&
@@ -147,23 +236,86 @@ function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }
   const evidence =
     decision?.evidenceEventId && checks.find((c) => c.eventId === decision.evidenceEventId);
   const findingHeading = useRef<HTMLHeadingElement>(null);
-  const evidenceRow = useRef<HTMLLIElement>(null);
+  const evidenceRows = useRef(new Map<string, HTMLLIElement>());
   return (
     <>
       <h1 tabIndex={-1}>{t?.title ?? id}</h1>
+      {onRetry && (run?.failedPage || run?.detailFailed) && (
+        <button onClick={onRetry}>Retry task and history</button>
+      )}
       {t && (
         <>
           <Context task={t} />
           <section className="queue-summary">
+            {cleared && (
+              <p role="status">
+                No longer needs attention. Return to Overview and show updates to refresh the list.
+              </p>
+            )}
             <strong>{t.state}</strong>
             {entry && <span> · Entered {formatAgo(entry, now)}</span>}
-            {decision && <Decision task={t} now={now} />}
+            {decision && <Decision task={t} now={now} detail />}
+            {run?.detail &&
+            !run.detailFailed &&
+            !state?.incomplete &&
+            (!stored || stored.state === t.state) ? (
+              <WorkflowDecision task={t} now={now} detail />
+            ) : (
+              t.guidance !== undefined && <small>Workflow checks unavailable</small>
+            )}
             {!decision &&
               run?.detail &&
               (stored?.attention !== undefined || t.attention !== undefined) && (
                 <p role="status">Current assessment unavailable.</p>
               )}
-            {decision?.head && (
+            {decision?.reviewRevision && (
+              <>
+                <p>
+                  Requested revision · <code>{decision.reviewRevision}</code>
+                </p>
+                {decision.checks?.length ? (
+                  <>
+                    <strong>Checks at request time</strong>
+                    <ul className="queue-checks">
+                      {decision.checks.map((check, i) => {
+                        const result = checks.find(
+                          (c) => c.id === check.evalId && c.stage === check.stage,
+                        );
+                        return (
+                          <li key={i}>
+                            {check.stage} ·{' '}
+                            <span className={check.status === 'pass' ? '' : 'queue-alert'}>
+                              {
+                                {
+                                  pass: 'Passed',
+                                  fail: 'Failed',
+                                  stale: 'Different revision',
+                                  missing: 'No result',
+                                }[check.status]
+                              }
+                            </span>
+                            {result && (
+                              <>
+                                {' '}
+                                <button
+                                  aria-label={'View ' + check.stage + ' result'}
+                                  onClick={() => evidenceRows.current.get(result.id)?.focus()}
+                                >
+                                  View result
+                                </button>
+                              </>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
+                ) : (
+                  <p>No check summary available for this request.</p>
+                )}
+              </>
+            )}
+            {decision?.head && !decision.reviewRevision && (
               <p>
                 Branch head · <code>{decision.head}</code>
               </p>
@@ -184,7 +336,7 @@ function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }
               <p role="status">HQ skipped some events. Recorded state may be incomplete.</p>
             )}
             {evidence && (
-              <button onClick={() => evidenceRow.current?.focus()}>
+              <button onClick={() => evidenceRows.current.get(evidence.id)?.focus()}>
                 View {evidence.stage} evidence
               </button>
             )}
@@ -215,7 +367,8 @@ function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }
         <section>
           <h2>Recorded evaluations</h2>
           <p className="queue-context">
-            Verdicts apply to the revisions shown. Current gate eligibility is unknown.
+            Verdicts apply to the revisions shown.{' '}
+            {(!t || !guidance(t, now.getTime())) && 'Current gate eligibility is unknown.'}
           </p>
           <ul className="queue-findings">
             {checks.map((c) => (
@@ -223,12 +376,18 @@ function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }
                 className="insp-item"
                 key={c.id}
                 tabIndex={-1}
-                ref={c === evidence ? evidenceRow : undefined}
+                ref={(node) => {
+                  if (node) evidenceRows.current.set(c.id, node);
+                  else evidenceRows.current.delete(c.id);
+                }}
               >
                 <strong>
                   {c.stage} · {c.verdict}
                 </strong>{' '}
                 on <code>{c.sha}</code>
+                {decision?.checks?.some(
+                  (check) => check.evalId === c.id && check.stage === c.stage,
+                ) && <span className="insp-meta">Referenced by review request</span>}
                 <span className="insp-meta">
                   {c.actor} · {new Date(c.time).toLocaleString()}
                 </span>
@@ -318,13 +477,25 @@ function List({
   const truncated = useStore((s) => s.tasksTruncated);
   const queueWorkflow = useStore((s) => s.queueWorkflow);
   const groupSteps = useStore((s) => s.groupSteps);
-  const now = useNow(60000);
+  const loadedTasks = [...tasks.values()];
+  const hasChecks = loadedTasks.some((t) => t.guidance !== undefined);
+  useWorkflowChecks(hasChecks);
+  const now = useNow(hasChecks ? 2000 : 60000);
   const all = queueTasks(filterTasks(tasks.values(), filters, teams), { queueWorkflow });
   const affected = all.filter((t) => t.openBlocking > 0);
-  const rows = queueTasks(all, { queueMode: mode });
+  const rows = queueTasks(all, { queueMode: mode }, now.getTime());
   const assessedMode = mode === 'attention' || mode === 'mine' || mode === 'blocked';
-  const enhanced = assessedMode || [...tasks.values()].some((t) => t.attention !== undefined);
-  const unknown = enhanced ? all.filter((t) => !assessment(t)).length : 0;
+  const enhanced = hasChecks || assessedMode || loadedTasks.some((t) => t.attention !== undefined);
+  const reviewOnly =
+    !hasChecks &&
+    enhanced &&
+    mode !== 'blocked' &&
+    loadedTasks.some((t) => assessment(t)?.reviewRevision) &&
+    loadedTasks.every((t) => t.attention === undefined || assessment(t)?.reviewRevision);
+  const unknown =
+    enhanced && !reviewOnly
+      ? all.filter((t) => !assessment(t) && !guidance(t, now.getTime())).length
+      : 0;
   const scoped =
     queueWorkflow ||
     filters.team ||
@@ -346,6 +517,14 @@ function List({
       </p>
       {truncated && <p role="status">Partial results. More tasks exist beyond the loaded pages.</p>}
       <Controls expanded={expanded} onExpand={onExpand} />
+      {hasChecks && mode === 'blocked' && (
+        <p className="queue-context">
+          Each task has at least one blocked move. Other moves may still be available.
+        </p>
+      )}
+      {reviewOnly && (
+        <p className="queue-context">Attention counts include explicit review requests only.</p>
+      )}
       {unknown > 0 && (
         <p role="status">
           Assessment unavailable for {unknown} of {all.length} tasks. Counts for attention,
@@ -354,12 +533,20 @@ function List({
       )}
       <div className="queue-switch">
         {enhanced &&
-          (['attention', 'mine', 'blocked'] as const).map((key) => (
-            <button key={key} aria-pressed={mode === key} onClick={() => choose(key)}>
-              {{ attention: 'Needs attention', mine: 'Waiting on me', blocked: 'Blocked' }[key]} (
-              {queueTasks(all, { queueMode: key }).length})
-            </button>
-          ))}
+          (['attention', 'mine', 'blocked'] as const)
+            .filter((key) => !reviewOnly || key !== 'blocked')
+            .map((key) => (
+              <button key={key} aria-pressed={mode === key} onClick={() => choose(key)}>
+                {
+                  {
+                    attention: 'Needs attention',
+                    mine: 'Waiting on me',
+                    blocked: hasChecks ? 'Blocked steps' : 'Blocked',
+                  }[key]
+                }{' '}
+                ({queueTasks(all, { queueMode: key }, now.getTime()).length})
+              </button>
+            ))}
         <button aria-pressed={mode === 'blocking'} onClick={() => choose('blocking')}>
           Blocking findings ({affected.length})
         </button>
@@ -423,7 +610,10 @@ function List({
                     <span>
                       {t.state}
                       <Decision task={t} now={now} />
-                      {enhanced && !assessment(t) && <small>Assessment unavailable</small>}
+                      <WorkflowDecision task={t} now={now} />
+                      {enhanced && !reviewOnly && !assessment(t) && t.guidance === undefined && (
+                        <small>Assessment unavailable</small>
+                      )}
                     </span>
                     <span className={t.openBlocking ? 'queue-alert' : ''}>
                       {countLabel(t.openBlocking)}
@@ -447,6 +637,8 @@ export function Queue({ mode }: { mode: Mode }) {
   useTheme();
   const id = useStore((s) => (s.portalTab === 'run' ? s.runTask : null));
   const status = useStore((s) => s.streamStatus);
+  const filters = useStore((s) => s.filters);
+  const workflow = useStore((s) => s.queueWorkflow);
   const [refresh, setRefresh] = useState<'idle' | 'pending' | 'failed'>('idle');
   const [expanded, setExpanded] = useState(false);
   const [revision, retry] = useState(0);
@@ -497,6 +689,7 @@ export function Queue({ mode }: { mode: Mode }) {
               ← Dashboard
             </button>
           )}
+          {!id && <a href={overviewHref(filters, workflow)}>Overview</a>}
           <button disabled={!id && refresh === 'pending'} onClick={() => void reload()}>
             {!id && refresh === 'pending' ? 'Refreshing…' : 'Refresh'}
           </button>

@@ -1,6 +1,7 @@
 import { api, ApiError, streamUrl } from '../api/client';
 import {
   taskKey,
+  isReviewChange,
   type FeedItem,
   type TaskDetail,
   type TaskKey,
@@ -277,22 +278,57 @@ function ingest(
   applyTransition(d, key, frame, emits);
 }
 
+// Unlike object identity, this token survives a concurrent observation
+// refresh or note. A new review change or transition supersedes it.
+const reviewRead = Symbol('reviewRead');
+type PendingSummary = TaskSummary & { [reviewRead]?: symbol };
+
 function applyTransition(d: Draft, key: TaskKey, frame: Frame, emits: TransitionEmit[]): void {
   const { item, cursor } = frame;
   const { event } = item;
-  const task = d.tasks.get(key);
-  if (!task) return;
+  const original = d.tasks.get(key);
+  if (!original) return;
+  const task = original.guidance === undefined ? original : { ...original, guidance: null };
+  if (task !== original) d.tasks.set(key, task);
   // A decision for an earlier snapshot must not reappear after a retry.
   // Notes are history only and do not reset a review wait.
   if (event.kind === 'note') return;
+  // The subject match is private to the viewer. Re-read it from HQ, never
+  // from the raw field payload. Drop late responses after another change.
+  const review =
+    typeof task.attention === 'object' &&
+    task.attention !== null &&
+    'reviewRevision' in task.attention;
+  if (isReviewChange(event) || (event.kind === 'eval' && (review || task.attention === null))) {
+    const token = Symbol();
+    const invalidated = { ...task, attention: null, [reviewRead]: token };
+    d.tasks.set(key, invalidated);
+    void api.getTask(task.id, task.repo).then(
+      (detail) => {
+        const s = useStore.getState();
+        const current = s.tasks.get(key) as PendingSummary | undefined;
+        if (current?.[reviewRead] !== token || detail.state !== current.state) return;
+        const next = { ...current, attention: detail.attention };
+        delete next[reviewRead];
+        useStore.setState({ tasks: new Map(s.tasks).set(key, next) });
+      },
+      () => {
+        /* keep unavailable until refresh */
+      },
+    );
+    return;
+  }
+  if ((review || task.attention === null) && event.kind !== 'transition') return;
   const snapshot = task.attention === undefined ? task : { ...task, attention: null };
   if (event.kind !== 'transition') {
     if (snapshot !== task) d.tasks.set(key, snapshot);
     return;
   }
   const { from, to } = event.data;
+  const transitioned: PendingSummary = { ...snapshot };
+  delete transitioned[reviewRead];
   d.tasks.set(key, {
-    ...snapshot,
+    ...transitioned,
     state: to,
     previous: from,
     stateEnteredAt: event.time,

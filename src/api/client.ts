@@ -1,5 +1,6 @@
 import type {
   DeveloperList,
+  OverviewPage,
   FeedPage,
   FlowMetrics,
   FlowStates,
@@ -98,6 +99,7 @@ export interface TaskQuery {
   state?: readonly string[];
   external?: string;
   updated_since?: string;
+  with_checks?: boolean;
   limit?: number;
   cursor?: string;
 }
@@ -113,6 +115,7 @@ export interface FlowQuery {
 }
 
 export const api = {
+  getOverview: (q: Query) => get<OverviewPage>('/overview', q),
   getDevelopers: () => get<DeveloperList>('/developers'),
   getRepos: () => get<RepoList>('/repos'),
   getTeams: () => get<TeamList>('/teams'),

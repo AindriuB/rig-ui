@@ -1,6 +1,6 @@
 import type { RigEvent, TaskSummary } from '../../api/types';
 
-// Proposed HQ read, exercised by the mock only. Never infer these fields from
+// HQ supplies review requests. Never infer these fields from
 // state names, contributor lists, recorded SHAs or the viewer's display name.
 type Assessment = {
   v: 1;
@@ -11,7 +11,12 @@ type Assessment = {
   waitingOn?: string;
   waitingOnViewer: boolean;
   waitingSince?: string;
+  reviewRevision?: string;
+  checks?: { stage: string; status: 'pass' | 'fail' | 'missing' | 'stale'; evalId?: string }[];
   head?: string;
+  freshness?: 'current' | 'stale' | 'unknown';
+  headObservedAt?: string;
+  headExpiresAt?: string;
   evidenceEventId?: string;
 };
 
@@ -36,6 +41,30 @@ export function assessment(task: TaskSummary): Assessment | undefined {
     if (a[key] !== undefined && !text(a[key])) return;
   }
   if (typeof a.waitingSince === 'string' && !Number.isFinite(Date.parse(a.waitingSince))) return;
+  if (a.reviewRevision !== undefined) {
+    if (
+      !text(a.reviewRevision) ||
+      !/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(a.reviewRevision) ||
+      a.status !== 'waiting' ||
+      !text(a.waitingOn) ||
+      !text(a.waitingSince)
+    )
+      return;
+  }
+  if (
+    a.checks !== undefined &&
+    (!a.reviewRevision ||
+      !Array.isArray(a.checks) ||
+      !a.checks.every(
+        (c) =>
+          record(c) &&
+          text(c.stage) &&
+          (c.status === 'missing' ||
+            ((c.status === 'pass' || c.status === 'fail' || c.status === 'stale') &&
+              text(c.evalId))),
+      ))
+  )
+    return;
   return a as Assessment;
 }
 
@@ -112,4 +141,49 @@ export function findingRank(item: unknown) {
   if (item.severity === 'P1') return 0;
   if (item.severity === 'P2') return 1;
   return 2;
+}
+
+// Compare only the server's declared decision with its supporting observation.
+// A request-time pass never establishes freshness by itself.
+export function reviewFreshness(a: Assessment, now: number) {
+  if (
+    !a.reviewRevision ||
+    !a.head ||
+    !/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(a.head) ||
+    !text(a.headObservedAt) ||
+    !text(a.headExpiresAt)
+  )
+    return 'unknown';
+  const observed = Date.parse(a.headObservedAt);
+  const expires = Date.parse(a.headExpiresAt);
+  if (!(observed <= now && now < expires && expires - observed <= 90000)) return 'unknown';
+  if (a.freshness === 'current' && a.head === a.reviewRevision) return 'current';
+  if (a.freshness === 'stale' && a.head !== a.reviewRevision) return 'stale';
+  return 'unknown';
+}
+
+type Guidance = {
+  state: string;
+  who: 'agent' | 'human';
+  action: string;
+  partial: boolean;
+  blockers: { to: string; reason: string; next: string }[];
+  expiresAt: string;
+};
+
+export function guidance(task: TaskSummary, now = Date.now()): Guidance | undefined {
+  const g = task.guidance;
+  if (
+    !record(g) ||
+    g.state !== task.state ||
+    !text(g.action) ||
+    (g.who !== 'agent' && g.who !== 'human') ||
+    typeof g.partial !== 'boolean' ||
+    !Array.isArray(g.blockers) ||
+    !g.blockers.every((b) => record(b) && text(b.to) && text(b.reason) && text(b.next)) ||
+    !text(g.expiresAt)
+  )
+    return;
+  const remaining = Date.parse(g.expiresAt) - now;
+  if (remaining > 0 && remaining <= 95000) return g as Guidance;
 }

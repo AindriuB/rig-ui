@@ -234,3 +234,213 @@ test('HQ entry time and recorded checks survive missing history and a live claim
   await expect(page.getByText(/Claim recorded by worker/)).toHaveCount(0);
   await expect(page.getByText('Tests · pass')).toBeVisible();
 });
+
+test('revision-specific requests update the viewer queue and clear on cancellation', async ({
+  signedIn: page,
+  emit,
+}) => {
+  const t = { ...base, title: 'Review changes' };
+  const review = {
+    v: 1,
+    state: t.state,
+    status: 'waiting',
+    reason: 'Review requested',
+    waitingOn: 'sam',
+    waitingOnViewer: true,
+    waitingSince: entered,
+    reviewRevision: 'a'.repeat(40),
+    checks: [
+      { stage: 'Tests', status: 'stale', evalId: check.data.id },
+      { stage: 'Build', status: 'missing' },
+    ],
+  };
+  let active = false;
+  let release!: () => void;
+  const stalled = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/v1/tasks?*', (r) => r.fulfill({ json: { items: [t], next: null } }));
+  await page.route('**/api/v1/tasks/' + t.id + '?*', async (r) => {
+    if (!active) await stalled;
+    await r.fulfill({ json: active ? { ...t, attention: review } : t });
+  });
+  await page.route('**/api/v1/tasks/' + t.id + '/events?*', (r) =>
+    r.fulfill({ json: { items: [check], next: null } }),
+  );
+  await page.goto('/queue?queue=all');
+  await expect(page.locator('a[data-task]')).toHaveCount(1);
+  const change = async (value: string, seq: number) =>
+    emit({
+      repo: t.repo,
+      task: t.id,
+      developer: 'Ada',
+      clone: 'dev',
+      receivedAt: updated,
+      event: {
+        v: 1,
+        id: 'review-' + seq,
+        seq,
+        kind: 'field',
+        actor: 'Ada',
+        time: updated,
+        data: { name: 'reviewRequest', value },
+      },
+    });
+  active = true;
+  await change('opaque', 1001);
+  await page.getByRole('button', { name: 'Waiting on me (1)' }).click();
+  await expect(page.getByRole('button', { name: /^Blocked / })).toHaveCount(0);
+  await page.locator('a[data-task]').click();
+  await expect(page.getByText('Requested revision · ' + review.reviewRevision)).toBeVisible();
+  await expect(page.getByText('Tests · Different revision')).toBeVisible();
+  await expect(page.getByText('Build · No result')).toBeVisible();
+  await page.getByRole('button', { name: 'View Tests result' }).click();
+  await expect(page.getByText('Referenced by review request').locator('..')).toBeFocused();
+  await expect(page.getByText(/Branch head/)).toHaveCount(0);
+  active = false;
+  await change('', 1002);
+  try {
+    await expect(page.getByText('Review requested')).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Waiting on me (0)' })).toBeVisible();
+  await expect(page.locator('a[data-task]')).toHaveCount(0);
+});
+
+test('a moving tip invalidates the open review without changing the historical verdict', async ({
+  signedIn: page,
+}) => {
+  const start = new Date();
+  await page.clock.install({ time: start });
+  const revision = 'a'.repeat(40);
+  const moved = 'b'.repeat(40);
+  let head = revision;
+  const response = () => ({
+    ...base,
+    attention: {
+      v: 1,
+      state: base.state,
+      status: 'waiting',
+      reason: 'Review requested',
+      waitingOn: 'sam',
+      waitingOnViewer: true,
+      waitingSince: entered,
+      reviewRevision: revision,
+      checks: [{ stage: 'Tests', status: 'pass', evalId: check.data.id }],
+      head,
+      headObservedAt: start.toISOString(),
+      headExpiresAt: new Date(+start + 90000).toISOString(),
+      freshness: head === revision ? 'current' : 'stale',
+    },
+  });
+  await page.route('**/api/v1/tasks?*', (r) =>
+    r.fulfill({ json: { items: [response()], next: null } }),
+  );
+  await page.route('**/api/v1/tasks/' + base.id + '?*', (r) => r.fulfill({ json: response() }));
+  await page.route('**/api/v1/tasks/' + base.id + '/events?*', (r) =>
+    r.fulfill({
+      json: { items: [{ ...check, data: { ...check.data, sha: revision } }], next: null },
+    }),
+  );
+  await page.goto('/queue?queue=mine');
+  const matches = page.getByText('Requested revision matches branch tip');
+  const stale = page.getByText(/Branch changed/);
+  await expect(matches).toBeVisible();
+  head = moved;
+  await page.clock.fastForward(21000);
+  await expect(stale).toBeVisible();
+  await page.locator('a[data-task]').click();
+  await expect(page.getByText('Reported branch tip · ' + moved)).toBeVisible();
+  head = revision;
+  await page.clock.fastForward(21000);
+  await expect(matches).toBeVisible();
+  head = moved;
+  await page.clock.fastForward(21000);
+  await expect(stale).toBeVisible();
+  await page.getByRole('button', { name: 'View Tests result' }).click();
+  await expect(page.getByText('Referenced by review request').locator('..')).toBeFocused();
+  await page.clock.fastForward(30000);
+  await expect(page.getByText('Branch freshness unknown')).toBeVisible();
+  await expect(page.getByText(/Reported branch tip/)).toHaveCount(0);
+  await expect(page.getByText('Tests · pass', { exact: true })).toBeVisible();
+  await expect(page.getByText('Waiting on sam')).toBeVisible();
+});
+
+test('workflow explains each blocked move without assigning the task', async ({
+  signedIn: page,
+}) => {
+  const t = {
+    ...base,
+    openBlocking: 0,
+    task: { state: base.state },
+    guidance: {
+      state: base.state,
+      who: 'agent',
+      action: 'review',
+      partial: true,
+      expiresAt: new Date(Date.now() + 90000).toISOString(),
+      blockers: [
+        { to: 'approved', reason: 'Missing review', next: 'Run code-review' },
+        { to: 'merged', reason: 'Checks failed', next: 'Run tests' },
+      ],
+    },
+  };
+  const human = {
+    ...t,
+    id: 'human',
+    title: 'Choose a release',
+    guidance: { ...t.guidance, who: 'human', action: 'decide', blockers: [] },
+  };
+  await page.route('**/api/v1/tasks?*', (r) =>
+    r.fulfill({ json: { items: [t, human], next: null } }),
+  );
+  await page.route('**/api/v1/tasks/' + t.id + '?*', (r) => r.fulfill({ json: t }));
+  await page.goto('/queue');
+  await page.getByRole('button', { name: 'Needs attention (2)' }).click();
+  await expect(page.getByText('Human action required · decide')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Waiting on me (0)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Blocked steps (1)' }).click();
+  const row = page.locator('a[data-task]');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('Agent step · review');
+  await expect(row).toContainText('Move to approved blocked · Missing review');
+  await expect(row).toContainText('Run code-review');
+  await row.click();
+  await expect(page.getByText('Run tests', { exact: true })).toBeVisible();
+  await expect(page.getByText('Some checks could not be verified')).toBeVisible();
+});
+
+test('workflow guidance expires and recovers without a task event', async ({ signedIn: page }) => {
+  const start = new Date();
+  await page.clock.install({ time: start });
+  let expiry = start.getTime() + 10000;
+  await page.route('**/api/v1/tasks?*', (r) =>
+    r.fulfill({
+      json: {
+        items: [
+          {
+            ...base,
+            guidance: {
+              state: base.state,
+              action: 'decide',
+              who: 'human',
+              partial: false,
+              blockers: [],
+              expiresAt: new Date(expiry).toISOString(),
+            },
+          },
+        ],
+        next: null,
+      },
+    }),
+  );
+  await page.goto('/queue?queue=attention');
+  await expect(page.getByText('Human action required · decide')).toBeVisible();
+  await page.clock.fastForward(12000);
+  await expect(page.getByRole('button', { name: 'Needs attention (0)' })).toBeVisible();
+  expiry += 60000;
+  await page.clock.fastForward(20000);
+  await expect(page.getByText('Human action required · decide')).toBeVisible();
+});
