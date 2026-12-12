@@ -98,6 +98,7 @@ export interface TaskQuery {
   state?: readonly string[];
   external?: string;
   updated_since?: string;
+  with_checks?: boolean;
   limit?: number;
   cursor?: string;
 }

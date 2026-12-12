@@ -1,10 +1,10 @@
 import type { TaskSummary, WorkflowRef } from '../../api/types';
 import type { AppState } from '../../state';
-import { assessment } from './attention';
+import { assessment, guidance } from './attention';
 
 export type QueueSettings = Pick<AppState, 'queueMode' | 'queueWorkflow' | 'groupSteps'>;
 export const workflowLabel = (w: WorkflowRef) => w.name + ' v' + w.version;
-export function queueTasks(tasks: TaskSummary[], settings: QueueSettings) {
+export function queueTasks(tasks: TaskSummary[], settings: QueueSettings, now = Date.now()) {
   return tasks.filter((t) => {
     if (settings.queueWorkflow && workflowLabel(t.workflow) !== settings.queueWorkflow)
       return false;
@@ -14,10 +14,16 @@ export function queueTasks(tasks: TaskSummary[], settings: QueueSettings) {
       case 'mine':
         return assessment(t)?.waitingOnViewer === true;
       case 'blocked':
-        return assessment(t)?.status === 'blocked';
+        return assessment(t)?.status === 'blocked' || Boolean(guidance(t, now)?.blockers.length);
       case 'attention': {
         const a = assessment(t);
-        return a?.status === 'waiting' || a?.status === 'blocked';
+        const g = guidance(t, now);
+        return (
+          g?.who === 'human' ||
+          Boolean(g?.blockers.length) ||
+          a?.status === 'waiting' ||
+          a?.status === 'blocked'
+        );
       }
       default:
         return true;

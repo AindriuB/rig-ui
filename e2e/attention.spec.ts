@@ -358,3 +358,80 @@ test('a moving tip invalidates the open review without changing the historical v
   await expect(page.getByText('Tests · pass', { exact: true })).toBeVisible();
   await expect(page.getByText('Waiting on sam')).toBeVisible();
 });
+
+test('workflow explains each blocked move without assigning the task', async ({
+  signedIn: page,
+}) => {
+  const t = {
+    ...base,
+    openBlocking: 0,
+    task: { state: base.state },
+    guidance: {
+      state: base.state,
+      who: 'agent',
+      action: 'review',
+      partial: true,
+      expiresAt: new Date(Date.now() + 90000).toISOString(),
+      blockers: [
+        { to: 'approved', reason: 'Missing review', next: 'Run code-review' },
+        { to: 'merged', reason: 'Checks failed', next: 'Run tests' },
+      ],
+    },
+  };
+  const human = {
+    ...t,
+    id: 'human',
+    title: 'Choose a release',
+    guidance: { ...t.guidance, who: 'human', action: 'decide', blockers: [] },
+  };
+  await page.route('**/api/v1/tasks?*', (r) =>
+    r.fulfill({ json: { items: [t, human], next: null } }),
+  );
+  await page.route('**/api/v1/tasks/' + t.id + '?*', (r) => r.fulfill({ json: t }));
+  await page.goto('/queue');
+  await page.getByRole('button', { name: 'Needs attention (2)' }).click();
+  await expect(page.getByText('Human action required · decide')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Waiting on me (0)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Blocked steps (1)' }).click();
+  const row = page.locator('a[data-task]');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('Agent step · review');
+  await expect(row).toContainText('Move to approved blocked · Missing review');
+  await expect(row).toContainText('Run code-review');
+  await row.click();
+  await expect(page.getByText('Run tests', { exact: true })).toBeVisible();
+  await expect(page.getByText('Some checks could not be verified')).toBeVisible();
+});
+
+test('workflow guidance expires and recovers without a task event', async ({ signedIn: page }) => {
+  const start = new Date();
+  await page.clock.install({ time: start });
+  let expiry = start.getTime() + 10000;
+  await page.route('**/api/v1/tasks?*', (r) =>
+    r.fulfill({
+      json: {
+        items: [
+          {
+            ...base,
+            guidance: {
+              state: base.state,
+              action: 'decide',
+              who: 'human',
+              partial: false,
+              blockers: [],
+              expiresAt: new Date(expiry).toISOString(),
+            },
+          },
+        ],
+        next: null,
+      },
+    }),
+  );
+  await page.goto('/queue?queue=attention');
+  await expect(page.getByText('Human action required · decide')).toBeVisible();
+  await page.clock.fastForward(12000);
+  await expect(page.getByRole('button', { name: 'Needs attention (0)' })).toBeVisible();
+  expiry += 60000;
+  await page.clock.fastForward(20000);
+  await expect(page.getByText('Human action required · decide')).toBeVisible();
+});

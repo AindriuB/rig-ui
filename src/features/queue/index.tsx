@@ -12,8 +12,16 @@ import { useRun } from '../run/useRun';
 import { Controls } from './Controls';
 import { groupsFor, queueTasks } from './model';
 import { TaskMap } from './TaskMap';
-import { assessment, enteredAt, evaluations, findingRank, recordedState } from './attention';
+import {
+  assessment,
+  guidance,
+  enteredAt,
+  evaluations,
+  findingRank,
+  recordedState,
+} from './attention';
 import { ReviewStatus } from './ReviewStatus';
+import { useWorkflowChecks } from './useWorkflowChecks';
 import './queue.css';
 
 type Mode = NonNullable<AppState['queueMode']>;
@@ -102,6 +110,41 @@ function Related({
   );
 }
 
+function WorkflowDecision({
+  task,
+  now,
+  detail = false,
+}: {
+  task: TaskSummary;
+  now: Date;
+  detail?: boolean;
+}) {
+  const g = guidance(task, now.getTime());
+  if (!g) return task.guidance === undefined ? null : <small>Workflow checks unavailable</small>;
+  return (
+    <span className="queue-decision">
+      <strong>
+        {g.who === 'human' ? 'Human action required' : 'Agent step'} ·{' '}
+        {g.action.replace(/[-_]/g, ' ')}
+      </strong>
+      {g.blockers.slice(0, detail ? undefined : 1).map((b, i) => (
+        <span key={i}>
+          <span className="queue-alert">
+            Move to {b.to} blocked · {b.reason}
+          </span>
+          <span>{b.next}</span>
+        </span>
+      ))}
+      {!detail && g.blockers.length > 1 && (
+        <span>
+          +{g.blockers.length - 1} more {g.blockers.length === 2 ? 'blocker' : 'blockers'}
+        </span>
+      )}
+      {g.partial && <span>Some checks could not be verified</span>}
+    </span>
+  );
+}
+
 function Decision({
   task,
   now,
@@ -141,7 +184,7 @@ function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }
   const stored = useStore((s) => s.tasks.get(id));
   const t = run?.detail ?? stored;
   const transitions = run?.events.filter(isTransition).sort(byOrder).reverse() ?? [];
-  const now = useNow(60000);
+  const now = useNow(t?.guidance !== undefined ? 2000 : 60000);
   const findings = run?.detail?.findings?.slice().sort((a, b) => findingRank(a) - findingRank(b));
   const decision =
     run?.detail && !run.detailFailed && (!stored || stored.state === run.detail.state)
@@ -180,6 +223,14 @@ function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }
             <strong>{t.state}</strong>
             {entry && <span> · Entered {formatAgo(entry, now)}</span>}
             {decision && <Decision task={t} now={now} detail />}
+            {run?.detail &&
+            !run.detailFailed &&
+            !state?.incomplete &&
+            (!stored || stored.state === t.state) ? (
+              <WorkflowDecision task={t} now={now} detail />
+            ) : (
+              t.guidance !== undefined && <small>Workflow checks unavailable</small>
+            )}
             {!decision &&
               run?.detail &&
               (stored?.attention !== undefined || t.attention !== undefined) && (
@@ -284,7 +335,8 @@ function Details({ id, onOpen }: { id: TaskKey; onOpen: (key: TaskKey) => void }
         <section>
           <h2>Recorded evaluations</h2>
           <p className="queue-context">
-            Verdicts apply to the revisions shown. Current gate eligibility is unknown.
+            Verdicts apply to the revisions shown.{' '}
+            {(!t || !guidance(t, now.getTime())) && 'Current gate eligibility is unknown.'}
           </p>
           <ul className="queue-findings">
             {checks.map((c) => (
@@ -393,19 +445,25 @@ function List({
   const truncated = useStore((s) => s.tasksTruncated);
   const queueWorkflow = useStore((s) => s.queueWorkflow);
   const groupSteps = useStore((s) => s.groupSteps);
-  const now = useNow(60000);
+  const loadedTasks = [...tasks.values()];
+  const hasChecks = loadedTasks.some((t) => t.guidance !== undefined);
+  useWorkflowChecks(hasChecks);
+  const now = useNow(hasChecks ? 2000 : 60000);
   const all = queueTasks(filterTasks(tasks.values(), filters, teams), { queueWorkflow });
   const affected = all.filter((t) => t.openBlocking > 0);
-  const rows = queueTasks(all, { queueMode: mode });
+  const rows = queueTasks(all, { queueMode: mode }, now.getTime());
   const assessedMode = mode === 'attention' || mode === 'mine' || mode === 'blocked';
-  const loadedTasks = [...tasks.values()];
-  const enhanced = assessedMode || loadedTasks.some((t) => t.attention !== undefined);
+  const enhanced = hasChecks || assessedMode || loadedTasks.some((t) => t.attention !== undefined);
   const reviewOnly =
+    !hasChecks &&
     enhanced &&
     mode !== 'blocked' &&
     loadedTasks.some((t) => assessment(t)?.reviewRevision) &&
     loadedTasks.every((t) => t.attention === undefined || assessment(t)?.reviewRevision);
-  const unknown = enhanced && !reviewOnly ? all.filter((t) => !assessment(t)).length : 0;
+  const unknown =
+    enhanced && !reviewOnly
+      ? all.filter((t) => !assessment(t) && !guidance(t, now.getTime())).length
+      : 0;
   const scoped =
     queueWorkflow ||
     filters.team ||
@@ -427,6 +485,11 @@ function List({
       </p>
       {truncated && <p role="status">Partial results. More tasks exist beyond the loaded pages.</p>}
       <Controls expanded={expanded} onExpand={onExpand} />
+      {hasChecks && mode === 'blocked' && (
+        <p className="queue-context">
+          Each task has at least one blocked move. Other moves may still be available.
+        </p>
+      )}
       {reviewOnly && (
         <p className="queue-context">Attention counts include explicit review requests only.</p>
       )}
@@ -442,8 +505,14 @@ function List({
             .filter((key) => !reviewOnly || key !== 'blocked')
             .map((key) => (
               <button key={key} aria-pressed={mode === key} onClick={() => choose(key)}>
-                {{ attention: 'Needs attention', mine: 'Waiting on me', blocked: 'Blocked' }[key]} (
-                {queueTasks(all, { queueMode: key }).length})
+                {
+                  {
+                    attention: 'Needs attention',
+                    mine: 'Waiting on me',
+                    blocked: hasChecks ? 'Blocked steps' : 'Blocked',
+                  }[key]
+                }{' '}
+                ({queueTasks(all, { queueMode: key }, now.getTime()).length})
               </button>
             ))}
         <button aria-pressed={mode === 'blocking'} onClick={() => choose('blocking')}>
@@ -509,7 +578,8 @@ function List({
                     <span>
                       {t.state}
                       <Decision task={t} now={now} />
-                      {enhanced && !reviewOnly && !assessment(t) && (
+                      <WorkflowDecision task={t} now={now} />
+                      {enhanced && !reviewOnly && !assessment(t) && t.guidance === undefined && (
                         <small>Assessment unavailable</small>
                       )}
                     </span>

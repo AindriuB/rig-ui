@@ -86,6 +86,7 @@ export function useRun(key: TaskKey | null): RunData | null {
     let request = 0;
     let poll: ReturnType<typeof setTimeout> | undefined;
     let watching = false;
+    let workflow = false;
     const refreshDetail = (): void => {
       clearTimeout(poll);
       const current = ++request;
@@ -94,7 +95,8 @@ export function useRun(key: TaskKey | null): RunData | null {
         .then((detail) => {
           if (stale || current !== request) return;
           const a = detail.attention;
-          watching = typeof a === 'object' && a !== null && 'reviewRevision' in a;
+          workflow ||= detail.guidance !== undefined;
+          watching = workflow || (typeof a === 'object' && a !== null && 'reviewRevision' in a);
           update((d) => ({ ...d, detail, detailFailed: false }));
         })
         .catch(() => {
@@ -124,21 +126,27 @@ export function useRun(key: TaskKey | null): RunData | null {
     const unsubscribeStore = useStore.subscribe((s, prev) => {
       if (s.events === prev.events) return;
       upgradeThin();
-      // Events are prepended, sometimes in batches during replay. Only merge
-      // new evaluations, review requests and claim changes for this task, with one detail refresh per batch.
+      // Every task event invalidates workflow checks. Transitions have
+      // their own subscription. Refresh once per batch of other changes.
       let changed = false;
       for (const row of s.events) {
         if (row === prev.events[0]) break;
         if (
           row.item.repo !== repo ||
           row.item.task !== id ||
-          (row.event.kind !== 'eval' && row.event.kind !== 'claim' && !isReviewChange(row.event))
+          row.event.kind === 'transition' ||
+          (!workflow &&
+            row.event.kind !== 'eval' &&
+            row.event.kind !== 'claim' &&
+            !isReviewChange(row.event))
         )
           continue;
         if (put(row.event, false)) changed = true;
       }
       if (changed) {
         publish();
+        if (workflow)
+          update((d) => (d.detail ? { ...d, detail: { ...d.detail, guidance: null } } : d));
         refreshDetail();
       }
     });

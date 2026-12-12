@@ -27,6 +27,7 @@ export interface TaskSummary {
   openBlocking: number;
   /** Viewer-specific assessment. Absent without an active request or on older HQ. */
   attention?: unknown;
+  guidance?: unknown;
   rounds: number;
   developers: string[];
   created: string;

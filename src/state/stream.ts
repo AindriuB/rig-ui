@@ -281,8 +281,10 @@ function ingest(
 function applyTransition(d: Draft, key: TaskKey, frame: Frame, emits: TransitionEmit[]): void {
   const { item, cursor } = frame;
   const { event } = item;
-  const task = d.tasks.get(key);
-  if (!task) return;
+  const original = d.tasks.get(key);
+  if (!original) return;
+  const task = original.guidance === undefined ? original : { ...original, guidance: null };
+  if (task !== original) d.tasks.set(key, task);
   // A decision for an earlier snapshot must not reappear after a retry.
   // Notes are history only and do not reset a review wait.
   if (event.kind === 'note') return;

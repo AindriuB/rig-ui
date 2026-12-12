@@ -161,3 +161,29 @@ export function reviewFreshness(a: Assessment, now: number) {
   if (a.freshness === 'stale' && a.head !== a.reviewRevision) return 'stale';
   return 'unknown';
 }
+
+type Guidance = {
+  state: string;
+  who: 'agent' | 'human';
+  action: string;
+  partial: boolean;
+  blockers: { to: string; reason: string; next: string }[];
+  expiresAt: string;
+};
+
+export function guidance(task: TaskSummary, now = Date.now()): Guidance | undefined {
+  const g = task.guidance;
+  if (
+    !record(g) ||
+    g.state !== task.state ||
+    !text(g.action) ||
+    (g.who !== 'agent' && g.who !== 'human') ||
+    typeof g.partial !== 'boolean' ||
+    !Array.isArray(g.blockers) ||
+    !g.blockers.every((b) => record(b) && text(b.to) && text(b.reason) && text(b.next)) ||
+    !text(g.expiresAt)
+  )
+    return;
+  const remaining = Date.parse(g.expiresAt) - now;
+  if (remaining > 0 && remaining <= 95000) return g as Guidance;
+}

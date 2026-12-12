@@ -60,3 +60,22 @@ For revision-specific requests the queue and task detail show whether the reques
 HQ migration 0016 and a relay running with `--review-heads` are required for live observations. Reproject older requests after upgrading HQ so their field event IDs are available. With a two-second relay loop, allow approximately 30 seconds for a sample and another 20 seconds for a visible review to refresh. No task history fetch is needed for these polls. Reports expire after 90 seconds. Missing or inconsistent reports and older HQ versions show **Branch freshness unknown**.
 
 The integration test `TestReviewBranchMove` in rig-hq exercises two Git commits and a single request through Rig, the relay and PostgreSQL. The browser test in `e2e/attention.spec.ts` advances the clock through a changed tip and expiry while keeping the original result reachable.
+
+### Workflow guidance (t-ha5a)
+
+With HQ migration 0017 and `rig-relay run --workflow-checks`, the queue
+shows the current workflow action and the role Rig expects to act. **Needs
+attention** includes human steps and tasks with blocked moves alongside
+explicit requests. **Waiting on me** still requires an explicit viewer match.
+
+**Blocked steps** counts tasks with at least one blocked move. A task may
+still have a way back to changes. The row names the first blocked destination,
+reason and suggested action. Open the task for all reported blockers.
+**Blocking findings** is an independent count of tasks with open blocking
+findings.
+
+An agent step describes the workflow. It cannot confirm that an agent is
+running. Unchecked gates remain partial. Checks expire after 90 seconds or
+on a new task event. The queue refreshes observations every 30 seconds when
+it has seen guidance, and the task view polls every 20 seconds. Refresh the
+queue once after enabling the first relay.

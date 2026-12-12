@@ -104,3 +104,39 @@ describe('review branch observations', () => {
     expect(reviewFreshness({ ...current, headExpiresAt: 'bad' }, now)).toBe('unknown');
   });
 });
+
+describe('workflow guidance', () => {
+  const now = Date.now();
+  const agent = {
+    state: task.state,
+    action: 'review',
+    who: 'agent',
+    partial: false,
+    blockers: [],
+    expiresAt: new Date(now + 90000).toISOString(),
+  };
+  const human = { ...agent, who: 'human' };
+  const blocked = {
+    ...agent,
+    partial: true,
+    blockers: [{ to: 'reviewed', reason: 'Missing checks', next: 'Run checks' }],
+  };
+  const tasks = [agent, human, blocked].map((guidance) => ({ ...task, openBlocking: 1, guidance }));
+  it('keeps findings and assignments independent of workflow decisions', () => {
+    expect(queueTasks(tasks, { queueMode: 'attention' }, now)).toEqual(tasks.slice(1));
+    expect(queueTasks(tasks, { queueMode: 'blocked' }, now)).toEqual(tasks.slice(2));
+    expect(queueTasks(tasks, { queueMode: 'mine' }, now)).toEqual([]);
+    expect(queueTasks(tasks, { queueMode: 'blocking' }, now)).toEqual(tasks);
+  });
+  it('drops stale, mismatched and malformed decisions', () => {
+    expect(queueTasks(tasks, { queueMode: 'attention' }, now + 90000)).toEqual([]);
+    for (const guidance of [
+      { ...blocked, state: 'wrong' },
+      { ...blocked, who: 'Sam' },
+      { ...blocked, blockers: [{}] },
+      { ...blocked, expiresAt: 'invalid' },
+    ]) {
+      expect(queueTasks([{ ...task, guidance }], { queueMode: 'attention' }, now)).toEqual([]);
+    }
+  });
+});
