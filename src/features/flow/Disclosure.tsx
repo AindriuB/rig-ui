@@ -197,12 +197,17 @@ export function Disclosure({
   const active = opened?.owner === selection ? opened : undefined;
   const detail = active?.visible ? active.item : null;
   const fallback = active && 'task' in active.item ? active.item.task : undefined;
+  const searching = !!query.trim();
+  const extra = useSearchPages(searching);
+  // Retain a refreshed continuation result even if the new state filters it
+  // out or the user clears search. The live snapshot remains authoritative.
+  if (active && fallback && selection.kind === 'task' && !stored.has(selection.key)) {
+    const refreshed = extra.rows?.find((row) => keyOf(row) === selection.key);
+    if (refreshed && refreshed !== fallback) setOpened({ ...active, item: { task: refreshed } });
+  }
   const selected = selection.kind === 'task' ? (stored.get(selection.key) ?? fallback) : undefined;
   const pinned = selected && workflowLabel(selected.workflow) === workflow ? selected : undefined;
   const outside = pinned && !filterTasks([pinned], filters, teams).length;
-  const searching = !!query.trim();
-  const extra = useSearchPages(searching);
-
   useLayoutEffect(() => {
     const el = panel.current!;
     const measure = () => setWide((previous) => roomy(previous, el.clientWidth, el.clientHeight));
@@ -268,10 +273,12 @@ export function Disclosure({
     setSelection(owner);
   };
   const close = () => setOpened((prev) => prev && { ...prev, visible: false });
+  const owner = active?.owner;
+  const visible = active?.visible;
   useLayoutEffect(() => {
-    if (!active) origin.current = null;
+    if (!owner) origin.current = null;
     if (hidden) return;
-    if (detail) back.current?.focus();
+    if (visible) back.current?.focus();
     else if (origin.current) {
       const { target, scroll } = origin.current;
       if (viewport.current) viewport.current.scrollTop = scroll;
@@ -279,7 +286,7 @@ export function Disclosure({
       if (target.isConnected) target.focus({ preventScroll: true });
       else search.current?.focus();
     }
-  }, [active, detail, hidden]);
+  }, [owner, visible, hidden]);
 
   return (
     <div hidden={hidden} className="disclosure" ref={panel} data-level={current}>

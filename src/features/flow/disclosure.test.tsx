@@ -129,7 +129,7 @@ it('search continues beyond the dashboard cap with opaque cursors, scope checks 
 it('keeps continuation-only selections across Back and clearing search, then prefers a live update', async () => {
   useStore.setState({ tasksNext: 'opaque', tasksTruncated: true });
   const match = { ...task, id: 't-extra', title: 'Extra result' };
-  vi.spyOn(api, 'getTasks').mockResolvedValue({ items: [match], next: null });
+  const pages = vi.spyOn(api, 'getTasks').mockResolvedValue({ items: [match], next: null });
   vi.spyOn(api, 'getTask').mockResolvedValue(match);
   vi.spyOn(api, 'getTaskEvents').mockResolvedValue({ items: [], next: null });
   render(<FlowPanel />);
@@ -138,20 +138,24 @@ it('keeps continuation-only selections across Back and clearing search, then pre
   fireEvent.click(await screen.findByRole('button', { name: /Extra result/ }));
   await screen.findByText('Assessment unavailable');
   expect(screen.queryByText('Outside the current loaded filters')).toBeNull();
+  act(() => useStore.getState().setFilters({ states: ['implementing'] }));
+  pages.mockResolvedValue({ items: [{ ...match, state: 'reviewed' }], next: null });
+  act(() => useStore.setState((s) => ({ tasksLoadedAt: s.tasksLoadedAt + 1 })));
+  await screen.findByText(/Dashboard shows reviewed, task detail shows implementing/);
+  expect(screen.getByText('Outside the current loaded filters')).toBeVisible();
   fireEvent.click(screen.getByText('Back to stages'));
+  const pin = () => screen.getByRole('button', { name: /Selected · t-extra · reviewed/ });
+  expect(pin()).toHaveTextContent('Outside filters');
+  expect(screen.queryByRole('button', { name: /Extra result/ })).toBeNull();
   fireEvent.change(search, { target: { value: '' } });
-  expect(screen.getByRole('button', { name: /Selected · t-extra/ })).not.toHaveTextContent(
-    /Outside/,
-  );
+  expect(pin()).toHaveTextContent('Outside filters');
   act(() => useStore.getState().setFilters({ states: ['reviewed'] }));
-  expect(screen.getByRole('button', { name: /Selected · t-extra/ })).toHaveTextContent(
-    'Outside filters',
-  );
-  act(() =>
-    useStore.setState({ tasks: new Map([[keyOf(match), { ...match, state: 'reviewed' }]]) }),
-  );
+  expect(pin()).not.toHaveTextContent(/Outside/);
+  act(() => useStore.getState().setFilters({ states: ['implementing'] }));
+  expect(pin()).toHaveTextContent('Outside filters');
+  act(() => useStore.setState({ tasks: new Map([[keyOf(match), match]]) }));
   expect(
-    screen.getByRole('button', { name: /Selected · t-extra · reviewed/ }),
+    screen.getByRole('button', { name: /Selected · t-extra · implementing/ }),
   ).not.toHaveTextContent(/Outside/);
 });
 
