@@ -20,9 +20,11 @@ function Box({ stay, current }: { stay: Stay; current: boolean }) {
       data-current={current ? 'true' : undefined}
     >
       <StateChip state={stay.state} />
-      <span className="run-dur">{formatDuration(stay.durationSeconds)}</span>
+      <span className="run-dur">
+        {stay.enteredAt === null ? 'Unknown duration' : formatDuration(stay.durationSeconds)}
+      </span>
       {stay.visit > 1 && <span className="run-round">round {stay.visit}</span>}
-      <Avatar subject={stay.actor} />
+      {stay.actor !== null && <Avatar subject={stay.actor} />}
       {via?.sha && <code className="run-sha">{via.sha.slice(0, 7)}</code>}
       {pr != null && <PrChip pr={pr} />}
     </li>

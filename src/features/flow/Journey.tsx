@@ -27,8 +27,18 @@ export function Journey({ task, now }: { task: TaskSummary; now: Date }) {
   const stays = buildStays(events, now, []);
   const repeats = stays.filter((s) => s.visit > 1).length;
   const recorded = recordedState(detail?.task, current.state);
-  const valid = detail && !run.detailFailed && !recorded?.incomplete && !conflict;
-  const request = valid ? assessment(detail) : undefined;
+  // A request can change without a state transition. Keep all current decisions
+  // on one snapshot while a detail refresh catches up.
+  const newerSnapshot =
+    detail &&
+    (delta < 0 || (delta === 0 && Date.parse(snapshot.ingestedAt) > Date.parse(detail.ingestedAt)));
+  const decision =
+    detail && !run.detailFailed && !recorded?.incomplete && !conflict
+      ? newerSnapshot
+        ? snapshot
+        : detail
+      : undefined;
+  const request = decision && assessment(decision);
   const checks = evaluations(events.slice().reverse(), recorded?.evals);
   return (
     <article className="journey">
@@ -45,10 +55,10 @@ export function Journey({ task, now }: { task: TaskSummary; now: Date }) {
       )}
       <h3>{current.title}</h3>
       <p>Contributors · {current.developers.join(', ') || 'Unknown'}</p>
-      {valid ? (
+      {decision ? (
         <>
-          <Decision task={detail} now={now} detail />
-          <WorkflowDecision task={detail} now={now} detail />
+          <Decision task={decision} now={now} detail />
+          <WorkflowDecision task={decision} now={now} detail />
           {request?.next && <p>Next step · {request.next}</p>}
           {request?.reviewRevision && (
             <p>
@@ -96,11 +106,15 @@ export function Journey({ task, now }: { task: TaskSummary; now: Date }) {
                 {stay.state} · Visit {stay.visit}
                 {stay.gap && ' · Gap in history'}
               </summary>
-              <div>
-                {stay.via && <span>From {stay.via.from} · </span>}
-                {stay.actor} ·{' '}
-                <time dateTime={stay.enteredAt}>{new Date(stay.enteredAt).toLocaleString()}</time>
-              </div>
+              {stay.enteredAt === null ? (
+                <div>Entry actor and time unknown</div>
+              ) : (
+                <div>
+                  {stay.via && <span>From {stay.via.from} · </span>}
+                  {stay.actor} ·{' '}
+                  <time dateTime={stay.enteredAt}>{new Date(stay.enteredAt).toLocaleString()}</time>
+                </div>
+              )}
               {stay.via?.reason && <div>{stay.via.reason}</div>}
               {stay.via?.sha && <code>{stay.via.sha}</code>}
             </details>

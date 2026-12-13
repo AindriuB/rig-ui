@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { api } from '../../api/client';
 import { tasksFixture, workflowsFixture } from '../../api/fixtures';
 import { resetStore, useStore } from '../../state';
@@ -232,4 +232,72 @@ it('describes the start and final flags, measured wait and explicit requests on 
     /Start · Oldest known entry · 1m ago · 1 requested/,
   );
   expect(screen.getByRole('button', { name: 'merged · 0' })).toHaveAccessibleDescription('Final');
+});
+
+it('replaces and clears stale Journey decisions after same-state snapshot updates', async () => {
+  const request = (waitingOn: string, revision: string) => ({
+    v: 1,
+    state: task.state,
+    status: 'waiting',
+    waitingOn,
+    waitingOnViewer: false,
+    waitingSince: task.updated,
+    reason: 'Review requested',
+    next: 'Ask ' + waitingOn,
+    reviewRevision: revision.repeat(40),
+  });
+  const detail = { ...task, attention: request('Sam', 'a') };
+  vi.spyOn(api, 'getTask').mockResolvedValue(detail);
+  vi.spyOn(api, 'getTaskEvents').mockResolvedValue({ items: [], next: null });
+  render(<FlowPanel />);
+  fireEvent.change(screen.getByLabelText('Workflow detail'), { target: { value: 'Tasks' } });
+  fireEvent.click(screen.getByRole('button', { name: /A selected task/ }));
+  const journey = within(screen.getByRole('article'));
+  await journey.findByText('Waiting on Sam');
+  const update = (seconds: number, attention: unknown) => {
+    const updated = new Date(Date.parse(task.updated) + seconds * 1000).toISOString();
+    act(() =>
+      useStore.setState({ tasks: new Map([[keyOf(task), { ...task, updated, attention }]]) }),
+    );
+  };
+  update(1, request('Dana', 'b'));
+  expect(journey.queryByText(/Sam/)).toBeNull();
+  expect(journey.queryByText('a'.repeat(40))).toBeNull();
+  expect(journey.getByText('Waiting on Dana')).toBeVisible();
+  expect(journey.getByText('Next step · Ask Dana')).toBeVisible();
+  expect(journey.getByText('b'.repeat(40))).toBeVisible();
+  update(2, null);
+  expect(journey.queryByText(/Dana/)).toBeNull();
+  expect(journey.queryByText('b'.repeat(40))).toBeNull();
+  expect(journey.getByText('Assessment unavailable')).toBeVisible();
+});
+
+it('keeps an inferred initial visit without attributing the exit actor and time to its entry', async () => {
+  vi.spyOn(api, 'getTask').mockResolvedValue(task);
+  vi.spyOn(api, 'getTaskEvents').mockResolvedValue({
+    items: [
+      {
+        v: 1,
+        id: 'move',
+        seq: 1,
+        time: task.updated,
+        actor: 'Dana',
+        kind: 'transition',
+        data: { from: 'planned', to: task.state },
+      },
+    ],
+    next: null,
+  });
+  render(<FlowPanel />);
+  fireEvent.change(screen.getByLabelText('Workflow detail'), { target: { value: 'Tasks' } });
+  fireEvent.click(screen.getByRole('button', { name: /A selected task/ }));
+  fireEvent.click(await screen.findByText('planned · Visit 1'));
+  fireEvent.click(screen.getByText('implementing · Visit 1'));
+  const visits = screen.getByRole('list', { name: 'Recorded visits' }).children;
+  expect(visits).toHaveLength(2);
+  expect(visits[0]).toHaveTextContent('Entry actor and time unknown');
+  expect(visits[0]).not.toHaveTextContent('Dana');
+  expect(visits[0]!.querySelector('time')).toBeNull();
+  expect(visits[1]).toHaveTextContent('From planned · Dana');
+  expect(visits[1]!.querySelector('time')).toHaveAttribute('datetime', task.updated);
 });
