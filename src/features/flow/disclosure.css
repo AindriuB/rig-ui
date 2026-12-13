@@ -277,8 +277,8 @@
   .flow-panel[data-docked='false'] .flow-head {
     max-height: 30%;
   }
-  .flow-panel[data-view='combined'] .flow-switch button:first-child,
-  .flow-panel[data-view='map'] .flow-switch button:first-child {
+  .flow-panel[data-view='combined'] .flow-switch button:first-child:not(:focus),
+  .flow-panel[data-view='map'] .flow-switch button:first-child:not(:focus) {
     display: none;
   }
   .flow-dock {

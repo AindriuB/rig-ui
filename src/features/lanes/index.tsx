@@ -88,10 +88,27 @@ export function Lanes({ scope }: { scope?: string } = {}) {
   const els = useRef(new Map<string, HTMLElement>());
   const prev = useRef(new Map<string, Pos>());
   const cells = useRef(new Map<string, string>());
+  const restore = useRef<{ key: string; link?: string } | null>(null);
   const setRef = (key: string, el: HTMLElement | null) => {
     if (el) els.current.set(key, el);
-    else els.current.delete(key);
+    else {
+      // Capture focus before React detaches a chip from its old cell.
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && els.current.get(key)?.contains(active)) {
+        restore.current = { key, link: active.dataset.link };
+      }
+      els.current.delete(key);
+    }
   };
+
+  useLayoutEffect(() => {
+    const target = restore.current;
+    restore.current = null;
+    if (!target || document.activeElement !== document.body) return;
+    const chip = els.current.get(target.key);
+    const link = target.link && chip?.querySelector<HTMLElement>(`a[data-link="${target.link}"]`);
+    (link || chip)?.focus();
+  });
 
   // Scroll hint: more columns lie to the right while content overflows and we are not at the end.
   const empty = lanes.length === 0;

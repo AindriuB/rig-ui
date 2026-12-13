@@ -82,6 +82,7 @@ function StageRow({
   expanded,
   connections,
   selected,
+  retainedTask,
   onToggle,
   onOpen,
 }: {
@@ -90,6 +91,7 @@ function StageRow({
   expanded: boolean;
   connections: boolean;
   selected?: string;
+  retainedTask?: string;
   onToggle: () => void;
   onOpen: (item: Detail, origin: HTMLElement) => void;
 }) {
@@ -98,6 +100,12 @@ function StageRow({
   const wait = oldest(row.tasks, now);
   const requests = row.tasks.filter((t) => assessment(t)?.waitingOn).length;
   const count = row.tasks.length;
+  const preview = row.tasks.slice(0, all ? undefined : PREVIEW);
+  // Reserve the final preview slot when live work pushes focus past the cutoff.
+  if (!all && retainedTask && count > PREVIEW) {
+    const index = row.tasks.findIndex((task) => keyOf(task) === retainedTask);
+    if (index >= PREVIEW) preview[PREVIEW - 1] = row.tasks[index]!;
+  }
   return (
     <section className="stage-row" data-state={row.name}>
       <div className="stage-line">
@@ -136,7 +144,7 @@ function StageRow({
       {expanded && (
         <div className="stage-tasks">
           {count === 0 && <span>No matching tasks</span>}
-          {row.tasks.slice(0, all ? undefined : PREVIEW).map((t) => (
+          {preview.map((t) => (
             <button
               type="button"
               key={keyOf(t)}
@@ -186,7 +194,7 @@ export function Disclosure({
   const [offset, setOffset] = useState(0);
   const [expanded, setExpanded] = useState(new Map<string, boolean>());
   const [opened, setOpened] = useState<{ item: Detail; owner: Selection; visible: boolean }>();
-  const [focused, setFocused] = useState<{ name: string; inTasks: boolean }>();
+  const [focused, setFocused] = useState<{ name: string; inTasks: boolean; task?: string }>();
   const selection = useStore((s) => s.selection);
   const setSelection = useStore((s) => s.setSelection);
   const stored = useStore((s) => s.tasks);
@@ -238,11 +246,26 @@ export function Disclosure({
   const showEmpty = empty || !occupied.length || searching || matches.length <= PAGE_SIZE;
   const rows = showEmpty ? matches : occupied;
   // Keep the keyed row mounted if a live update shifts its page boundary.
-  const index = focused ? rows.findIndex((row) => row.name === focused.name) : -1;
+  const index = focused
+    ? rows.findIndex((row) =>
+        focused.task ? row.tasks.some((t) => keyOf(t) === focused.task) : row.name === focused.name,
+      )
+    : -1;
+  const focusedRow = rows[index];
   const start = Math.min(
     index < 0 ? offset : Math.floor(index / PAGE_SIZE) * PAGE_SIZE,
     Math.max(0, Math.floor((rows.length - 1) / PAGE_SIZE) * PAGE_SIZE),
   );
+  useLayoutEffect(() => {
+    if (focused && !hidden && !detail && document.activeElement === document.body) {
+      // Moving between stages remounts the button. A collapsed destination
+      // keeps its explicit setting, and a filtered-out match returns to search.
+      const buttons = viewport.current?.querySelectorAll<HTMLButtonElement>('[data-task]') ?? [];
+      const match = Array.from(buttons).find((button) => button.dataset.task === focused.task);
+      const toggles = viewport.current?.querySelectorAll<HTMLButtonElement>('.stage-toggle');
+      (match ?? toggles?.[index - start] ?? search.current)?.focus();
+    }
+  }, [start, focused, hidden, detail, index, focusedRow]);
   useLayoutEffect(() => {
     const target = document.activeElement;
     if (focused && target && viewport.current?.contains(target)) {
@@ -295,6 +318,7 @@ export function Disclosure({
         <div className="stage-controls">
           <input
             ref={search}
+            onFocus={() => setFocused(undefined)}
             type="search"
             aria-label="Search workflow"
             placeholder="State, task, ID or reviewer"
@@ -420,7 +444,11 @@ export function Disclosure({
               onFocus={(e) => {
                 const name = e.target.closest<HTMLElement>('[data-state]')?.dataset.state;
                 if (name !== undefined)
-                  setFocused({ name, inTasks: !!e.target.closest('.stage-tasks') });
+                  setFocused({
+                    name,
+                    inTasks: !!e.target.closest('.stage-tasks'),
+                    task: e.target.dataset.task,
+                  });
               }}
               onBlur={() => {
                 setOffset(start);
@@ -431,7 +459,9 @@ export function Disclosure({
                 const isOpen =
                   expanded.get(row.name) ??
                   (current === 'Tasks' ||
-                    (focused?.name === row.name && focused.inTasks && level === 'Auto'));
+                    (focusedRow === row &&
+                      !!focused?.inTasks &&
+                      (level === 'Auto' || !!focused.task)));
                 return (
                   <StageRow
                     key={row.name}
@@ -439,6 +469,10 @@ export function Disclosure({
                     now={now}
                     expanded={isOpen}
                     selected={pinned && keyOf(pinned)}
+                    retainedTask={
+                      (focusedRow === row ? focused?.task : undefined) ??
+                      (active && pinned?.state === row.name ? keyOf(pinned) : undefined)
+                    }
                     connections={!!graph}
                     onOpen={open}
                     onToggle={() => {
