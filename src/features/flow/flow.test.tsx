@@ -30,6 +30,7 @@ function load() {
 
 async function ready() {
   render(<FlowPanel />);
+  fireEvent.click(screen.getByRole('button', { name: 'Map' }));
   await screen.findByTestId('flow-node-planned');
 }
 
@@ -728,6 +729,7 @@ describe('fit to the panel', () => {
       },
     );
     const { unmount } = render(<FlowPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Map' }));
     await screen.findByTestId('flow-node-planned');
     const canvas = screen.getByTestId('flow-canvas');
     const scale = Number(canvas.getAttribute('data-scale'));

@@ -1,9 +1,14 @@
+import { openMap } from './support/open-map';
 import { expect, sampleFeedItem, tasksFixture, test, workflowsFixture } from './support/test';
 
 const states = workflowsFixture[0]!.states.map((s) => s.name);
 const count = (state: string) => {
   return `[data-testid="flow-count-${state}"]`;
 };
+
+test.beforeEach(async ({ signedIn: page }) => {
+  await openMap(page);
+});
 
 test('the flow panel shows every fixture state', async ({ signedIn: page }) => {
   const panel = page.getByTestId('panel-flow');

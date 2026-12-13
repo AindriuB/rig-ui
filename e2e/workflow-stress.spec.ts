@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { openMap } from './support/open-map';
 import { test, expect, tasksFixture } from './support/test';
 import { pathToFileURL } from 'node:url';
 
@@ -71,11 +72,13 @@ test('100-state branching workflow rehearsal', async ({ signedIn: page }) => {
   await page.route('**/api/v1/workflows*', (r) => r.fulfill({ json: { items: [definition] } }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.reload();
+  await openMap(page);
   await expect(page.locator('.flow-node')).toHaveCount(100);
   await example.close();
   await expect(page.locator('.flow-spine')).toHaveCount(99);
   definition = graph;
   await page.reload();
+  await openMap(page);
   await expect(page.locator('.flow-node')).toHaveCount(100);
   await expect(page.getByTestId('flow-count-s09_dispatch')).toHaveText('185');
   const rendered = await page

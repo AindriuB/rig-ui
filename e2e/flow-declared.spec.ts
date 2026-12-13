@@ -1,9 +1,11 @@
+import { openMap } from './support/open-map';
 import type { Page } from '@playwright/test';
 import { kitLoopDeclaredWorkflow, routeWorkflows } from './support/kit-loop';
 import { expect, test } from './support/test';
 
 const open = async (page: Page) => {
   await routeWorkflows(page, [kitLoopDeclaredWorkflow]);
+  await openMap(page);
   await expect(page.getByTestId('flow-node-planned')).toBeVisible();
 };
 

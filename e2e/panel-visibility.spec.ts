@@ -1,3 +1,4 @@
+import { openMap } from './support/open-map';
 import type { Page } from '@playwright/test';
 import { expect, sampleFeedItem, tasksFixture, test, workflowsFixture } from './support/test';
 
@@ -15,6 +16,7 @@ const expectFlowHidden = async (page: Page) => {
 };
 
 test('AC1 switching from Flow to Tasks hides every flow node', async ({ signedIn: page }) => {
+  await openMap(page);
   for (const state of states) await expect(page.getByTestId(`flow-node-${state}`)).toBeVisible();
   await openTab(page, 'Tasks');
   await expectFlowHidden(page);
@@ -31,6 +33,7 @@ test('AC2 loading /tasks directly shows no flow node', async ({ signedIn: page }
 
 for (const tab of ['Metrics', 'Run', 'Reports']) {
   test(`AC2 switching to ${tab} shows no flow node`, async ({ signedIn: page }) => {
+    await openMap(page);
     for (const state of states) await expect(page.getByTestId(`flow-node-${state}`)).toBeVisible();
     await openTab(page, tab);
     await expectFlowHidden(page);
@@ -41,6 +44,7 @@ test('AC3 back on Flow the nodes are visible and hold a transition emitted while
   signedIn: page,
   emit,
 }) => {
+  await openMap(page);
   const panel = page.getByTestId('panel-flow');
   const planned = tasksFixture.filter((t) => t.state === 'planned').length;
   const implementing = tasksFixture.filter((t) => t.state === 'implementing').length;

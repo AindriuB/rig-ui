@@ -1,7 +1,12 @@
+import { openMap } from './support/open-map';
 import { expect, sampleFeedItem, tasksFixture, test } from './support/test';
 
 const lit = 'lit';
 const attr = 'data-focus';
+
+test.beforeEach(async ({ signedIn: page }) => {
+  await openMap(page);
+});
 
 test('hovering a graph row lights its linked rows in every panel', async ({ signedIn: page }) => {
   const flow = page.getByTestId('panel-flow');

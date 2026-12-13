@@ -4,12 +4,13 @@ type TransitionEvent = Extract<RigEvent, { kind: 'transition' }>;
 
 export interface Stay {
   state: string;
-  enteredAt: string;
+  /** Unknown for the inferred source of the first recorded transition. */
+  enteredAt: string | null;
   leftAt: string | null;
   durationSeconds: number;
   /** 1-based count of entries into this state so far. */
   visit: number;
-  actor: string;
+  actor: string | null;
   via: TransitionData | null;
   /** The entering transition's `from` was not the previous stay's state: history is missing. */
   gap: boolean;
@@ -31,8 +32,8 @@ export function buildStays(
   const visits = new Map<string, number>();
   const open = (
     state: string,
-    enteredAt: string,
-    actor: string,
+    enteredAt: string | null,
+    actor: string | null,
     via: TransitionData | null,
     gap = false,
   ): void => {
@@ -44,7 +45,7 @@ export function buildStays(
     const last = stays[stays.length - 1];
     if (!last) return;
     last.leftAt = at;
-    last.durationSeconds = secondsBetween(last.enteredAt, at);
+    if (last.enteredAt !== null) last.durationSeconds = secondsBetween(last.enteredAt, at);
   };
 
   for (const e of events) {
@@ -52,7 +53,7 @@ export function buildStays(
       const data = e.data as { state?: unknown } | null;
       if (data && typeof data.state === 'string') open(data.state, e.time, e.actor, null);
     } else if (e.kind === 'transition') {
-      if (stays.length === 0) open(e.data.from, e.time, e.actor, null);
+      if (stays.length === 0) open(e.data.from, null, null, null);
       const prev = stays[stays.length - 1];
       const gap = prev !== undefined && prev.state !== e.data.from;
       close(e.time);
@@ -61,7 +62,7 @@ export function buildStays(
   }
 
   const last = stays[stays.length - 1];
-  if (last) {
+  if (last && last.enteredAt !== null) {
     if (finalStates.includes(last.state)) {
       last.leftAt = last.enteredAt;
       last.durationSeconds = 0;

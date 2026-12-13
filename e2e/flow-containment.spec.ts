@@ -1,3 +1,4 @@
+import { openMap } from './support/open-map';
 import type { Page } from '@playwright/test';
 import { chainWorkflow, kitLoopWorkflow, routeWorkflows } from './support/kit-loop';
 import { expect, test } from './support/test';
@@ -11,6 +12,7 @@ const cases = [
 async function open(page: Page, c: (typeof cases)[number]) {
   await page.setViewportSize(c.size);
   await routeWorkflows(page, [c.flow]);
+  await openMap(page);
   await expect(
     page.getByTestId('panel-flow').getByTestId(`flow-node-${c.flow.states[0]!.name}`),
   ).toBeVisible();

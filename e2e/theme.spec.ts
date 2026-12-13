@@ -1,3 +1,4 @@
+import { openMap } from './support/open-map';
 import type { Page } from '@playwright/test';
 import { expect, test } from './support/test';
 
@@ -80,6 +81,7 @@ test('AC2 app dark with OS light: canvas and developer names use the dark theme'
 }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await setApp(page, 'dark');
+  await openMap(page);
   const canvas = page.getByTestId('flow-canvas').first();
   await expect(canvas).toBeVisible();
   await expect(canvas).toHaveCSS('background-color', rgb('#15171b'));

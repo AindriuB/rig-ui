@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useNow } from '../../lib';
 import { filterTasks, inFlight, useStore, workflowScope } from '../../state';
 import { Button } from '../../ui';
@@ -7,7 +7,9 @@ import { workflowChoices, workflowLabel } from '../../state/workflows';
 import { WorkflowSummary } from './WorkflowSummary';
 import { StateList } from './StateList';
 import { FlowGraph } from './FlowGraph';
+import { Disclosure } from './Disclosure';
 import './flow.css';
+import './disclosure.css';
 
 export const UNAVAILABLE_MESSAGE = 'Workflow graph needs rig-hq 0.3.0 (GET /v1/workflows)';
 
@@ -22,6 +24,8 @@ export function FlowPanel() {
   const teams = useStore((s) => s.teams);
   const setFocus = useStore((s) => s.setFocus);
   const now = useNow(1000);
+  const [map, setMap] = useState(false);
+  const [docked, setDocked] = useState(false);
 
   const choices = useMemo(
     () => workflowChoices(workflows === 'unavailable' ? [] : workflows, tasks.values(), truncated),
@@ -29,6 +33,7 @@ export function FlowPanel() {
   );
   const label = selected ?? choices.keys().next().value;
   const graph = label ? choices.get(label) : null;
+  const showMap = map && graph && flowMode === 'combined';
   const visible = useMemo(
     () =>
       filterTasks(tasks.values(), filters, teams).filter(
@@ -61,9 +66,14 @@ export function FlowPanel() {
   }
 
   return (
-    <div data-testid="panel-flow" className="flow-panel">
+    <div
+      data-testid="panel-flow"
+      className="flow-panel"
+      data-docked={docked}
+      data-view={showMap ? 'map' : flowMode}
+    >
       <div className="flow-head">
-        {graph && flowMode === 'combined' && (
+        {showMap && (
           <StateList
             graph={graph}
             counts={stageCounts}
@@ -73,6 +83,16 @@ export function FlowPanel() {
                 .setSelection({ kind: 'state', workflow: workflowLabel(graph), state })
             }
           />
+        )}
+        {graph && flowMode === 'combined' && (
+          <div className="flow-choice">
+            <Button aria-pressed={!map} onClick={() => setMap(false)}>
+              Stages
+            </Button>
+            <Button aria-pressed={map} onClick={() => setMap(true)}>
+              Map
+            </Button>
+          </div>
         )}
         {choices.size > 1 || selected ? (
           <select
@@ -111,6 +131,9 @@ export function FlowPanel() {
             {Math.round(kpis.fixLoopRate * 100)}% ({kpis.fix} of {kpis.total} tasks)
           </strong>
         </div>
+        <button className="flow-dock" onClick={() => setDocked(!docked)}>
+          {docked ? 'Expand workflow' : 'Dock workflow'}
+        </button>
         <div className="flow-switch" role="group" aria-label="Flow mode">
           <Button
             aria-pressed={flowMode === 'combined'}
@@ -130,40 +153,28 @@ export function FlowPanel() {
       </div>
       {label && <WorkflowSummary tasks={visible} workflow={label} now={now.getTime()} />}
       <div className="flow-body">
-        {flowMode === 'byDeveloper' ? (
-          <Lanes scope={label} />
-        ) : !graph ? (
-          <div className="flow-unavailable">
-            <span>
-              {workflows === 'unavailable'
-                ? UNAVAILABLE_MESSAGE
-                : truncated
-                  ? 'Map history unavailable until all versions can be checked.'
-                  : 'No separate map for this workflow version.'}
-            </span>{' '}
-            {stageCounts.size ? (
-              <>
-                <h3>Current tasks by state</h3>
-                {[...stageCounts]
-                  .sort((a, b) => b[1] - a[1])
-                  .map(([state, count]) => (
-                    <button
-                      type="button"
-                      key={state}
-                      onClick={() =>
-                        useStore.getState().setSelection({ kind: 'state', workflow: label!, state })
-                      }
-                    >
-                      {state} · {count}
-                    </button>
-                  ))}
-              </>
-            ) : (
-              <p>No loaded tasks match this scope.</p>
-            )}
-          </div>
+        {flowMode === 'byDeveloper' && <Lanes scope={label} />}
+        {showMap && <FlowGraph key={label} graph={graph} now={now} />}
+        {label ? (
+          <Disclosure
+            key={'stages-' + label}
+            workflow={label}
+            graph={graph ?? null}
+            tasks={visible}
+            now={now}
+            hidden={!!showMap || flowMode !== 'combined'}
+            unavailable={
+              graph
+                ? undefined
+                : workflows === 'unavailable'
+                  ? UNAVAILABLE_MESSAGE
+                  : truncated
+                    ? 'Map history unavailable until all versions can be checked.'
+                    : 'No separate map for this workflow version.'
+            }
+          />
         ) : (
-          <FlowGraph key={label} graph={graph} now={now} />
+          <p>No loaded tasks match this scope.</p>
         )}
       </div>
     </div>
