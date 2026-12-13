@@ -195,3 +195,28 @@ test('AC3 workflow mode retains keyboard focus across the dock breakpoint', asyn
   await expect(dock).toBeHidden();
   await expect(combined).toBeFocused();
 });
+
+test('AC3 Stages keeps Show remaining keyboard accessible after a live move', async ({
+  signedIn: page,
+  emit,
+}) => {
+  const panel = page.getByTestId('panel-flow');
+  await panel.getByLabel('Workflow detail').selectOption('Stages');
+  await panel.getByRole('button', { name: 'planned · 4' }).click();
+  const task = tasksFixture.find((t) => t.state === 'planned')!;
+  const preview = panel.getByRole('button', { name: new RegExp('^' + task.id) });
+  await preview.focus();
+  const item = sampleFeedItem({ repo: task.repo, task: task.id });
+  await emit({
+    ...item,
+    event: { ...item.event, kind: 'transition', data: { from: 'planned', to: 'implementing' } },
+  });
+  const more = panel.getByRole('button', { name: /Show remaining/ });
+  await expect(more).toBeVisible();
+  await expect(preview).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(more).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(panel.getByRole('button', { name: 'Show fewer tasks' })).toBeFocused();
+  await expect(panel.locator('[data-state="implementing"] button[data-task]')).toHaveCount(6);
+});

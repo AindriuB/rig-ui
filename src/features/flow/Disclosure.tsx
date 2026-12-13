@@ -455,7 +455,8 @@ export function Disclosure({
                     task: e.target.dataset.task,
                   });
               }}
-              onBlur={() => {
+              onBlur={(e) => {
+                if (e.currentTarget.contains(e.relatedTarget)) return;
                 setOffset(start);
                 setFocused(undefined);
               }}
@@ -463,10 +464,7 @@ export function Disclosure({
               {rows.slice(start, start + PAGE_SIZE).map((row) => {
                 const isOpen =
                   expanded.get(row.name) ??
-                  (current === 'Tasks' ||
-                    (focusedRow === row &&
-                      !!focused?.inTasks &&
-                      (level === 'Auto' || !!focused.task)));
+                  (current === 'Tasks' || (focusedRow === row && !!focused?.inTasks));
                 return (
                   <StageRow
                     key={row.name}
