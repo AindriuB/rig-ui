@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { at400Percent } from './support/zoom';
 import { pathToFileURL } from 'node:url';
-import { test, expect, tasksFixture } from './support/test';
+import { test, expect, sampleFeedItem, tasksFixture } from './support/test';
 import { kitLoopDeclaredWorkflow, routeWorkflows } from './support/kit-loop';
 
 test('search the entire busy workflow and return from the recorded Journey with the keyboard', async ({
@@ -145,4 +145,78 @@ test('sparse workflow keeps grouped and ungrouped states reachable at 400% zoom'
     await flow.getByRole('button', { name: 'Back to stages' }).click();
     await expect(flow.getByRole('button', { name: 'Connections for parked' })).toBeFocused();
   });
+});
+
+test('AC3 focus follows a live task into a different stage beyond its preview limit', async ({
+  signedIn: page,
+  emit,
+}) => {
+  const panel = page.getByTestId('panel-flow');
+  await panel.getByLabel('Workflow detail').selectOption('Tasks');
+  const task = tasksFixture.find((t) => t.state === 'planned')!;
+  const preview = panel.getByRole('button', { name: new RegExp('^' + task.id) });
+  await preview.focus();
+  const transition = async (from: string, to: string) => {
+    const item = sampleFeedItem({ repo: task.repo, task: task.id });
+    await emit({ ...item, event: { ...item.event, kind: 'transition', data: { from, to } } });
+  };
+  await transition('planned', 'reviewed');
+  await expect(panel.getByRole('button', { name: 'reviewed · 5' })).toBeVisible();
+  await expect(preview).toBeFocused();
+  await transition('reviewed', 'implementing');
+  await expect(panel.getByRole('button', { name: 'implementing · 6' })).toBeVisible();
+  await expect(preview).toBeFocused();
+  await preview.press('Enter');
+  const back = panel.getByRole('button', { name: 'Back to stages' });
+  await expect(back).toBeFocused();
+  await transition('implementing', 'planned');
+  await expect(panel.locator('.stage-pinned')).toContainText('planned');
+  await back.press('Enter');
+  await expect(preview).toBeFocused();
+  const search = panel.getByRole('searchbox');
+  await search.focus();
+  await transition('planned', 'reviewed');
+  await expect(panel.getByRole('button', { name: 'reviewed · 5' })).toBeVisible();
+  await expect(search).toBeFocused();
+});
+
+test('AC3 workflow mode retains keyboard focus across the dock breakpoint', async ({
+  signedIn: page,
+}) => {
+  const panel = page.getByTestId('panel-flow');
+  const combined = panel.getByRole('button', { name: 'Combined' });
+  await combined.focus();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const dock = panel.getByRole('button', { name: 'Dock workflow' });
+  await expect(dock).toBeVisible();
+  await expect(combined).toBeFocused();
+  await dock.focus();
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await expect(dock).toBeHidden();
+  await expect(combined).toBeFocused();
+});
+
+test('AC3 Stages keeps Show remaining keyboard accessible after a live move', async ({
+  signedIn: page,
+  emit,
+}) => {
+  const panel = page.getByTestId('panel-flow');
+  await panel.getByLabel('Workflow detail').selectOption('Stages');
+  await panel.getByRole('button', { name: 'planned · 4' }).click();
+  const task = tasksFixture.find((t) => t.state === 'planned')!;
+  const preview = panel.getByRole('button', { name: new RegExp('^' + task.id) });
+  await preview.focus();
+  const item = sampleFeedItem({ repo: task.repo, task: task.id });
+  await emit({
+    ...item,
+    event: { ...item.event, kind: 'transition', data: { from: 'planned', to: 'implementing' } },
+  });
+  const more = panel.getByRole('button', { name: /Show remaining/ });
+  await expect(more).toBeVisible();
+  await expect(preview).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(more).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(panel.getByRole('button', { name: 'Show fewer tasks' })).toBeFocused();
+  await expect(panel.locator('[data-state="implementing"] button[data-task]')).toHaveCount(6);
 });

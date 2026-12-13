@@ -131,7 +131,18 @@ export function FlowPanel() {
             {Math.round(kpis.fixLoopRate * 100)}% ({kpis.fix} of {kpis.total} tasks)
           </strong>
         </div>
-        <button className="flow-dock" onClick={() => setDocked(!docked)}>
+        <button
+          className="flow-dock"
+          onBlur={(e) => {
+            // The dock control disappears when the dashboard has room again.
+            if (!e.relatedTarget && !e.currentTarget.getClientRects().length) {
+              e.currentTarget.parentElement
+                ?.querySelector<HTMLElement>('.flow-switch [aria-pressed="true"]')
+                ?.focus();
+            }
+          }}
+          onClick={() => setDocked(!docked)}
+        >
           {docked ? 'Expand workflow' : 'Dock workflow'}
         </button>
         <div className="flow-switch" role="group" aria-label="Flow mode">

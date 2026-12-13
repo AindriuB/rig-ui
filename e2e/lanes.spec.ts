@@ -78,3 +78,37 @@ test('AC4 narrow By developer shows a scroll hint that clears at the right end',
   // fully inside; its right edge must sit flush with the right edge of the container.
   expect(last!.x + last!.width).toBeGreaterThanOrEqual(box!.x + box!.width - 1);
 });
+
+test('AC3 keyboard focus follows a task across live lane changes until the user moves away', async ({
+  signedIn: page,
+  emit,
+}) => {
+  const panel = page.getByTestId('panel-flow');
+  const toggle = panel.getByRole('button', { name: 'By developer' });
+  await toggle.click();
+  const task = tasksFixture.find((t) => t.state === 'planned' && owner(t) !== 'ada')!;
+  const chip = `lane-chip-${task.repo}/${task.id}`;
+  await panel.getByTestId(chip).focus();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(panel.getByTestId(chip)).toBeFocused();
+
+  const move = async (developer: string, from: string, to: string) => {
+    const item = sampleFeedItem({ repo: task.repo, task: task.id, developer });
+    await emit({
+      ...item,
+      event: { ...item.event, kind: 'transition', data: { from, to } },
+    });
+    const moved = panel.getByTestId(`lane-${developer}-${to}`).getByTestId(chip);
+    await expect(moved).toBeVisible();
+    return moved;
+  };
+  const advanced = await move(owner(task), 'planned', 'implementing');
+  await expect(advanced).toBeFocused();
+  await expect(advanced).toBeInViewport();
+
+  const reassigned = await move('ada', 'implementing', 'reviewed');
+  await expect(reassigned).toBeFocused();
+  await toggle.focus();
+  await move('ada', 'reviewed', 'verified');
+  await expect(toggle).toBeFocused();
+});

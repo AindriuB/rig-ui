@@ -305,3 +305,38 @@ it('keeps an inferred initial visit without attributing the exit actor and time 
   expect(visits[1]).toHaveTextContent('From planned · Dana');
   expect(visits[1]!.querySelector('time')).toHaveAttribute('datetime', task.updated);
 });
+
+it('retains a focused preview when arrivals push it past five, including Back from detail', async () => {
+  vi.spyOn(api, 'getTask').mockResolvedValue(task);
+  vi.spyOn(api, 'getTaskEvents').mockResolvedValue({ items: [], next: null });
+  render(<FlowPanel />);
+  fireEvent.change(screen.getByLabelText('Workflow detail'), { target: { value: 'Tasks' } });
+  const button = screen.getByRole('button', { name: /A selected task/ });
+  act(() => button.focus());
+  const arrivals = tasksFixture.filter((t) => t.state === 'implementing');
+  act(() => useStore.setState({ tasks: new Map([...arrivals, task].map((t) => [keyOf(t), t])) }));
+  expect(button).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Show remaining 1 tasks' })).toBeVisible();
+  fireEvent.click(button);
+  await screen.findByText('Assessment unavailable');
+  fireEvent.click(screen.getByRole('button', { name: 'Back to stages' }));
+  expect(button).toHaveFocus();
+});
+
+it('respects a collapsed destination and returns focus to search if the task stops matching', () => {
+  render(<FlowPanel />);
+  fireEvent.change(screen.getByLabelText('Workflow detail'), { target: { value: 'Tasks' } });
+  const destination = screen.getByRole('button', { name: 'planned · 0' });
+  fireEvent.click(destination);
+  const focusPreview = () =>
+    act(() => screen.getByRole('button', { name: /A selected task/ }).focus());
+  focusPreview();
+  act(() => useStore.setState({ tasks: new Map([[keyOf(task), { ...task, state: 'planned' }]]) }));
+  expect(destination).toHaveFocus();
+  expect(destination).toHaveAttribute('aria-expanded', 'false');
+  const search = screen.getByRole('searchbox');
+  fireEvent.change(search, { target: { value: 'planned' } });
+  focusPreview();
+  act(() => useStore.setState({ tasks: new Map([[keyOf(task), task]]) }));
+  expect(search).toHaveFocus();
+});
