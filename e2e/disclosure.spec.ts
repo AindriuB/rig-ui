@@ -154,7 +154,7 @@ test('AC3 focus follows a live task into a different stage beyond its preview li
   const panel = page.getByTestId('panel-flow');
   await panel.getByLabel('Workflow detail').selectOption('Tasks');
   const task = tasksFixture.find((t) => t.state === 'planned')!;
-  const preview = panel.getByRole('button', { name: new RegExp(task.id) });
+  const preview = panel.getByRole('button', { name: new RegExp('^' + task.id) });
   await preview.focus();
   const transition = async (from: string, to: string) => {
     const item = sampleFeedItem({ repo: task.repo, task: task.id });
@@ -166,10 +166,17 @@ test('AC3 focus follows a live task into a different stage beyond its preview li
   await transition('reviewed', 'implementing');
   await expect(panel.getByRole('button', { name: 'implementing · 6' })).toBeVisible();
   await expect(preview).toBeFocused();
+  await preview.press('Enter');
+  const back = panel.getByRole('button', { name: 'Back to stages' });
+  await expect(back).toBeFocused();
+  await transition('implementing', 'planned');
+  await expect(panel.locator('.stage-pinned')).toContainText('planned');
+  await back.press('Enter');
+  await expect(preview).toBeFocused();
   const search = panel.getByRole('searchbox');
   await search.focus();
-  await transition('implementing', 'planned');
-  await expect(panel.getByRole('button', { name: 'planned · 4' })).toBeVisible();
+  await transition('planned', 'reviewed');
+  await expect(panel.getByRole('button', { name: 'reviewed · 5' })).toBeVisible();
   await expect(search).toBeFocused();
 });
 

@@ -46,6 +46,12 @@ function Connections({ graph, state }: { graph: WorkflowGraph; state: string }) 
   );
 }
 
+function findPreview(viewport: HTMLElement | null, key?: string) {
+  if (!viewport || !key) return;
+  const buttons = viewport.querySelectorAll<HTMLButtonElement>('[data-task]');
+  return Array.from(buttons).find((button) => button.dataset.task === key);
+}
+
 function Preview({ task, now }: { task: TaskSummary; now: Date }) {
   const request = assessment(task);
   const checks = guidance(task, now.getTime());
@@ -260,8 +266,7 @@ export function Disclosure({
     if (focused && !hidden && !detail && document.activeElement === document.body) {
       // Moving between stages remounts the button. A collapsed destination
       // keeps its explicit setting, and a filtered-out match returns to search.
-      const buttons = viewport.current?.querySelectorAll<HTMLButtonElement>('[data-task]') ?? [];
-      const match = Array.from(buttons).find((button) => button.dataset.task === focused.task);
+      const match = findPreview(viewport.current, focused.task);
       const toggles = viewport.current?.querySelectorAll<HTMLButtonElement>('.stage-toggle');
       (match ?? toggles?.[index - start] ?? search.current)?.focus();
     }
@@ -307,7 +312,7 @@ export function Disclosure({
       if (viewport.current) viewport.current.scrollTop = scroll;
       origin.current = null;
       if (target.isConnected) target.focus({ preventScroll: true });
-      else search.current?.focus();
+      else (findPreview(viewport.current, target.dataset.task) ?? search.current)?.focus();
     }
   }, [owner, visible, hidden]);
 
