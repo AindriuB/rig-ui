@@ -1,0 +1,147 @@
+{
+  "source": "rig internal/workflow/templates/kit-loop.json (bundled), version 1",
+  "name": "kit-loop",
+  "version": 1,
+  "initial": "planned",
+  "basis": "declared",
+  "states": [
+    {
+      "name": "intake",
+      "final": false
+    },
+    {
+      "name": "planned",
+      "final": false
+    },
+    {
+      "name": "implementing",
+      "final": false
+    },
+    {
+      "name": "changes",
+      "final": false
+    },
+    {
+      "name": "reviewed",
+      "final": false
+    },
+    {
+      "name": "verified",
+      "final": false
+    },
+    {
+      "name": "pr_open",
+      "final": false
+    },
+    {
+      "name": "ci_green",
+      "final": false
+    },
+    {
+      "name": "ready",
+      "final": false
+    },
+    {
+      "name": "merged",
+      "final": true
+    },
+    {
+      "name": "stopped",
+      "final": false
+    },
+    {
+      "name": "resumed",
+      "final": false
+    }
+  ],
+  "edges": [
+    {
+      "from": "planned",
+      "to": "intake"
+    },
+    {
+      "from": "intake",
+      "to": "planned"
+    },
+    {
+      "from": "planned",
+      "to": "implementing"
+    },
+    {
+      "from": "changes",
+      "to": "implementing"
+    },
+    {
+      "from": "implementing",
+      "to": "reviewed"
+    },
+    {
+      "from": "implementing",
+      "to": "changes"
+    },
+    {
+      "from": "reviewed",
+      "to": "changes"
+    },
+    {
+      "from": "verified",
+      "to": "changes"
+    },
+    {
+      "from": "pr_open",
+      "to": "changes"
+    },
+    {
+      "from": "ci_green",
+      "to": "changes"
+    },
+    {
+      "from": "ready",
+      "to": "changes"
+    },
+    {
+      "from": "reviewed",
+      "to": "verified"
+    },
+    {
+      "from": "verified",
+      "to": "pr_open"
+    },
+    {
+      "from": "pr_open",
+      "to": "ci_green"
+    },
+    {
+      "from": "ci_green",
+      "to": "ready"
+    },
+    {
+      "from": "verified",
+      "to": "merged"
+    },
+    {
+      "from": "pr_open",
+      "to": "merged"
+    },
+    {
+      "from": "ci_green",
+      "to": "merged"
+    },
+    {
+      "from": "ready",
+      "to": "merged"
+    },
+    {
+      "from": "*",
+      "to": "stopped"
+    },
+    {
+      "from": "stopped",
+      "to": "resumed"
+    },
+    {
+      "from": "resumed",
+      "to": "implementing"
+    }
+  ]
+}

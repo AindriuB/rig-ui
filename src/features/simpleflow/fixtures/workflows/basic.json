@@ -1,0 +1,51 @@
+{
+  "source": "rig internal/workflow/presets/basic.json, version 1",
+  "name": "basic",
+  "version": 1,
+  "initial": "open",
+  "basis": "declared",
+  "states": [
+    {
+      "name": "open",
+      "final": false
+    },
+    {
+      "name": "active",
+      "final": false
+    },
+    {
+      "name": "done",
+      "final": true
+    },
+    {
+      "name": "dropped",
+      "final": true
+    },
+    {
+      "name": "stopped",
+      "final": false
+    }
+  ],
+  "edges": [
+    {
+      "from": "open",
+      "to": "active"
+    },
+    {
+      "from": "active",
+      "to": "done"
+    },
+    {
+      "from": "*",
+      "to": "stopped"
+    },
+    {
+      "from": "*",
+      "to": "dropped"
+    },
+    {
+      "from": "stopped",
+      "to": "$previous"
+    }
+  ]
+}
