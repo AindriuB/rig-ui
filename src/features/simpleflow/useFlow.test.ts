@@ -157,3 +157,40 @@ it('says HQ is too old on a 404, with its version when health answers', async ()
   const other = await start();
   expect(other.result.current).toMatchObject({ phase: 'too-old', hqVersion: undefined });
 });
+
+it('says which filters the page was read with until the new answer arrives', async () => {
+  const view = await start();
+  let release!: (v: FlowSnapshot) => void;
+  getFlow.mockImplementationOnce(() => new Promise((done) => (release = done)));
+  const next = { ...none, developers: ['ann'] };
+  view.rerender(next);
+  await wait(20_000);
+  expect(view.result.current.shown).toEqual(none);
+  release(snap());
+  await wait();
+  expect(view.result.current.shown).toEqual(next);
+});
+
+it('refetches at the earlier expiry of the filtered and unfiltered reads', async () => {
+  getFlow.mockImplementation(async (q) =>
+    snap(q?.state?.length ? {} : { nextExpiry: '2026-11-30T12:00:10.000Z' }),
+  );
+  await start({ ...none, states: ['x'] });
+  await wait(9_000);
+  expect(getFlow).toHaveBeenCalledTimes(2);
+  await wait(1_000);
+  expect(getFlow).toHaveBeenCalledTimes(4);
+});
+
+it('raises the epoch when the reader comes back to a hidden tab', async () => {
+  const view = await start();
+  const first = view.result.current.epoch;
+  hidden = true;
+  act(() => void document.dispatchEvent(new Event('visibilitychange')));
+  await wait();
+  expect(view.result.current.epoch).toBe(first);
+  hidden = false;
+  act(() => void document.dispatchEvent(new Event('visibilitychange')));
+  await wait();
+  expect(view.result.current.epoch).toBe(first + 1);
+});

@@ -65,3 +65,15 @@ it('has one h1, a link to the dashboard with the filters, and Show everything', 
   expect(read).toHaveBeenLastCalledWith(expect.objectContaining({ repo: [], developer: [] }));
   expect(screen.queryByRole('button', { name: 'Show everything' })).toBeNull();
 });
+
+it('marks the results as updating while they are for earlier filters', async () => {
+  window.history.replaceState(null, '', '/flow?dev=ada');
+  const read = getFlow();
+  render(<FlowPage />);
+  await screen.findByText(`Data from ${dataTime()}`);
+  expect(screen.queryByText('Updating…')).toBeNull();
+  read.mockImplementationOnce(() => new Promise(() => {}));
+  fireEvent.click(screen.getByRole('button', { name: 'Show everything' }));
+  expect(screen.getByText('Updating…')).toBeInTheDocument();
+  expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+});

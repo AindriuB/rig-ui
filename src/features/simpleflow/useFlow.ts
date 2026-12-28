@@ -10,6 +10,8 @@ export interface Flow {
   page: FlowSnapshot | undefined;
   /** `page.workflows` read without the state filter. */
   strips: FlowWorkflow[];
+  /** The filters `page` was read with; the chosen ones when there is no page. */
+  shown: PageFilters;
   phase: FlowPhase;
   /** The last refresh failed, so the numbers are old. */
   stale: boolean;
@@ -26,7 +28,7 @@ export interface SectionProps {
   setFilters: (next: PageFilters) => void;
 }
 
-type Data = Omit<Flow, 'refresh'>;
+type Data = Omit<Flow, 'refresh' | 'shown'> & { shown?: PageFilters };
 
 const empty: Data = {
   page: undefined,
@@ -49,7 +51,15 @@ async function read(filters: PageFilters) {
     api.getFlow(q),
     filters.states.length ? api.getFlow({ ...q, state: [] }) : undefined,
   ]);
-  return { page, strips: (unfiltered ?? page).workflows };
+  // How long after each answer its first assessment expires. Both times are HQ's,
+  // so a wrong browser clock does not matter.
+  const expiries = [page, unfiltered].flatMap((r) =>
+    r?.nextExpiry ? [Date.parse(r.nextExpiry) - Date.parse(r.asOf)] : [],
+  );
+  return {
+    data: { page, strips: (unfiltered ?? page).workflows, shown: filters },
+    expiresIn: Math.min(...expiries),
+  };
 }
 
 export function useFlow(filters: PageFilters): Flow {
@@ -73,12 +83,10 @@ export function useFlow(filters: PageFilters): Flow {
     // An answer for filters the reader has since left is dropped.
     const current = () => c.live && asked === c.key;
     try {
-      const next = await read(parseFilters(asked.split('?')[1] ?? ''));
+      const { data: next, expiresIn } = await read(parseFilters(asked.split('?')[1] ?? ''));
       if (current()) {
-        const { asOf, nextExpiry } = next.page;
-        // Both times are HQ's, so a wrong browser clock does not matter.
-        if (nextExpiry)
-          delay = Math.min(POLL_MS, Math.max(1000, Date.parse(nextExpiry) - Date.parse(asOf)));
+        // With no expiry this is Infinity, so the poll interval applies.
+        delay = Math.min(POLL_MS, Math.max(1000, expiresIn));
         c.shown = asked;
         setData((d) => ({
           ...d,
@@ -122,7 +130,10 @@ export function useFlow(filters: PageFilters): Flow {
     const c = now.current;
     c.live = true;
     const visible = () => {
-      if (!document.hidden) void load();
+      if (document.hidden) return;
+      // Coming back is a return to the page, so rows may re-sort.
+      c.reorder = true;
+      void load();
     };
     document.addEventListener('visibilitychange', visible);
     return () => {
@@ -152,5 +163,5 @@ export function useFlow(filters: PageFilters): Flow {
     [load],
   );
 
-  return { ...data, refresh };
+  return { ...data, shown: data.shown ?? filters, refresh };
 }

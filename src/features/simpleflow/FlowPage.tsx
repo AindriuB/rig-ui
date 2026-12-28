@@ -19,6 +19,7 @@ export function FlowPage() {
   const href = flowHref(filters);
   const retry = () => flow.refresh('reader');
   const time = page && new Date(page.asOf).toLocaleTimeString();
+  const updating = flowHref(flow.shown) !== href;
   const scope = [...new URLSearchParams(href.split('?')[1])];
   return (
     <main className="sf">
@@ -54,11 +55,12 @@ export function FlowPage() {
         {phase === 'failed' && <RetryNotice message="Couldn’t load Flow." onRetry={retry} />}
         {phase === 'too-old' && <NeedsNewerHq version={flow.hqVersion} />}
         {phase === 'loaded' && (
-          <>
+          <div aria-busy={updating}>
+            {updating && <p role="status">Updating…</p>}
             <Headline flow={flow} filters={filters} setFilters={setFilters} />
             <RingStrips flow={flow} filters={filters} setFilters={setFilters} />
             <Sections flow={flow} filters={filters} setFilters={setFilters} />
-          </>
+          </div>
         )}
       </div>
     </main>
