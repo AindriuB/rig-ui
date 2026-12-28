@@ -484,9 +484,64 @@ it('offers no more people when the only one beyond 6 is chosen', () => {
 
 it('moves focus to the People heading when clearing removes the pressed button', () => {
   const listedPeople = [person('ann', { open: 0, waitingFor: 1 }), person('bo')];
-  show({ people: listedPeople }, { search: '?dev=ann' });
-  const ann = people().getByRole('button', { name: /ann/ });
-  ann.focus();
-  click(ann);
+  const page = show({ people: listedPeople }, { search: '?dev=ann' });
+  people().getByRole('button', { name: /ann/ }).focus();
+  page.rerender(view({ people: listedPeople }));
   expect(screen.getByRole('heading', { name: 'People' })).toHaveFocus();
+});
+
+const seven = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((s) => person(s));
+const zed = person('zed', { open: 1 });
+const zedButton = () => people().getByRole('button', { name: /zed/ });
+/** zed is chosen and alone; clearing keeps the row until the new page re-sorts it out of view. */
+const onlyZed = () => show({ people: [zed] }, { search: '?dev=zed' });
+const everyone = () => view({ people: [...seven, zed] }, { epoch: 1 });
+
+it('keeps focus on the pressed button of someone with open tasks when clearing', () => {
+  const page = onlyZed();
+  zedButton().focus();
+  click(zedButton());
+  page.rerender(view({ people: [zed] }));
+  expect(zedButton()).toHaveFocus();
+});
+
+it('moves focus to the People heading when a new page hides the focused row', () => {
+  const page = onlyZed();
+  zedButton().focus();
+  page.rerender(everyone());
+  expect(people().queryByRole('button', { name: /zed/ })).toBeNull();
+  expect(screen.getByRole('heading', { name: 'People' })).toHaveFocus();
+});
+
+it.each([
+  ['moved to another section', () => needs().getByRole('link', { name: 'a' }).focus()],
+  ['left for the page itself', () => zedButton().blur()],
+])('leaves focus alone when the reader has %s', (_, leave) => {
+  const page = show({ people: [zed], yours: five }, { search: '?dev=zed' });
+  zedButton().focus();
+  leave();
+  const at = document.activeElement;
+  page.rerender(view({ people: [...seven, zed], yours: five }, { epoch: 1 }));
+  expect(document.activeElement).toBe(at);
+});
+
+it('presses nobody when two people are chosen', () => {
+  show({ people: [person('ann'), person('bo')] }, { search: '?dev=ann&dev=bo' });
+  for (const name of [/ann$/, /bo$/]) {
+    expect(people().getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
+  }
+});
+
+it('draws no bar for a chosen person with no open tasks', () => {
+  show({ people: [] }, { search: '?dev=ann' });
+  people().getByRole('button', { name: /ann/ });
+  expect(people().queryByRole('img')).toBeNull();
+});
+
+it('lists no rows of the old filters while the read for new ones is in flight', async () => {
+  const { read, page } = await open('a');
+  read.mockReturnValue(new Promise(() => {}));
+  page.rerender(view(merge(), { search: '?repo=rig' }));
+  stuck().getByRole('status');
+  expect(listed()).toEqual([]);
 });

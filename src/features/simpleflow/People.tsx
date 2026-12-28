@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { FlowPerson, FlowSnapshot } from '../../api/types';
 import { Avatar } from '../../ui';
 import { PEOPLE_SHOWN } from './constants';
@@ -57,14 +57,19 @@ export function People({
   // The first row that "Show n more" reveals; a chosen one is already in view.
   const firstHidden = held.findIndex((p, i) => i >= PEOPLE_SHOWN && !chosen(p.subject));
   const heading = useRef<HTMLHeadingElement>(null);
-  const choose = ({ subject, open }: FlowPerson) => {
-    // Clearing someone with nothing open removes their button.
-    if (chosen(subject) && !open) heading.current?.focus();
+  // What has focus inside the section; a blur means the reader moved, removal sends none.
+  const focused = useRef<Element | null>(null);
+  // After useMore's effect, so "Show n more" has already moved focus to its row.
+  useEffect(() => {
+    if (focused.current?.isConnected !== false) return;
+    focused.current = null;
+    heading.current?.focus();
+  });
+  const choose = (subject: string) =>
     setFilters({ ...filters, developers: chosen(subject) ? [] : [subject] });
-  };
   if (!held.length) return null;
   return (
-    <section>
+    <section onFocus={(e) => (focused.current = e.target)} onBlur={() => (focused.current = null)}>
       <h2 ref={heading} tabIndex={-1}>
         People
       </h2>
@@ -89,7 +94,7 @@ export function People({
                   ref={mark}
                   data-subject={person.subject}
                   aria-pressed={chosen(person.subject)}
-                  onClick={() => choose(person)}
+                  onClick={() => choose(person.subject)}
                 >
                   <Avatar subject={person.subject} /> {person.subject}
                 </button>
