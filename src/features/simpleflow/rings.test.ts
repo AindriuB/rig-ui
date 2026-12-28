@@ -128,6 +128,13 @@ describe('main path', () => {
     expect(labels(result)).toEqual(['open', 'active', 'Finished']);
   });
 
+  it.each([
+    ['a wildcard edge enters the first name', '*>a a>z m>z'],
+    ['the first name has no edge out', 'm>z'],
+  ])('starts at m when initial is null and %s', (_case, edges) => {
+    expect(mainPath(workflow('a m z!', edges, { initial: null }))).toEqual(['m', 'z']);
+  });
+
   it('does not count a self edge as entering the start state', () => {
     const loop = workflow('a b m', 'm>m m>a a>b b>a', { initial: null });
     expect(mainPath(loop)).toEqual(['m', 'a', 'b']);
@@ -207,7 +214,13 @@ describe('ring rules', () => {
     const result = deriveRings(
       workflow('a b c f!', 'a>b b>c c>f', { groups: [{ name: 'a', states: ['b', 'c'] }] }),
     );
+    expect(result.rings.map((r) => r.states)).toEqual([['a'], ['b', 'c'], ['f']]);
     expect(new Set(result.rings.map((r) => r.key)).size).toBe(result.rings.length);
+  });
+
+  it('gives an empty definition no rings and nothing off path', () => {
+    const empty = { ...workflow('a', ''), initial: null, states: [] };
+    expect(deriveRings(empty)).toMatchObject({ rings: [], offPath: [] });
   });
 });
 
