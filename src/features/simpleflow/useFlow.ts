@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../../api/client';
 import type { FlowSnapshot, FlowWorkflow } from '../../api/types';
 import { POLL_MS } from './constants';
-import { flowHref, parseFilters, type PageFilters } from './url';
+import { filterQuery, flowHref, parseFilters, type PageFilters } from './url';
 
 export type FlowPhase = 'loading' | 'loaded' | 'failed' | 'too-old';
 
@@ -40,13 +40,7 @@ const empty: Data = {
 };
 
 async function read(filters: PageFilters) {
-  const q = {
-    team: filters.team,
-    repo: filters.repos,
-    developer: filters.developers,
-    state: filters.states,
-    workflow: filters.workflow,
-  };
+  const q = filterQuery(filters);
   const [page, unfiltered] = await Promise.all([
     api.getFlow(q),
     filters.states.length ? api.getFlow({ ...q, state: [] }) : undefined,

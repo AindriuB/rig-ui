@@ -15,7 +15,14 @@ import { TASKS_PER_PAGE } from './constants';
 import { NeedsNewerHq, RetryNotice } from './PageStates';
 import { TaskFilterBar } from './TaskFilterBar';
 import { TaskRow } from './TaskRow';
-import { flowHref, parseTaskFilters, tasksHref, useUrlFilters, type TaskFilters } from './url';
+import {
+  filterQuery,
+  flowHref,
+  parseTaskFilters,
+  tasksHref,
+  useUrlFilters,
+  type TaskFilters,
+} from './url';
 import './simpleflow.css';
 import './tasks.css';
 
@@ -51,11 +58,7 @@ const blank: List = {
 
 async function readPage(filters: TaskFilters, cursor?: string) {
   const page = await api.getTasks({
-    team: filters.team,
-    repo: filters.repos,
-    developer: filters.developers,
-    state: filters.states,
-    workflow: filters.workflow,
+    ...filterQuery(filters),
     status: filters.statuses,
     reason: filters.reasons,
     waiting_on: filters.waitingOn,
@@ -77,18 +80,10 @@ function useChoices(filters: TaskFilters, reads: number): FlowSnapshot | undefin
   useEffect(() => {
     let live = true;
     const f = parseTaskFilters(key.split('?')[1] ?? '');
-    api
-      .getFlow({
-        team: f.team,
-        repo: f.repos,
-        developer: f.developers,
-        state: f.states,
-        workflow: f.workflow,
-      })
-      .then(
-        (page) => live && setChoices(page),
-        () => {},
-      );
+    api.getFlow(filterQuery(f)).then(
+      (page) => live && setChoices(page),
+      () => {},
+    );
     return () => {
       live = false;
     };

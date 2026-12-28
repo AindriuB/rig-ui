@@ -6,7 +6,7 @@ import { POLL_MS, TASKS_PER_REASON } from './constants';
 import { tasks } from './Headline';
 import { useHeldOrder } from './heldOrder';
 import { RetryNotice } from './PageStates';
-import { parseTaskFilters, taskHref, tasksHref, type PageFilters } from './url';
+import { filterQuery, parseTaskFilters, taskHref, tasksHref, type PageFilters } from './url';
 import { useSectionFocus } from './useSectionFocus';
 
 export function reasonWords({ kind, text }: TaskReason) {
@@ -51,11 +51,7 @@ function ReasonTasks({
     reads.current.href = href;
     api
       .getTasks({
-        team: f.team,
-        repo: f.repos,
-        developer: f.developers,
-        state: f.states,
-        workflow: f.workflow,
+        ...filterQuery(f),
         status: f.statuses,
         reason: f.reasons,
         with_status: true,

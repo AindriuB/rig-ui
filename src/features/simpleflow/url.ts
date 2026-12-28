@@ -14,6 +14,17 @@ export interface TaskFilters extends PageFilters {
   waitingOn: string[];
 }
 
+/** The filters under HQ's query names. The request URL follows this key order. */
+export function filterQuery(filters: PageFilters) {
+  return {
+    team: filters.team,
+    repo: filters.repos,
+    developer: filters.developers,
+    state: filters.states,
+    workflow: filters.workflow,
+  };
+}
+
 // An empty value is no filter, as on the dashboard.
 const values = (params: URLSearchParams, name: string) => params.getAll(name).filter(Boolean);
 
