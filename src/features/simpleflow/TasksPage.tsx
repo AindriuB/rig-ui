@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type RefObject,
+} from 'react';
 import { api, ApiError } from '../../api/client';
 import { taskKey, type FlowSnapshot, type TaskSummary } from '../../api/types';
 import { useTheme } from '../../theme';
@@ -114,7 +122,9 @@ export function TasksPage() {
   const [expired, setExpired] = useState(0);
   // Only the latest request may write its answer.
   const request = useRef(0);
-  const focusRow = useRef<number | null>(null);
+  // The row to focus on the next answer, unless the reader has moved from `from` by then.
+  const focusRow = useRef<{ row: number; from: RefObject<HTMLElement | null> } | null>(null);
+  const reloadButton = useRef<HTMLButtonElement>(null);
   const results = useRef<HTMLUListElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
 
@@ -162,16 +172,36 @@ export function TasksPage() {
 
   useEffect(() => {
     if (!view.stamp) return;
-    const timer = setTimeout(() => setExpired(view.stamp), ASSESSMENT_MS);
-    return () => clearTimeout(timer);
-  }, [view.stamp]);
+    const expire = () => setExpired(view.stamp);
+    const timer = setTimeout(expire, ASSESSMENT_MS);
+    // Timers stop while the machine sleeps, so also check the clock on return.
+    const visible = () => {
+      if (!document.hidden && Date.now() - view.readAt >= ASSESSMENT_MS) expire();
+    };
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', visible);
+    };
+  }, [view.stamp, view.readAt]);
 
   useLayoutEffect(() => {
-    if (focusRow.current === null || !view.rows.length) return;
-    const links = results.current!.querySelectorAll('a');
-    links[Math.min(focusRow.current, links.length - 1)]?.focus();
+    const wanted = focusRow.current;
+    if (!wanted || !view.rows.length) return;
     focusRow.current = null;
+    const on = document.activeElement;
+    if (on !== document.body && on !== wanted.from.current) return;
+    const links = results.current!.querySelectorAll('a');
+    links[Math.min(wanted.row, links.length - 1)]?.focus();
   }, [view.rows]);
+
+  // Load more and Reload from the start replace each other. Before useKeepFocus, which would
+  // otherwise take the focus to the heading.
+  useLayoutEffect(() => {
+    if (document.activeElement !== document.body) return;
+    if (view.more === 'expired') reloadButton.current!.focus();
+    else if (view.refreshing && focusRow.current?.from === moreButton) moreButton.current?.focus();
+  }, [view.more, view.refreshing]);
   const { heading, ...focusTracking } = useKeepFocus();
 
   async function loadMore() {
@@ -184,7 +214,7 @@ export function TasksPage() {
       if (token !== request.current) return;
       const seen = new Set(view.rows.map((t) => taskKey(t.repo, t.id)));
       const added = page.items.filter((t) => !seen.has(taskKey(t.repo, t.id)));
-      focusRow.current = first;
+      focusRow.current = { row: first, from: moreButton };
       setList((l) => ({ ...l, rows: [...l.rows, ...added], next: page.next, more: 'idle' }));
     } catch (error) {
       if (token !== request.current) return;
@@ -195,8 +225,9 @@ export function TasksPage() {
     }
   }
 
-  const reload = () => {
-    focusRow.current = 0;
+  // `from` is where the focus is handed when the control that was used goes away.
+  const reload = (from: RefObject<HTMLElement | null> = heading) => {
+    focusRow.current = { row: 0, from };
     setList((l) =>
       l.key === key && l.phase === 'loaded'
         ? { ...l, refreshing: true, stale: false, more: 'idle' }
@@ -220,7 +251,7 @@ export function TasksPage() {
         </h1>
         <TaskFilterBar filters={filters} setFilters={setFilters} choices={choices} />
         {phase === 'loading' && <p role="status">Loading…</p>}
-        {phase === 'failed' && <RetryNotice message="Couldn’t load tasks." onRetry={reload} />}
+        {phase === 'failed' && <RetryNotice message="Couldn’t load tasks." onRetry={() => reload()} />}
         {phase === 'too-old' && <NeedsNewerHq version={view.hqVersion} />}
         {phase === 'loaded' && (
           <div aria-busy={view.refreshing}>
@@ -237,13 +268,13 @@ export function TasksPage() {
             {view.stale && (
               <RetryNotice
                 message={`Couldn’t refresh. This list is old, from ${time}.`}
-                onRetry={reload}
+                onRetry={() => reload()}
               />
             )}
             {expired === view.stamp && (
               <p className="sf-notice" role="status">
                 Statuses may have changed since this list was read.{' '}
-                <button type="button" onClick={reload}>
+                <button type="button" onClick={() => reload()}>
                   Refresh
                 </button>
               </p>
@@ -288,7 +319,7 @@ export function TasksPage() {
             {view.more === 'expired' ? (
               <p className="sf-notice" role="alert">
                 The list can’t be continued.{' '}
-                <button type="button" onClick={reload}>
+                <button ref={reloadButton} type="button" onClick={() => reload(moreButton)}>
                   Reload from the start
                 </button>
               </p>
