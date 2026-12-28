@@ -21,8 +21,9 @@ const pageOf = (ns: number[], next: string | null = null): TaskPage => ({
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => (resolve = r));
-  return { promise, resolve };
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((r, e) => ([resolve, reject] = [r, e]));
+  return { promise, resolve, reject };
 }
 
 const at = (search = '') => window.history.replaceState(null, '', `/tasks?view=list${search}`);
@@ -30,6 +31,13 @@ const flush = () => act(async () => {});
 const titles = () => screen.queryAllByRole('link', { name: /^Task / }).map((a) => a.textContent);
 const box = (name: string) => screen.getByRole('checkbox', { name });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+/** As a keyboard user does: the control holds the focus when it is used. */
+const use = (control: HTMLElement) => {
+  act(() => control.focus());
+  fireEvent.click(control);
+};
+const useButton = (name: string) => use(screen.getByRole('button', { name }));
+const heading = () => screen.getByRole('heading', { name: 'Tasks' });
 
 let getTasks: MockInstance<typeof api.getTasks>;
 let getFlow: MockInstance<typeof api.getFlow>;
@@ -283,4 +291,218 @@ it('links each row to its task, and reads Finished when there is no status', asy
     '/overview?queue=all&task=rig-hq%2Ft-1',
   );
   expect(within(row).getByText('Finished')).toBeInTheDocument();
+});
+
+it('keeps focus on the page when an extra filter checkbox or Clear filters goes away', async () => {
+  at('&waiting_on=zed');
+  getTasks.mockResolvedValue(pageOf([]));
+  await show();
+  use(box('zed'));
+  await flush();
+  expect(screen.queryByRole('checkbox', { name: 'zed' })).toBeNull();
+  expect(heading()).toHaveFocus();
+  fireEvent.click(box('Stuck'));
+  await flush();
+  useButton('Clear filters');
+  await flush();
+  expect(heading()).toHaveFocus();
+});
+
+it('focuses the heading when a Refresh answers with an empty list', async () => {
+  vi.useFakeTimers();
+  await show();
+  await act(() => vi.advanceTimersByTimeAsync(90_000));
+  getTasks.mockResolvedValue(pageOf([]));
+  useButton('Refresh');
+  await flush();
+  expect(heading()).toHaveFocus();
+});
+
+it('keeps focus on the page while a Retry is read', async () => {
+  getTasks.mockRejectedValueOnce(down).mockReturnValue(deferred<TaskPage>().promise);
+  await show();
+  useButton('Retry');
+  expect(heading()).toHaveFocus();
+});
+
+it.each(['Retry', 'Refresh'])('reads the filter choices again on %s', async (control) => {
+  vi.useFakeTimers();
+  getFlow.mockRejectedValueOnce(down);
+  if (control === 'Retry') getTasks.mockRejectedValueOnce(down);
+  await show();
+  await act(() => vi.advanceTimersByTimeAsync(90_000));
+  press(control);
+  await flush();
+  expect(getFlow).toHaveBeenCalledTimes(2);
+  expect(box('ada')).toBeInTheDocument();
+});
+
+it('reads the choices by the page filters only, keeping the last ones until they arrive', async () => {
+  at('&repo=rig');
+  await show();
+  expect(screen.queryByRole('checkbox', { name: 'cyd' })).toBeNull();
+  fireEvent.click(box('Stuck'));
+  await flush();
+  expect(getFlow).toHaveBeenCalledTimes(1);
+  const next = deferred<typeof flowFixture>();
+  getFlow.mockReturnValue(next.promise);
+  press('Remove filter repo · rig');
+  await flush();
+  expect(getFlow).toHaveBeenCalledTimes(2);
+  expect(box('ada')).toBeInTheDocument();
+  await act(async () => next.resolve({ ...flowFixture, people: [] }));
+  expect(screen.queryByRole('checkbox', { name: 'ada' })).toBeNull();
+});
+
+it('ignores late choices for older page filters', async () => {
+  at('&repo=rig');
+  const older = deferred<typeof flowFixture>();
+  getFlow.mockReturnValueOnce(older.promise).mockResolvedValue({ ...flowFixture, people: [] });
+  await show();
+  press('Remove filter repo · rig');
+  await flush();
+  await act(async () => older.resolve(flowFixture));
+  expect(screen.queryByRole('checkbox', { name: 'ada' })).toBeNull();
+});
+
+it('shows a row in full, and when the list was read', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-11-30T12:00:00.000Z'));
+  const row = task(1, {
+    repo: 'rig-hq',
+    state: 'reviewed',
+    workflow: { name: 'release', version: 1 },
+    status: 'stuck',
+    reasons: [flowFixture.reasons[0]!],
+    updated: '2026-11-30T09:00:00.000Z',
+  });
+  getTasks.mockResolvedValue({ items: [row], next: null });
+  await show();
+  const shown = within(screen.getByRole('listitem'));
+  for (const text of [
+    'rig-hq · t-1',
+    'release',
+    'reviewed',
+    'Stuck',
+    'Needs someone to merge',
+    /^Updated 3.*ago$/,
+  ])
+    expect(shown.getByText(text)).toBeInTheDocument();
+  expect(screen.getByText(`Read at ${new Date().toLocaleTimeString()}`)).toBeInTheDocument();
+});
+
+it('shows a removable chip for each page filter', async () => {
+  at('&team=core&repo=rig&dev=ada&state=reviewed&workflow=default');
+  await show();
+  for (const chip of [
+    'team · core',
+    'repo · rig',
+    'developer · ada',
+    'state · reviewed',
+    'workflow · default',
+  ])
+    expect(screen.getByRole('button', { name: `Remove filter ${chip}` })).toBeInTheDocument();
+});
+
+it('ignores a late failure for an earlier filter choice', async () => {
+  const first = deferred<TaskPage>();
+  getTasks.mockReturnValueOnce(first.promise).mockResolvedValue(pageOf([2]));
+  await show();
+  fireEvent.click(box('Stuck'));
+  await flush();
+  await act(async () => first.reject(down));
+  expect(titles()).toEqual(['Task 2']);
+});
+
+it('ignores a late Load more failure after a filter change', async () => {
+  const more = deferred<TaskPage>();
+  getTasks
+    .mockResolvedValueOnce(pageOf([1], 'c1'))
+    .mockReturnValueOnce(more.promise)
+    .mockResolvedValue(pageOf([2], 'c2'));
+  await show();
+  press('Load more');
+  fireEvent.click(box('Stuck'));
+  await flush();
+  await act(async () => more.reject(new ApiError(400, 'INVALID_CURSOR', '')));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Load more' })).toBeInTheDocument();
+});
+
+it('ignores a late too-old verdict for an earlier filter choice', async () => {
+  const health = deferred<{ version: string }>();
+  getTasks
+    .mockRejectedValueOnce(new ApiError(400, 'UNKNOWN_PARAMETER', ''))
+    .mockResolvedValue(pageOf([2]));
+  vi.spyOn(api, 'getHqHealth').mockReturnValue(health.promise);
+  await show();
+  fireEvent.click(box('Stuck'));
+  await flush();
+  await act(async () => health.resolve({ version: '0.9.3' }));
+  expect(titles()).toEqual(['Task 2']);
+});
+
+it('keeps the rows when Load more fails, and retries it', async () => {
+  getTasks
+    .mockResolvedValueOnce(pageOf([1], 'c1'))
+    .mockRejectedValueOnce(down)
+    .mockResolvedValue(pageOf([2]));
+  await show();
+  press('Load more');
+  await flush();
+  expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t load more');
+  expect(titles()).toEqual(['Task 1']);
+  press('Retry');
+  await flush();
+  expect(titles()).toEqual(['Task 1', 'Task 2']);
+});
+
+it('asks for a newer rig-hq when Load more meets an unknown parameter', async () => {
+  getTasks
+    .mockResolvedValueOnce(pageOf([1], 'c1'))
+    .mockRejectedValue(new ApiError(400, 'UNKNOWN_PARAMETER', ''));
+  vi.spyOn(api, 'getHqHealth').mockResolvedValue({ version: '0.9.3' });
+  await show();
+  press('Load more');
+  await flush();
+  expect(screen.getByRole('alert')).toHaveTextContent('needs rig-hq');
+});
+
+it('does not repeat a task that the next page sends again', async () => {
+  getTasks.mockResolvedValueOnce(pageOf([1, 2], 'c1')).mockResolvedValue(pageOf([2, 3]));
+  await show();
+  press('Load more');
+  await flush();
+  expect(titles()).toEqual(['Task 1', 'Task 2', 'Task 3']);
+});
+
+it('reads one next page however often Load more is pressed', async () => {
+  getTasks.mockResolvedValueOnce(pageOf([1], 'c1')).mockReturnValue(deferred<TaskPage>().promise);
+  await show();
+  press('Load more');
+  press('Load more');
+  expect(getTasks).toHaveBeenCalledTimes(2);
+});
+
+it('does not load more while a Refresh is being read', async () => {
+  vi.useFakeTimers();
+  getTasks.mockResolvedValueOnce(pageOf([1], 'c1')).mockReturnValue(deferred<TaskPage>().promise);
+  await show();
+  await act(() => vi.advanceTimersByTimeAsync(90_000));
+  press('Refresh');
+  press('Load more');
+  expect(getTasks).toHaveBeenCalledTimes(2);
+});
+
+it('focuses the first row after a reload from the start', async () => {
+  getTasks
+    .mockResolvedValueOnce(pageOf([1], 'c1'))
+    .mockRejectedValueOnce(new ApiError(400, 'INVALID_CURSOR', ''))
+    .mockResolvedValue(pageOf([3, 4]));
+  await show();
+  press('Load more');
+  await flush();
+  useButton('Reload from the start');
+  await flush();
+  expect(screen.getByRole('link', { name: 'Task 3' })).toHaveFocus();
 });

@@ -47,3 +47,11 @@
   gap: 4px 16px;
   color: var(--muted);
 }
+/* Touch height on a phone; buttons, nav links and filter labels already have it. */
+@media (max-width: 600px) {
+  .sf-title {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

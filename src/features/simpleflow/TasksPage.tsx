@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent } from 'react';
 import { api, ApiError } from '../../api/client';
 import { taskKey, type FlowSnapshot, type TaskSummary } from '../../api/types';
 import { useTheme } from '../../theme';
@@ -61,10 +61,11 @@ async function readPage(filters: TaskFilters, cursor?: string) {
   return page;
 }
 
-/** The reason and person choices. Without them the list still works. */
-function useChoices(filters: TaskFilters): FlowSnapshot | undefined {
+/** The reason and person choices, read again when `reads` changes. */
+function useChoices(filters: TaskFilters, reads: number): FlowSnapshot | undefined {
   const key = flowHref(filters);
-  const [choices, setChoices] = useState<{ key: string; page: FlowSnapshot }>();
+  // The last choices stay until newer ones arrive.
+  const [choices, setChoices] = useState<FlowSnapshot>();
   useEffect(() => {
     let live = true;
     const f = parseTaskFilters(key.split('?')[1] ?? '');
@@ -77,21 +78,37 @@ function useChoices(filters: TaskFilters): FlowSnapshot | undefined {
         workflow: f.workflow,
       })
       .then(
-        (page) => live && setChoices({ key, page }),
+        (page) => live && setChoices(page),
         () => {},
       );
     return () => {
       live = false;
     };
-  }, [key]);
-  return choices?.key === key ? choices.page : undefined;
+  }, [key, reads]);
+  return choices;
+}
+
+/** A control that removes itself would leave the focus on the body. */
+function useKeepFocus() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focused = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    if (focused.current?.isConnected === false && document.activeElement === document.body)
+      heading.current!.focus();
+  });
+  return {
+    heading,
+    onFocus: (e: FocusEvent) => void (focused.current = e.target),
+    onBlur: () => void (focused.current = null),
+  };
 }
 
 export function TasksPage() {
   useTheme();
   const [filters, setFilters] = useUrlFilters(parseTaskFilters, tasksHref);
   const key = tasksHref(filters);
-  const choices = useChoices(filters);
+  const [reads, setReads] = useState(0);
+  const choices = useChoices(filters, reads);
   const [list, setList] = useState(blank);
   const view = list.key === key ? list : blank;
   const [expired, setExpired] = useState(0);
@@ -154,6 +171,7 @@ export function TasksPage() {
     links[Math.min(focusRow.current, links.length - 1)]?.focus();
     focusRow.current = null;
   }, [view.rows]);
+  const { heading, ...focusTracking } = useKeepFocus();
 
   async function loadMore() {
     if (view.more === 'busy' || view.refreshing || !view.next) return;
@@ -183,19 +201,22 @@ export function TasksPage() {
         ? { ...l, refreshing: true, stale: false, more: 'idle' }
         : blank,
     );
+    setReads((n) => n + 1);
     void read(key);
   };
   const { phase, rows, next } = view;
   const filtered = key !== tasksHref();
   const time = view.readAt && new Date(view.readAt).toLocaleTimeString();
   return (
-    <main className="sf">
+    <main className="sf" {...focusTracking}>
       <div className="sf-wrap">
         <nav className="sf-nav">
           <Mark />
           <a href={flowHref(filters)}>Flow</a>
         </nav>
-        <h1>Tasks</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          Tasks
+        </h1>
         <TaskFilterBar filters={filters} setFilters={setFilters} choices={choices} />
         {phase === 'loading' && <p role="status">Loading…</p>}
         {phase === 'failed' && <RetryNotice message="Couldn’t load tasks." onRetry={reload} />}
