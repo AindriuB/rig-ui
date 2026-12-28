@@ -120,9 +120,13 @@ export function inScope(
 ) {
   if (filters.repos.length && !filters.repos.includes(item.repo)) return false;
   if (filters.developers.length && !filters.developers.includes(item.developer)) return false;
-  // HQ leaves tasks with no workflow out of a workflow filter's numbers.
-  if (filters.workflow && (!item.workflow || workflowLabel(item.workflow) !== filters.workflow))
-    return false;
+  if (filters.workflow) {
+    // HQ counts tasks without a workflow name in the unnamed strip, labelled " v<version>".
+    const inside = item.workflow
+      ? workflowLabel(item.workflow) === filters.workflow
+      : /^ v\d+$/.test(filters.workflow);
+    if (!inside) return false;
+  }
   return !filters.team || !!teamRepos?.includes(item.repo);
 }
 

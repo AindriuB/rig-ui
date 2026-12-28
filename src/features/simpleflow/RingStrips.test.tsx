@@ -193,6 +193,21 @@ describe('rings', () => {
     expect(parseFilters(window.location.search).states).toEqual(['changes']);
   });
 
+  it('keeps the other page filters when a ring is chosen and chosen again', () => {
+    window.history.replaceState(null, '', '/flow?team=core&repo=rig&dev=ada');
+    vi.spyOn(api, 'getTeams').mockResolvedValue(core('rig'));
+    render(<Page flow={flowOf([workflow(7)])} />);
+    const ring = () => screen.getByRole('button', { name: 'Finished, 0, last 7 days' });
+    const others = { team: 'core', repos: ['rig'], developers: ['ada'] };
+    fireEvent.click(ring());
+    expect(parseFilters(window.location.search)).toMatchObject({
+      ...others,
+      workflow: 'kit-loop v7',
+    });
+    fireEvent.click(ring());
+    expect(parseFilters(window.location.search)).toEqual({ ...others, states: [] });
+  });
+
   it('presses a chosen ring in its own strip only', () => {
     render(<Page flow={flowOf(two())} />);
     const finished = (name: string) =>
@@ -225,13 +240,29 @@ describe('rings', () => {
   });
 
   it('turns vertical below 72px a ring, with the same order and text', () => {
-    render(<Page flow={flowOf([workflow(7, { reviewed: { stuck: 2 } })])} />);
+    render(<Page flow={flowOf([workflow(7, { reviewed: { stuck: 2, onTrack: 1 } })])} />);
     const list = () => within(strip('kit-loop v7')).getByRole('list');
+    const drawn = () => {
+      const ring = within(list()).getByRole('button', { name: 'reviewed, 3, 2 stuck' });
+      for (const text of ['reviewed', '3', '2 stuck'])
+        expect(within(ring).getByText(text)).toBeInTheDocument();
+      expect(
+        [...ring.querySelectorAll('[data-segment]')].map((s) => [
+          s.getAttribute('data-segment'),
+          s.getAttribute('data-count'),
+        ]),
+      ).toEqual([
+        ['stuck', '2'],
+        ['on_track', '1'],
+      ]);
+    };
     widths(8 * 72);
     expect(list().closest('[data-layout]')).toHaveAttribute('data-layout', 'row');
+    drawn();
     const wide = list().textContent;
     widths(8 * 72 - 1);
     expect(list().closest('[data-layout]')).toHaveAttribute('data-layout', 'column');
+    drawn();
     expect(list().textContent).toBe(wide);
   });
 });
@@ -320,6 +351,18 @@ describe('motion', () => {
     expect(dots()).toHaveLength(1);
   });
 
+  it.each([
+    ['null', null],
+    ['missing', undefined],
+  ])('draws and describes a move with a %s workflow under the No workflow filter', (_, member) => {
+    const unnamed = workflow(0, {}, { name: '' });
+    show(flowOf([unnamed], { shown: shown({ workflow: ' v0' }) }));
+    batch(move('implementing', 'reviewed', { workflow: member }));
+    expect(dots()).toHaveLength(1);
+    expect(marks('pulse')).toHaveLength(2);
+    expect(screen.getByText(/1 change: 1 to reviewed/)).toBeInTheDocument();
+  });
+
   it.each<[string, Partial<PageFilters>, Partial<FeedItem>?]>([
     ['repository', { repos: ['other'] }],
     ['developer', { developers: ['ben'] }],
@@ -372,12 +415,17 @@ describe('motion', () => {
     expect(quiet()).toBeInTheDocument();
   });
 
-  it('times a pulse from the last move inside the filters', () => {
+  it.each<[string, Partial<FeedItem>, Partial<PageFilters>]>([
+    ['developer', { developer: 'ben' }, { developers: ['ada'] }],
+    ['repository', { repo: 'other' }, { repos: ['rig'] }],
+    ['workflow', { workflow: null }, { workflow: 'kit-loop v7' }],
+  ])('times a pulse from the last move inside the %s filter', (_, later, filter) => {
     const { flow, rerender } = show();
     batch(move('implementing', 'reviewed'));
     act(() => vi.advanceTimersByTime(4 * 60_000));
-    batch(move('implementing', 'reviewed', { developer: 'ben' }));
-    rerender(<Page flow={{ ...flow, shown: shown({ developers: ['ada'] }) }} />);
+    batch(move('implementing', 'reviewed', later));
+    rerender(<Page flow={{ ...flow, shown: shown(filter) }} />);
+    expect(marks('pulse')).toHaveLength(2);
     act(() => vi.advanceTimersByTime(60_000));
     expect(marks('pulse')).toHaveLength(0);
   });
@@ -403,6 +451,16 @@ describe('motion', () => {
     expect(quiet()).toBeInTheDocument();
   });
 
+  it('keeps the latest change through a batch with nothing to describe', () => {
+    show(flowOf([workflow(7)], { shown: shown({ repos: ['rig'] }) }));
+    batch(move('implementing', 'reviewed'));
+    batch(
+      move('implementing', 'reviewed', { event: { kind: 'claim', data: {} } as FeedItem['event'] }),
+    );
+    batch(move('reviewed', 'verified', { repo: 'other' }));
+    expect(screen.getByText(/1 change: 1 to reviewed/)).toBeInTheDocument();
+  });
+
   it('refreshes but draws nothing for a hidden tab or after a reconnect', async () => {
     const { flow } = show();
     hidden = true;
@@ -413,6 +471,7 @@ describe('motion', () => {
     await act(() => vi.advanceTimersByTimeAsync(1000));
     act(() => stream().onopen?.());
     expect(flow.refresh).toHaveBeenCalledTimes(2);
+    expect(flow.refresh).toHaveBeenLastCalledWith('live');
     expect(marks('dot')).toHaveLength(0);
     expect(marks('pulse')).toHaveLength(0);
   });
