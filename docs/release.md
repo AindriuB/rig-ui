@@ -14,6 +14,7 @@
 | ghcr.io/aindriub/rig-ui:`<version>`, `:<major>.<minor>`, `:latest` (cosign-signed) | tag push | `release.yml` (`image` job) | none (`GITHUB_TOKEN`, OIDC) |
 | GitHub release (draft) | tag push | `release.yml` (`release` job) | none (`GITHUB_TOKEN`) |
 | GitHub release published | Andrew, by hand | — | — |
+| [rig-skill](https://github.com/AindriuB/rig-skill) updated, on every release | by hand once the GitHub release is published: its README "Maintain" steps, by PR; done when `KNOWN_UI` in `skills/rig/scripts/lib.sh` on its `main` is `<version>` | — | — |
 - A tag whose commit fails `ci.yml` publishes nothing (the `test` job gates `image` and `release`).
 - One time, by hand, after the first tag's `image` job: in the ghcr.io/aindriub/rig-ui package settings set visibility to Public and connect the package to AindriuB/rig-ui if not linked. Check: `docker manifest inspect ghcr.io/aindriub/rig-ui:<version>` succeeds with no registry login.
 
