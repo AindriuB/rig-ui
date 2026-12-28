@@ -123,6 +123,16 @@ describe('main path', () => {
     expect(mainPath(workflow('a m z!', 'm>a a>z', { initial }))).toEqual(['m', 'a', 'z']);
   });
 
+  it('starts past states that only wildcard edges enter when initial is null', () => {
+    const result = deriveRings(fixture({ ...basic, initial: null }));
+    expect(labels(result)).toEqual(['open', 'active', 'Finished']);
+  });
+
+  it('does not count a self edge as entering the start state', () => {
+    const loop = workflow('a b m', 'm>m m>a a>b b>a', { initial: null });
+    expect(mainPath(loop)).toEqual(['m', 'a', 'b']);
+  });
+
   it('starts at the first name when every state has an incoming edge', () => {
     expect(mainPath(workflow('b a', 'a>b b>a', { initial: null }))).toEqual(['a', 'b']);
   });

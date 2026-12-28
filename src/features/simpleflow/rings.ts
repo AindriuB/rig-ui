@@ -44,8 +44,10 @@ const better = (a: string[], b: string[] | undefined) =>
 
 function startState(workflow: Workflow, names: string[], next: Map<string, string[]>): string {
   if (workflow.initial !== null && next.has(workflow.initial)) return workflow.initial;
+  // `next` holds plain edges only; a wildcard source still enters its target.
   const entered = new Set([...next.values()].flat());
-  return names.find((name) => !entered.has(name)) ?? names[0];
+  for (const { from, to } of workflow.edges) if (from === '*') entered.add(to);
+  return names.find((name) => !entered.has(name) && next.get(name)!.length > 0) ?? names[0];
 }
 
 export function mainPath(workflow: Workflow): string[] {
