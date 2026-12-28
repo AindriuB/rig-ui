@@ -140,6 +140,24 @@ describe('main path', () => {
     expect(mainPath(loop)).toEqual(['m', 'a', 'b']);
   });
 
+  it.each([
+    ['version 7', v7],
+    ['bundled', bundled],
+  ])('starts kit-loop %s at a state that is not final when initial is null', (_case, value) => {
+    const definition = fixture({ ...value, initial: null });
+    const start = mainPath(definition)[0];
+    expect(definition.states.find((s) => s.name === start)?.final).toBe(false);
+    expect(deriveRings(definition).rings.length).toBeGreaterThan(1);
+  });
+
+  it.each([
+    ['takes the longest route to a final state', 'a b c f!', 'a>f a>b b>c c>a', 'b'],
+    ['breaks a tie by name', 'a c b f!', 'c>a b>c c>b b>f c>f', 'b'],
+  ])('with every state entered, %s', (_case, states, edges, start) => {
+    const entered = workflow(states, edges, { initial: null });
+    expect(mainPath(entered)[0]).toBe(start);
+  });
+
   it('starts at the first name when every state has an incoming edge', () => {
     expect(mainPath(workflow('b a', 'a>b b>a', { initial: null }))).toEqual(['a', 'b']);
   });
@@ -240,6 +258,10 @@ describe('stability', () => {
 
   // The back edge between a and b depends on which successor the walk takes first.
   const twoWay = workflow('s a b f!', 's>a s>b a>b b>a a>f b>f');
+
+  it('gives a state in two groups to the first group by name', () => {
+    expect(deriveRings(overlapping).rings.map((r) => r.states)).toEqual([['a', 'b'], ['c'], ['f']]);
+  });
 
   it('breaks a two-way cycle by name order', () => {
     expect(deriveRings(twoWay).rings.map((r) => r.states)).toEqual([['s'], ['a'], ['b'], ['f']]);

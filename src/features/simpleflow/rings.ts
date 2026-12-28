@@ -42,33 +42,21 @@ function byRoute(a: string[], b: string[]): number {
 const better = (a: string[], b: string[] | undefined) =>
   !b || a.length > b.length || (a.length === b.length && byRoute(a, b) < 0);
 
-function startState(workflow: Workflow, names: string[], next: Map<string, string[]>): string {
-  if (workflow.initial !== null && next.has(workflow.initial)) return workflow.initial;
-  // `next` holds plain edges only; a wildcard source still enters its target.
-  const entered = new Set([...next.values()].flat());
-  for (const { from, to } of workflow.edges) if (from === '*') entered.add(to);
-  return names.find((name) => !entered.has(name) && next.get(name)!.length > 0) ?? names[0];
+interface Routes {
+  toFinal?: string[];
+  any: string[];
 }
 
-export function mainPath(workflow: Workflow): string[] {
-  const names = [...new Set(workflow.states.map((s) => s.name))].sort(byName);
-  if (names.length === 0) return [];
-  const next = new Map<string, string[]>(names.map((name) => [name, []]));
-  for (const { from, to } of workflow.edges) {
-    // Wildcard sources and targets such as "$previous" are not listed states.
-    if (from !== to && next.has(to)) next.get(from)?.push(to);
-  }
-  const finals = new Set(workflow.states.filter((s) => s.final).map((s) => s.name));
-
-  // Longest routes are built as the depth-first walk unwinds. A successor still on the walk's
-  // stack is a back edge. One longest route per state is enough, so routes are not enumerated.
+// Longest routes are built as the depth-first walk unwinds. A successor still on the walk's
+// stack is a back edge. One longest route per state is enough, so routes are not enumerated.
+function longestRoutes(start: string, next: Map<string, string[]>, finals: Set<string>): Routes {
   const open = new Set<string>();
-  const done = new Map<string, { toFinal?: string[]; any: string[] }>();
+  const done = new Map<string, Routes>();
   const visit = (state: string) => {
     open.add(state);
     let toFinal = finals.has(state) ? [state] : undefined;
     let any = [state];
-    for (const successor of next.get(state)!.sort(byName)) {
+    for (const successor of next.get(state)!) {
       if (!done.has(successor) && !open.has(successor)) visit(successor);
       const tail = done.get(successor);
       if (!tail) continue;
@@ -80,9 +68,46 @@ export function mainPath(workflow: Workflow): string[] {
     open.delete(state);
     done.set(state, { toFinal, any });
   };
-  const start = startState(workflow, names, next);
   visit(start);
-  const { toFinal, any } = done.get(start)!;
+  return done.get(start)!;
+}
+
+function startState(
+  workflow: Workflow,
+  names: string[],
+  next: Map<string, string[]>,
+  finals: Set<string>,
+): string {
+  if (workflow.initial !== null && next.has(workflow.initial)) return workflow.initial;
+  // `next` holds plain edges only; a wildcard source still enters its target.
+  const entered = new Set([...next.values()].flat());
+  for (const { from, to } of workflow.edges) if (from === '*') entered.add(to);
+  const source = names.find((name) => !entered.has(name) && next.get(name)!.length > 0);
+  if (source !== undefined) return source;
+
+  // Every candidate is entered: take the state with the most left to do, ties by name.
+  let best = names[0];
+  let length = 0;
+  for (const name of names.filter((n) => !finals.has(n))) {
+    const route = longestRoutes(name, next, finals).toFinal?.length ?? 0;
+    if (route > length) [best, length] = [name, route];
+  }
+  return best;
+}
+
+export function mainPath(workflow: Workflow): string[] {
+  const names = [...new Set(workflow.states.map((s) => s.name))].sort(byName);
+  if (names.length === 0) return [];
+  const next = new Map<string, string[]>(names.map((name) => [name, []]));
+  for (const { from, to } of workflow.edges) {
+    // Wildcard sources and targets such as "$previous" are not listed states.
+    if (from !== to && next.has(to)) next.get(from)?.push(to);
+  }
+  for (const successors of next.values()) successors.sort(byName);
+  const finals = new Set(workflow.states.filter((s) => s.final).map((s) => s.name));
+
+  const start = startState(workflow, names, next, finals);
+  const { toFinal, any } = longestRoutes(start, next, finals);
   return toFinal ?? any;
 }
 
