@@ -1,0 +1,49 @@
+.sf-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 24px;
+  margin: 8px 0 16px;
+}
+.sf-filters fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.sf-filters legend {
+  color: var(--muted);
+}
+.sf-filters label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.sf-filters .sf-chip {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 0 12px;
+}
+.sf-tasks {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+.sf-row {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.sf-title {
+  display: block;
+  font-weight: 600;
+}
+.sf-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--muted);
+}
