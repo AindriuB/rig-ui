@@ -58,6 +58,6 @@ export function summarise(
   const named = [...counts].sort(([a, n], [b, m]) => m - n || a.localeCompare(b));
   const parts = named.slice(0, MAX_NAMED).map(([label, n]) => `${n} to ${label}`);
   if (named.length > MAX_NAMED) parts.push(`and ${named.length - MAX_NAMED} more`);
-  const head = `${total} ${total === 1 ? 'change' : 'changes'}`;
+  const head = `${total} change${total === 1 ? '' : 's'}`;
   return parts.length ? `${head}: ${parts.join(', ')}` : head;
 }
