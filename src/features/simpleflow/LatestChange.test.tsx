@@ -53,6 +53,11 @@ describe('LatestChange', () => {
     expect(container.querySelector('time')).toHaveAttribute('datetime', '2026-12-28T10:00:00.000Z');
   });
 
+  it('puts a space between the sentence and its time', () => {
+    const { container } = show();
+    expect(container.querySelector('p')?.textContent).toMatch(/1 to Review \S/);
+  });
+
   it('says that no change has arrived before the first batch', () => {
     const { container } = show({ text: null, at: null });
     expect(screen.getByText(/no change has arrived since this page opened/i)).toBeInTheDocument();

@@ -46,6 +46,10 @@
   width: 100%;
   color: inherit;
 }
+/* Inside the button, or the track's hidden overflow cuts it off. */
+.sf .rs-ring:focus-visible {
+  outline-offset: -2px;
+}
 .sf .rs-ring:hover {
   text-decoration: none;
 }
