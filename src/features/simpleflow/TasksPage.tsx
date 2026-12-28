@@ -251,7 +251,9 @@ export function TasksPage() {
         </h1>
         <TaskFilterBar filters={filters} setFilters={setFilters} choices={choices} />
         {phase === 'loading' && <p role="status">Loading…</p>}
-        {phase === 'failed' && <RetryNotice message="Couldn’t load tasks." onRetry={() => reload()} />}
+        {phase === 'failed' && (
+          <RetryNotice message="Couldn’t load tasks." onRetry={() => reload()} />
+        )}
         {phase === 'too-old' && <NeedsNewerHq version={view.hqVersion} />}
         {phase === 'loaded' && (
           <div aria-busy={view.refreshing}>

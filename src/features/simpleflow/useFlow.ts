@@ -65,7 +65,15 @@ async function read(filters: PageFilters) {
 export function useFlow(filters: PageFilters): Flow {
   const key = flowHref(filters);
   const [data, setData] = useState(empty);
-  const now = useRef({ key, shown: '', reorder: false, busy: false, again: false, live: true, seq: 0 });
+  const now = useRef({
+    key,
+    shown: '',
+    reorder: false,
+    busy: false,
+    again: false,
+    live: true,
+    seq: 0,
+  });
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // `atOnce` is for the reader, who does not wait for a read that may have stalled.

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import type { FlowReason, FlowSnapshot, TaskReason, TaskSummary } from '../../api/types';
 import { formatDuration } from '../../lib/format';
@@ -7,24 +7,12 @@ import { tasks } from './Headline';
 import { useHeldOrder } from './heldOrder';
 import { RetryNotice } from './PageStates';
 import { parseTaskFilters, taskHref, tasksHref, type PageFilters } from './url';
+import { useSectionFocus } from './useSectionFocus';
 
 export function reasonWords({ kind, text }: TaskReason) {
   if (kind === 'human_action') return `Needs someone to ${text}`;
   if (kind === 'waiting_on') return `Waiting on ${text}`;
   return text;
-}
-
-/** If focus is inside when this is removed, moves it to the opened reason. */
-function HandOnFocus({ children }: { children: ReactNode }) {
-  const own = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = own.current!;
-    return () => {
-      if (el.contains(document.activeElement))
-        el.closest<HTMLElement>('.sf-opened')?.focus({ preventScroll: true });
-    };
-  }, []);
-  return <div ref={own}>{children}</div>;
 }
 
 function ReasonTasks({
@@ -45,6 +33,8 @@ function ReasonTasks({
     failed: boolean;
   }>({ epoch, items: [], failed: false });
   const [attempt, setAttempt] = useState(0);
+  // Numbers the reads, so a slow answer still shows unless a later one beat it.
+  const reads = useRef({ href, started: 0, answered: 0 });
   // Read from the link, so the list and the link cannot use different filters.
   useEffect(() => {
     let live = true;
@@ -57,6 +47,8 @@ function ReasonTasks({
     // A hidden tab skips its read, so this is what starts them again.
     document.addEventListener('visibilitychange', again);
     const f = parseTaskFilters(href.slice(href.indexOf('?')));
+    const read = ++reads.current.started;
+    reads.current.href = href;
     api
       .getTasks({
         team: f.team,
@@ -71,9 +63,11 @@ function ReasonTasks({
       })
       .then(
         (page) => {
-          if (!live) return;
+          if (href !== reads.current.href || read < reads.current.answered) return;
+          reads.current.answered = read;
           setResult({ href, epoch, items: page.items, failed: false });
-          later();
+          // Only the newest read starts the next poll.
+          if (live) later();
         },
         () => {
           if (!live) return;
@@ -94,17 +88,16 @@ function ReasonTasks({
   const current = result.href === href;
   const items = useHeldOrder(current ? result.items : [], (t) => `${t.repo}/${t.id}`, result.epoch);
   const retry = () => {
-    // With no rows to keep, say Loading again.
-    setResult((r) => ({ ...r, href: r.items.length ? r.href : undefined, failed: false }));
+    // With no rows to keep, say Loading again; kept rows stay marked until a read succeeds.
+    setResult((r) => (r.items.length ? r : { ...r, href: undefined, failed: false }));
     setAttempt((n) => n + 1);
   };
+  const { target, box } = useSectionFocus<HTMLDivElement>();
   return (
-    <div className="sf-opened" tabIndex={-1}>
+    <div ref={target} className="sf-opened" tabIndex={-1} {...box}>
       {!current && <p role="status">Loading…</p>}
       {current && result.failed && (
-        <HandOnFocus>
-          <RetryNotice message="Couldn’t load these tasks." onRetry={retry} />
-        </HandOnFocus>
+        <RetryNotice message="Couldn’t load these tasks." onRetry={retry} />
       )}
       <ul>
         {items.map((task) => (
@@ -135,10 +128,13 @@ export function Reasons({
     since
       ? `longest wait ${formatDuration((Date.parse(page.asOf) - Date.parse(since)) / 1000)}`
       : 'wait unknown';
+  const { target, box } = useSectionFocus<HTMLHeadingElement>();
   if (!reasons.length) return null;
   return (
-    <section>
-      <h2>Why work is stuck</h2>
+    <section className="sf-section" {...box}>
+      <h2 ref={target} tabIndex={-1}>
+        Why work is stuck
+      </h2>
       <p className="sf-hint">Reasons can overlap</p>
       <ul className="sf-list">
         {reasons.map((reason) => {

@@ -90,7 +90,6 @@ it('keeps Pause and the latest change through a failed read', async () => {
     'EventSource',
     class {
       constructor() {
-        // eslint-disable-next-line @typescript-eslint/no-this-alias
         stream = this as unknown as typeof stream;
       }
       close() {}

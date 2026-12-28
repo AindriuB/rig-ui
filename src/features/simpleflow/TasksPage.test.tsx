@@ -33,11 +33,11 @@ const titles = () => screen.queryAllByRole('link', { name: /^Task / }).map((a) =
 const box = (name: string) => screen.getByRole('checkbox', { name });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 /** As a keyboard user does: the control holds the focus when it is used. */
-const use = (control: HTMLElement) => {
+const activate = (control: HTMLElement) => {
   act(() => control.focus());
   fireEvent.click(control);
 };
-const useButton = (name: string) => use(screen.getByRole('button', { name }));
+const activateButton = (name: string) => activate(screen.getByRole('button', { name }));
 const heading = () => screen.getByRole('heading', { name: 'Tasks' });
 
 let getTasks: MockInstance<typeof api.getTasks>;
@@ -298,13 +298,13 @@ it('keeps focus on the page when an extra filter checkbox or Clear filters goes 
   at('&waiting_on=zed');
   getTasks.mockResolvedValue(pageOf([]));
   await show();
-  use(box('zed'));
+  activate(box('zed'));
   await flush();
   expect(screen.queryByRole('checkbox', { name: 'zed' })).toBeNull();
   expect(heading()).toHaveFocus();
   fireEvent.click(box('Stuck'));
   await flush();
-  useButton('Clear filters');
+  activateButton('Clear filters');
   await flush();
   expect(heading()).toHaveFocus();
 });
@@ -314,7 +314,7 @@ it('focuses the heading when a Refresh answers with an empty list', async () => 
   await show();
   await act(() => vi.advanceTimersByTimeAsync(90_000));
   getTasks.mockResolvedValue(pageOf([]));
-  useButton('Refresh');
+  activateButton('Refresh');
   await flush();
   expect(heading()).toHaveFocus();
 });
@@ -322,7 +322,7 @@ it('focuses the heading when a Refresh answers with an empty list', async () => 
 it('keeps focus on the page while a Retry is read', async () => {
   getTasks.mockRejectedValueOnce(down).mockReturnValue(deferred<TaskPage>().promise);
   await show();
-  useButton('Retry');
+  activateButton('Retry');
   expect(heading()).toHaveFocus();
 });
 
@@ -503,7 +503,7 @@ it('focuses the first row after a reload from the start', async () => {
   await show();
   press('Load more');
   await flush();
-  useButton('Reload from the start');
+  activateButton('Reload from the start');
   await flush();
   expect(screen.getByRole('link', { name: 'Task 3' })).toHaveFocus();
 });
@@ -517,7 +517,7 @@ it('keeps focus on Load more while its Retry is read, and when that fails again'
   await show();
   press('Load more');
   await flush();
-  useButton('Retry');
+  activateButton('Retry');
   const more = screen.getByRole('button', { name: 'Load more' });
   expect(more).toHaveFocus();
   await act(async () => retry.reject(down));
@@ -580,7 +580,7 @@ it('leaves focus on a filter ticked while a Refresh is being read', async () => 
   await act(() => vi.advanceTimersByTimeAsync(90_000));
   getTasks.mockReturnValueOnce(deferred<TaskPage>().promise);
   press('Refresh');
-  use(box('Stuck'));
+  activate(box('Stuck'));
   await flush();
   expect(titles()).toEqual(['Task 1', 'Task 2']);
   expect(box('Stuck')).toHaveFocus();
@@ -664,7 +664,7 @@ async function refreshing(first: TaskPage = pageOf([1, 2])) {
   await act(() => vi.advanceTimersByTimeAsync(90_000));
   const answer = deferred<TaskPage>();
   getTasks.mockReturnValueOnce(answer.promise);
-  useButton('Refresh');
+  activateButton('Refresh');
   return answer;
 }
 
@@ -685,7 +685,7 @@ it('follows a Retry from the heading to the first row', async () => {
   const answer = deferred<TaskPage>();
   getTasks.mockRejectedValueOnce(down).mockReturnValue(answer.promise);
   await show();
-  useButton('Retry');
+  activateButton('Retry');
   await act(async () => answer.resolve(pageOf([3])));
   expect(screen.getByRole('link', { name: 'Task 3' })).toHaveFocus();
 });
@@ -694,7 +694,7 @@ it('leaves focus where the reader has moved when Load more answers', async () =>
   const more = deferred<TaskPage>();
   getTasks.mockResolvedValueOnce(pageOf([1], 'c1')).mockReturnValue(more.promise);
   await show();
-  useButton('Load more');
+  activateButton('Load more');
   act(() => box('Stuck').focus());
   await act(async () => more.resolve(pageOf([2])));
   expect(titles()).toEqual(['Task 1', 'Task 2']);
@@ -712,10 +712,10 @@ it.each([
   getTasks.mockResolvedValueOnce(pageOf([1], 'c1'));
   for (const error of errors) getTasks.mockRejectedValueOnce(error);
   await show();
-  useButton('Load more');
+  activateButton('Load more');
   await flush();
   if (errors.length > 1) {
-    useButton('Retry');
+    activateButton('Retry');
     await flush();
   }
   expect(reloadButton()).toHaveFocus();
@@ -725,7 +725,7 @@ it('leaves focus where the reader has moved when the cursor is invalid', async (
   const more = deferred<TaskPage>();
   getTasks.mockResolvedValueOnce(pageOf([1], 'c1')).mockReturnValue(more.promise);
   await show();
-  useButton('Load more');
+  activateButton('Load more');
   act(() => box('Stuck').focus());
   await act(async () => more.reject(expiredCursor));
   expect(box('Stuck')).toHaveFocus();
@@ -738,9 +738,9 @@ async function reloading() {
     .mockRejectedValueOnce(expiredCursor)
     .mockReturnValue(answer.promise);
   await show();
-  useButton('Load more');
+  activateButton('Load more');
   await flush();
-  useButton('Reload from the start');
+  activateButton('Reload from the start');
   return answer;
 }
 
@@ -763,7 +763,7 @@ it('focuses the heading when Load more meets an unknown parameter', async () => 
     .mockRejectedValue(new ApiError(400, 'UNKNOWN_PARAMETER', ''));
   vi.spyOn(api, 'getHqHealth').mockResolvedValue({ version: '0.9.3' });
   await show();
-  useButton('Load more');
+  activateButton('Load more');
   await flush();
   expect(heading()).toHaveFocus();
 });
@@ -787,9 +787,7 @@ it('does not take focus for a control the reader had already left', async () => 
 
 it('marks the list busy while a Refresh is read', async () => {
   const answer = await refreshing();
-  expect(document.querySelector('[aria-busy="true"]')).toContainElement(
-    screen.getByRole('list'),
-  );
+  expect(document.querySelector('[aria-busy="true"]')).toContainElement(screen.getByRole('list'));
   await act(async () => answer.resolve(pageOf([3])));
   expect(document.querySelector('[aria-busy="true"]')).toBeNull();
 });

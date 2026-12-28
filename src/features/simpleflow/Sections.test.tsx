@@ -393,8 +393,10 @@ it('keeps the rows and focus through a Retry, also when the retry fails', async 
   read.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
   retry().focus();
   click(retry());
+  // The rows stay marked as old until a read succeeds.
+  stuck().getByRole('alert');
   expect(listed()).toEqual(['a', 'b']);
-  expect(opened()).toHaveFocus();
+  expect(retry()).toHaveFocus();
   await act(async () => fail(new Error('down')));
   stuck().getByRole('alert');
   expect(listed()).toEqual(['a', 'b']);
@@ -549,4 +551,81 @@ it('lists no rows of the old filters while the read for new ones is in flight', 
   page.rerender(view(merge(), { search: '?repo=rig' }));
   stuck().getByRole('status');
   expect(listed()).toEqual([]);
+});
+
+/** An opened reason whose reads stay unanswered until the test settles them. */
+async function stalled() {
+  vi.useFakeTimers();
+  const reads: { resolve: (p: ReturnType<typeof answer>) => void; reject: (e: Error) => void }[] =
+    [];
+  const read = vi
+    .spyOn(api, 'getTasks')
+    .mockImplementation(() => new Promise((resolve, reject) => reads.push({ resolve, reject })));
+  const page = show(merge(1));
+  click(reasonButton(/merge/));
+  page.rerender(view(merge(2)));
+  return { read, reads };
+}
+
+it('shows an answer that a newer read has not overtaken', async () => {
+  const { read, reads } = await stalled();
+  await act(async () => reads[0]!.resolve(answer('a')));
+  expect(listed()).toEqual(['a']);
+  // Only the newest read starts the next poll.
+  await tick(60_000);
+  expect(read).toHaveBeenCalledTimes(2);
+  await act(async () => reads[1]!.resolve(answer('b')));
+  expect(listed()).toEqual(['b']);
+});
+
+it('drops an answer older than one already shown', async () => {
+  const { reads } = await stalled();
+  await act(async () => reads[1]!.resolve(answer('b')));
+  await act(async () => reads[0]!.resolve(answer('a')));
+  expect(listed()).toEqual(['b']);
+});
+
+it('ignores the failure of a read that is not the newest', async () => {
+  const { reads } = await stalled();
+  await act(async () => reads[0]!.reject(new Error('down')));
+  expect(stuck().queryByRole('alert')).toBeNull();
+  stuck().getByRole('status');
+});
+
+const headingOf = (name: string) => screen.getByRole('heading', { level: 2, name });
+
+it('moves focus to the Needs you heading when a refresh removes the focused task', () => {
+  const page = show({ yours: five });
+  needs().getByRole('link', { name: 'b' }).focus();
+  const focus = vi.spyOn(headingOf('Needs you'), 'focus');
+  page.rerender(view({ yours: [task('a')] }));
+  expect(headingOf('Needs you')).toHaveFocus();
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+});
+
+it('leaves focus alone when the whole section goes', () => {
+  const page = show({ yours: five });
+  needs().getByRole('link', { name: 'b' }).focus();
+  page.rerender(view({ yours: [] }));
+  expect(document.body).toHaveFocus();
+});
+
+it('moves focus to the opened reason when a re-read removes the focused task', async () => {
+  const { read } = await open('a', 'b');
+  stuck().getByRole('link', { name: 'b' }).focus();
+  const focus = vi.spyOn(opened()!, 'focus');
+  read.mockResolvedValue(answer('a'));
+  await tick(30_000);
+  expect(opened()).toHaveFocus();
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+});
+
+it('moves focus to the section heading when a refresh removes the focused reason', () => {
+  const limit = reason('limit_reached', 'Retry limit reached');
+  const page = show({ reasons: [reason('human_action:merge', 'merge'), limit] });
+  reasonButton(/merge/).focus();
+  const focus = vi.spyOn(headingOf('Why work is stuck'), 'focus');
+  page.rerender(view({ reasons: [limit] }));
+  expect(headingOf('Why work is stuck')).toHaveFocus();
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
 });

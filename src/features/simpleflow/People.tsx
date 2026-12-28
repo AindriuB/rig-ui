@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import type { FlowPerson, FlowSnapshot } from '../../api/types';
 import { Avatar } from '../../ui';
 import { PEOPLE_SHOWN } from './constants';
@@ -8,6 +7,7 @@ import { useMore } from './NeedsYou';
 import { STATUSES } from './status';
 import { tasksHref, type PageFilters } from './url';
 import type { SectionProps } from './useFlow';
+import { useSectionFocus } from './useSectionFocus';
 
 const nobody = {
   open: 0,
@@ -56,21 +56,14 @@ export function People({
   const visible = [...rows, ...below];
   // The first row that "Show n more" reveals; a chosen one is already in view.
   const firstHidden = held.findIndex((p, i) => i >= PEOPLE_SHOWN && !chosen(p.subject));
-  const heading = useRef<HTMLHeadingElement>(null);
-  // What has focus inside the section; a blur means the reader moved, removal sends none.
-  const focused = useRef<Element | null>(null);
   // After useMore's effect, so "Show n more" has already moved focus to its row.
-  useEffect(() => {
-    if (focused.current?.isConnected !== false) return;
-    focused.current = null;
-    heading.current?.focus({ preventScroll: true });
-  });
+  const { target, box } = useSectionFocus<HTMLHeadingElement>();
   const choose = (subject: string) =>
     setFilters({ ...filters, developers: chosen(subject) ? [] : [subject] });
   if (!held.length) return null;
   return (
-    <section onFocus={(e) => (focused.current = e.target)} onBlur={() => (focused.current = null)}>
-      <h2 ref={heading} tabIndex={-1}>
+    <section className="sf-section" {...box}>
+      <h2 ref={target} tabIndex={-1}>
         People
       </h2>
       <ul className="sf-list">
