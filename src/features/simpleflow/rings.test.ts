@@ -155,6 +155,12 @@ describe('main path', () => {
     ['breaks a tie by name', 'a c b f!', 'c>a b>c c>b b>f c>f', 'b'],
     ['does not start at a final state', 'a! b c!', 'a>b b>c c>a', 'b'],
     [
+      'does not start at a final state when none has a route to one',
+      'cancelled! doing review',
+      '*>cancelled doing>review review>doing',
+      'doing',
+    ],
+    [
       'prefers a route to a final state over a longer one',
       'a f! x y z',
       '*>a a>f x>y y>z z>x',

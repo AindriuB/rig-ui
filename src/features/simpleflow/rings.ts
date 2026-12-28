@@ -85,10 +85,12 @@ function startState(
   const source = names.find((name) => !entered.has(name) && next.get(name)!.length > 0);
   if (source !== undefined) return source;
 
-  // Every candidate is entered: take the state with the most left to do, ties by name.
-  let best = names[0];
+  // Every candidate is entered: take the non-final state with the most left to do, ties by
+  // name. A final state starts only when every state is final.
+  const unfinished = names.filter((n) => !finals.has(n));
+  let best = unfinished[0] ?? names[0];
   let length = 0;
-  for (const name of names.filter((n) => !finals.has(n))) {
+  for (const name of unfinished) {
     const route = longestRoutes(name, next, finals).toFinal?.length ?? 0;
     if (route > length) [best, length] = [name, route];
   }
