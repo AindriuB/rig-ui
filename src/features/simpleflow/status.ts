@@ -1,6 +1,9 @@
 import type { FlowCounts, TaskStatus } from '../../api/types';
 
-/** In the order HQ assigns them. `count` is the member of the flow totals. */
+/**
+ * In display order; HQ assigns yours, stuck, unassessed, on_track.
+ * `count` is the member of the flow totals.
+ */
 export const STATUSES: readonly {
   key: TaskStatus;
   count: keyof Pick<FlowCounts, 'yours' | 'stuck' | 'onTrack' | 'unassessed'>;

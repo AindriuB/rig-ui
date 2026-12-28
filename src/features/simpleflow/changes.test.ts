@@ -79,6 +79,19 @@ describe('summarise', () => {
     );
   });
 
+  it('counts the changes, not the destinations, that it leaves unnamed', () => {
+    const split = (state: string, n: number) => to(...Array<string>(n).fill(state));
+    const items = [
+      ...split('done', 5),
+      ...split('reviewed', 4),
+      ...split('build', 3),
+      ...split('plan', 2),
+    ];
+    expect(summarise(items, labelOf)).toBe(
+      '14 changes: 5 to Done, 4 to Review, 3 to Build, and 2 more',
+    );
+  });
+
   it('words one change in the singular', () => {
     expect(summarise(to('reviewed'), labelOf)).toBe('1 change: 1 to Review');
   });

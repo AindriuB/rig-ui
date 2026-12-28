@@ -11,7 +11,10 @@ const isSessionError = (e: unknown) =>
 
 export interface LiveBatch {
   items: FeedItem[];
-  /** The tab was hidden for some of the batch: refresh numbers, draw nothing. */
+  /**
+   * The tab was hidden when a frame arrived or when the batch ended: refresh numbers, draw
+   * nothing. A tab hidden only in between is not seen.
+   */
   hidden: boolean;
 }
 

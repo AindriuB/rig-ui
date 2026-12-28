@@ -15,6 +15,7 @@ export function LatestChange({ text, at, paused, onPausedChange, reduced }: Late
     <div className="latest-change">
       <p>
         {text ?? 'No change has arrived since this page opened.'}
+        {at !== null && ' '}
         {at !== null && (
           <time dateTime={new Date(at).toISOString()}>{new Date(at).toLocaleTimeString()}</time>
         )}

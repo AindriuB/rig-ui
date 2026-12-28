@@ -231,6 +231,17 @@ describe('rings', () => {
     expect(window.location.search).toBe('');
   });
 
+  it('can clear a chosen side state that has no open tasks left', () => {
+    window.history.replaceState(
+      null,
+      '',
+      flowHref(shown({ workflow: 'kit-loop v7', states: ['changes'] })),
+    );
+    render(<Page flow={flowOf([workflow(7)])} />);
+    fireEvent.click(screen.getByRole('button', { name: 'changes, 0', pressed: true }));
+    expect(window.location.search).toBe('');
+  });
+
   it('shows three strips, then the rest, and holds their order through live refreshes', () => {
     const four = (open: number[]) =>
       open.map((n, i) => workflow(i + 1, { planned: { onTrack: n } }));
@@ -433,6 +444,59 @@ describe('motion', () => {
     batch(move('implementing', 'reviewed'));
     expect(marks('dot')).toHaveLength(0);
     expect(marks('pulse')).toHaveLength(0);
+  });
+
+  it('reads the teams again on the next batch after a failed read, until one succeeds', async () => {
+    const getTeams = vi
+      .spyOn(api, 'getTeams')
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValue(core('rig'));
+    show(flowOf([workflow(7)], { shown: shown({ team: 'core' }) }));
+    await act(async () => {});
+    act(() => stream().onerror?.());
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    act(() => stream().onopen?.());
+    expect(getTeams).toHaveBeenCalledTimes(1);
+    batch(move('implementing', 'reviewed'));
+    await act(async () => {});
+    batch(move('implementing', 'reviewed'));
+    expect(dots()).toHaveLength(1);
+    expect(getTeams).toHaveBeenCalledTimes(2);
+  });
+
+  it('has one read of the teams open at a time', async () => {
+    const getTeams = vi
+      .spyOn(api, 'getTeams')
+      .mockRejectedValueOnce(new Error('down'))
+      .mockImplementation(() => new Promise<never>(() => {}));
+    show(flowOf([workflow(7)], { shown: shown({ team: 'core' }) }));
+    await act(async () => {});
+    batch(move('implementing', 'reviewed'));
+    batch(move('implementing', 'reviewed'));
+    expect(getTeams).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends a dot again when the same rings move in the next batch', () => {
+    show();
+    batch(move('implementing', 'reviewed'));
+    const first = marks('dot')[0];
+    batch(move('implementing', 'reviewed'));
+    expect(dots()).toHaveLength(1);
+    expect(marks('dot')[0]).not.toBe(first);
+  });
+
+  it('gives the latest change the time its batch arrived', () => {
+    vi.setSystemTime(new Date('2026-12-28T10:00:00Z'));
+    show();
+    batch(move('implementing', 'reviewed'));
+    expect(document.querySelector('time')).toHaveAttribute('datetime', '2026-12-28T10:00:03.000Z');
+  });
+
+  it('says that motion is off instead of offering Pause under reduced motion', () => {
+    reducedMotion = true;
+    show();
+    expect(screen.getByText(/motion is off/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
   });
 
   it('keeps only the marks and counts that new filters include', () => {

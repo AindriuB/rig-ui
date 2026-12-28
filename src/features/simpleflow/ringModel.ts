@@ -28,8 +28,11 @@ export interface RingFigures {
   note: string | null;
 }
 
-/** Most open work first. */
-export function buildStrips(workflows: readonly FlowWorkflow[]): StripModel[] {
+/** Most open work first. A chosen side state stays at zero, so it can still be cleared. */
+export function buildStrips(
+  workflows: readonly FlowWorkflow[],
+  filters?: PageFilters,
+): StripModel[] {
   return workflows
     .map((workflow) => {
       const { rings, offPath, observed } = deriveRings(workflow);
@@ -41,7 +44,10 @@ export function buildStrips(workflows: readonly FlowWorkflow[]): StripModel[] {
         rings,
         offPath: offPath
           .map((name) => ({ name, open: stateOf(workflow, name)?.open ?? 0 }))
-          .filter((state) => state.open > 0),
+          .filter(
+            (state) =>
+              state.open > 0 || (filters?.workflow === key && filters.states.includes(state.name)),
+          ),
         observed,
         open: workflow.states.reduce((sum, state) => sum + state.open, 0),
       };
@@ -52,8 +58,10 @@ export function buildStrips(workflows: readonly FlowWorkflow[]): StripModel[] {
 const stateOf = (workflow: FlowWorkflow, name: string) =>
   workflow.states.find((state) => state.name === name);
 
+const counted = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+
 function ageOf(days: number) {
-  return days % 7 === 0 ? `${days / 7} weeks` : `${days} days`;
+  return days % 7 === 0 ? counted(days / 7, 'week') : counted(days, 'day');
 }
 
 export function ringFigures(
@@ -70,7 +78,7 @@ export function ringFigures(
       states.length > 1
         ? states.filter((s) => s.finished > 0).map((s) => `${s.finished} ${s.name}`)
         : [];
-    const note = split.join(', ') || `last ${thresholds.finishedDays} days`;
+    const note = split.join(', ') || `last ${counted(thresholds.finishedDays, 'day')}`;
     return { count: total((s) => s.finished), segments: [], note };
   }
 
@@ -112,7 +120,10 @@ export function labelFor(strips: readonly StripModel[]): (state: string) => stri
   };
 }
 
-/** Whether a feed item is inside the repository, developer, team and workflow filters. */
+/**
+ * Whether a feed item is inside the repository, developer, team and workflow filters. Here the
+ * developer is who made the event, HQ filters by the task's, so some counted moves are not drawn.
+ */
 export function inScope(
   item: FeedItem,
   filters: PageFilters,

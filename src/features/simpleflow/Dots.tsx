@@ -2,7 +2,8 @@ import type { CSSProperties } from 'react';
 import type { GroupedMove } from './changes';
 
 /** One dot per ring pair and direction, running between the two ring centres. */
-export function Dots({ moves, rings }: { moves: GroupedMove[]; rings: string[] }) {
+export function Dots(props: { moves: GroupedMove[]; batch: number; rings: string[] }) {
+  const { moves, batch, rings } = props;
   const centre = (index: number) => `${((index + 0.5) / rings.length) * 100}%`;
   return (
     <div className="rs-dots" aria-hidden="true">
@@ -16,7 +17,12 @@ export function Dots({ moves, rings }: { moves: GroupedMove[]; rings: string[] }
           '--rs-length': `${(Math.abs(b - a) / rings.length) * 100}%`,
         } as CSSProperties;
         return (
-          <span key={`${move.from} ${move.to}`} className={`rs-run rs-${way}`} style={style}>
+          <span
+            // A new key restarts the animation.
+            key={`${batch} ${move.from} ${move.to}`}
+            className={`rs-run rs-${way}`}
+            style={style}
+          >
             <span className="rs-runner">
               <span
                 className="rs-dot"

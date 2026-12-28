@@ -22,8 +22,29 @@ interface Pulse {
   until: number;
 }
 
+interface TeamRead {
+  open: boolean;
+  done: boolean;
+}
+
+// A failed read is silent; the next batch tries again.
+function readTeams(read: TeamRead, keep: (teams: Team[]) => void) {
+  if (read.open) return;
+  read.open = true;
+  api.getTeams().then(
+    (list) => {
+      read.open = false;
+      read.done = true;
+      keep(list.items);
+    },
+    () => {
+      read.open = false;
+    },
+  );
+}
+
 export function RingStrips({ flow, filters, setFilters }: SectionProps) {
-  const strips = buildStrips(flow.strips);
+  const strips = buildStrips(flow.strips, filters);
   const held = useHeldOrder(strips, (strip) => strip.key, flow.epoch);
   const [all, setAll] = useState(false);
   const { paused, setPaused, still } = useMotion();
@@ -33,6 +54,9 @@ export function RingStrips({ flow, filters, setFilters }: SectionProps) {
   /** One entry per ring and filterable origin, so a busy HQ does not grow it. */
   const [recent, setRecent] = useState<ReadonlyMap<string, Pulse>>(new Map());
   const [teams, setTeams] = useState<Team[]>([]);
+  const teamRead = useRef<TeamRead>({ open: false, done: false });
+  /** Numbers the drawn batches, so a repeated move sends a new dot. */
+  const [batch, setBatch] = useState(0);
 
   // The stream outlives renders, so its callbacks read the newest values here.
   const now = useRef({ flow, strips, still, teams });
@@ -42,12 +66,8 @@ export function RingStrips({ flow, filters, setFilters }: SectionProps) {
 
   const team = flow.shown.team;
   useEffect(() => {
-    if (!team) return;
     // Without the team's repositories nothing is drawn; the numbers still refresh.
-    api.getTeams().then(
-      (list) => setTeams(list.items),
-      () => {},
-    );
+    if (team) readTeams(teamRead.current, setTeams);
   }, [team]);
 
   useEffect(() => {
@@ -55,6 +75,7 @@ export function RingStrips({ flow, filters, setFilters }: SectionProps) {
     const onBatch = ({ items, hidden }: LiveBatch) => {
       const { flow, strips, still, teams } = now.current;
       flow.refresh('live');
+      if (flow.shown.team && !teamRead.current.done) readTeams(teamRead.current, setTeams);
       const repos = teams.find((t) => t.name === flow.shown.team)?.repos;
       const covered = items.filter(
         (item) => item.event.kind === 'transition' && inScope(item, flow.shown, repos),
@@ -76,6 +97,7 @@ export function RingStrips({ flow, filters, setFilters }: SectionProps) {
         }
       }
       setMoves(placed);
+      setBatch((n) => n + 1);
       setRecent((old) => new Map([...old, ...touched]));
     };
     return openLive({
@@ -119,6 +141,7 @@ export function RingStrips({ flow, filters, setFilters }: SectionProps) {
           key={strip.key}
           strip={strip}
           thresholds={thresholds}
+          batch={batch}
           chosen={filters.workflow === strip.key ? filters.states : []}
           moves={still ? [] : drawn.moves.filter((move) => move.strip === strip.key)}
           pulsing={(ring) => !still && pulses.has(ringId(strip.key, ring))}
