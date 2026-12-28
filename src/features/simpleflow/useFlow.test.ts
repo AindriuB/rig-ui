@@ -99,23 +99,90 @@ it('raises the epoch for a reader refresh and a filter change only', async () =>
   expect(epoch()).toBe(first + 2);
 });
 
-it('turns calls made during a request into one more', async () => {
+it('turns live refreshes made during a request into one more', async () => {
   const view = await start();
   let release!: (v: FlowSnapshot) => void;
   getFlow.mockImplementationOnce(() => new Promise((done) => (release = done)));
   act(() => view.result.current.refresh('live'));
   act(() => {
     view.result.current.refresh('live');
-    view.result.current.refresh('reader');
     view.result.current.refresh('live');
   });
+  // The poll and the return to the tab wait too.
+  await wait(60_000);
+  act(() => void document.dispatchEvent(new Event('visibilitychange')));
   expect(getFlow).toHaveBeenCalledTimes(2);
-  const before = view.result.current.epoch;
   release(snap());
   await wait();
   expect(getFlow).toHaveBeenCalledTimes(3);
-  // The reader asked while the first was in flight, so the next answer re-sorts.
-  expect(view.result.current.epoch).toBe(before + 1);
+});
+
+const later = '2027-01-01T00:00:00.000Z';
+
+it.each([
+  ['Refresh or Retry', none],
+  ['a filter change', { ...none, team: 't' }],
+])('starts a new read at once for %s while a read stalls', async (_, filters) => {
+  const view = await start();
+  let release!: (v: FlowSnapshot) => void;
+  getFlow.mockImplementationOnce(() => new Promise((done) => (release = done)));
+  act(() => view.result.current.refresh('live'));
+  getFlow.mockResolvedValue(snap({ asOf: later }));
+  if (filters === none) act(() => view.result.current.refresh('reader'));
+  else view.rerender(filters);
+  await wait();
+  expect(getFlow).toHaveBeenCalledTimes(3);
+  expect(view.result.current.page!.asOf).toBe(later);
+  const epoch = view.result.current.epoch;
+
+  // The older answer is ignored, and leaves neither a second poll nor a re-sort.
+  await wait(10_000);
+  release(snap({ nextExpiry: '2026-11-30T12:00:01.000Z' }));
+  await wait();
+  expect(view.result.current.page!.asOf).toBe(later);
+  await wait(20_000);
+  expect(getFlow).toHaveBeenCalledTimes(4);
+  expect(view.result.current.epoch).toBe(epoch);
+});
+
+it('keeps live refreshes waiting when a superseded read answers first', async () => {
+  const view = await start();
+  const releases: ((v: FlowSnapshot) => void)[] = [];
+  getFlow.mockImplementation(() => new Promise((done) => releases.push(done)));
+  act(() => view.result.current.refresh('live'));
+  act(() => view.result.current.refresh('reader'));
+  releases[0]!(snap());
+  await wait();
+  act(() => view.result.current.refresh('live'));
+  expect(getFlow).toHaveBeenCalledTimes(3);
+});
+
+it('shows loading, not the old alert, on a filter change after a failed first read', async () => {
+  getFlow.mockRejectedValueOnce(fail);
+  const view = await start();
+  getFlow.mockImplementation(() => new Promise(() => {}));
+  view.rerender({ ...none, team: 't' });
+  expect(view.result.current.phase).toBe('loading');
+});
+
+it('waits at least a second before reading again, however soon the expiry', async () => {
+  getFlow.mockResolvedValue(snap({ nextExpiry: flowFixture.asOf }));
+  await start();
+  await wait(999);
+  expect(getFlow).toHaveBeenCalledTimes(1);
+  await wait(1);
+  expect(getFlow).toHaveBeenCalledTimes(2);
+});
+
+it('still re-sorts on the next answer when a reader refresh fails', async () => {
+  const view = await start();
+  const first = view.result.current.epoch;
+  getFlow.mockRejectedValueOnce(fail);
+  act(() => view.result.current.refresh('reader'));
+  await wait();
+  expect(view.result.current.epoch).toBe(first);
+  await wait(30_000);
+  expect(view.result.current.epoch).toBe(first + 1);
 });
 
 it('never shows an answer or numbers that belong to earlier filters', async () => {

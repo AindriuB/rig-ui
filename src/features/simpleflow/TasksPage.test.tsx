@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { MockInstance } from 'vitest';
 import { api, ApiError } from '../../api/client';
 import { flowFixture } from '../../api/fixtures/flow';
 import type { TaskPage, TaskSummary } from '../../api/types';
+import { reasonLabel } from './TaskRow';
 import { TasksPage } from './TasksPage';
 
 const down = new ApiError(503, 'X', 'down');
@@ -32,11 +33,11 @@ const titles = () => screen.queryAllByRole('link', { name: /^Task / }).map((a) =
 const box = (name: string) => screen.getByRole('checkbox', { name });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 /** As a keyboard user does: the control holds the focus when it is used. */
-const use = (control: HTMLElement) => {
+const activate = (control: HTMLElement) => {
   act(() => control.focus());
   fireEvent.click(control);
 };
-const useButton = (name: string) => use(screen.getByRole('button', { name }));
+const activateButton = (name: string) => activate(screen.getByRole('button', { name }));
 const heading = () => screen.getByRole('heading', { name: 'Tasks' });
 
 let getTasks: MockInstance<typeof api.getTasks>;
@@ -129,6 +130,15 @@ it('appends the next page, focuses its first row and then drops Load more', asyn
   expect(screen.getByRole('link', { name: 'Task 3' })).toHaveFocus();
   expect(screen.getByText('4 tasks')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+});
+
+it('moves from Load more to the first new row while Load more stays', async () => {
+  getTasks.mockResolvedValueOnce(pageOf([1, 2], 'c1')).mockResolvedValueOnce(pageOf([3, 4], 'c2'));
+  await show();
+  activateButton('Load more');
+  await flush();
+  expect(screen.getByRole('button', { name: 'Load more' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Task 3' })).toHaveFocus();
 });
 
 it('ignores a late answer for an earlier filter choice', async () => {
@@ -297,13 +307,13 @@ it('keeps focus on the page when an extra filter checkbox or Clear filters goes 
   at('&waiting_on=zed');
   getTasks.mockResolvedValue(pageOf([]));
   await show();
-  use(box('zed'));
+  activate(box('zed'));
   await flush();
   expect(screen.queryByRole('checkbox', { name: 'zed' })).toBeNull();
   expect(heading()).toHaveFocus();
   fireEvent.click(box('Stuck'));
   await flush();
-  useButton('Clear filters');
+  activateButton('Clear filters');
   await flush();
   expect(heading()).toHaveFocus();
 });
@@ -313,7 +323,7 @@ it('focuses the heading when a Refresh answers with an empty list', async () => 
   await show();
   await act(() => vi.advanceTimersByTimeAsync(90_000));
   getTasks.mockResolvedValue(pageOf([]));
-  useButton('Refresh');
+  activateButton('Refresh');
   await flush();
   expect(heading()).toHaveFocus();
 });
@@ -321,7 +331,7 @@ it('focuses the heading when a Refresh answers with an empty list', async () => 
 it('keeps focus on the page while a Retry is read', async () => {
   getTasks.mockRejectedValueOnce(down).mockReturnValue(deferred<TaskPage>().promise);
   await show();
-  useButton('Retry');
+  activateButton('Retry');
   expect(heading()).toHaveFocus();
 });
 
@@ -502,7 +512,7 @@ it('focuses the first row after a reload from the start', async () => {
   await show();
   press('Load more');
   await flush();
-  useButton('Reload from the start');
+  activateButton('Reload from the start');
   await flush();
   expect(screen.getByRole('link', { name: 'Task 3' })).toHaveFocus();
 });
@@ -516,7 +526,7 @@ it('keeps focus on Load more while its Retry is read, and when that fails again'
   await show();
   press('Load more');
   await flush();
-  useButton('Retry');
+  activateButton('Retry');
   const more = screen.getByRole('button', { name: 'Load more' });
   expect(more).toHaveFocus();
   await act(async () => retry.reject(down));
@@ -573,13 +583,27 @@ it('loads more after a failed Refresh', async () => {
   expect(titles()).toEqual(['Task 1', 'Task 2']);
 });
 
+it('focuses the heading, not Load more, on the Retry of a failed Refresh', async () => {
+  vi.useFakeTimers();
+  getTasks
+    .mockResolvedValueOnce(pageOf([1], 'c1'))
+    .mockRejectedValueOnce(down)
+    .mockReturnValue(deferred<TaskPage>().promise);
+  await show();
+  await act(() => vi.advanceTimersByTimeAsync(90_000));
+  press('Refresh');
+  await flush();
+  activateButton('Retry');
+  expect(heading()).toHaveFocus();
+});
+
 it('leaves focus on a filter ticked while a Refresh is being read', async () => {
   vi.useFakeTimers();
   await show();
   await act(() => vi.advanceTimersByTimeAsync(90_000));
   getTasks.mockReturnValueOnce(deferred<TaskPage>().promise);
   press('Refresh');
-  use(box('Stuck'));
+  activate(box('Stuck'));
   await flush();
   expect(titles()).toEqual(['Task 1', 'Task 2']);
   expect(box('Stuck')).toHaveFocus();
@@ -633,4 +657,188 @@ it('does not restart the read time or the 90 seconds on Load more', async () => 
   expect(screen.getByText(/^Read at /).textContent).toBe(readAt);
   await act(() => vi.advanceTimersByTimeAsync(30_000));
   expect(screen.getByText(/may have changed/)).toBeInTheDocument();
+});
+
+it('offers one checkbox for a value the URL repeats, and unticking removes it', async () => {
+  at('&waiting_on=zed&waiting_on=zed&waiting_on=yan');
+  await show();
+  expect(screen.getAllByRole('checkbox', { name: 'zed' })).toHaveLength(1);
+  fireEvent.click(box('zed'));
+  expect(window.location.search).toBe('?view=list&waiting_on=yan');
+});
+
+it('counts the time the page was not running towards the 90 seconds', async () => {
+  vi.useFakeTimers();
+  await show();
+  const visible = () => act(() => void document.dispatchEvent(new Event('visibilitychange')));
+  vi.setSystemTime(Date.now() + 89_000);
+  visible();
+  expect(screen.queryByText(/may have changed/)).toBeNull();
+  vi.setSystemTime(Date.now() + 1_000);
+  visible();
+  expect(screen.getByText(/may have changed/)).toBeInTheDocument();
+});
+
+/** Presses the 90-second Refresh and leaves its read unanswered. */
+async function refreshing(first: TaskPage = pageOf([1, 2])) {
+  vi.useFakeTimers();
+  getTasks.mockResolvedValueOnce(first);
+  await show();
+  await act(() => vi.advanceTimersByTimeAsync(90_000));
+  const answer = deferred<TaskPage>();
+  getTasks.mockReturnValueOnce(answer.promise);
+  activateButton('Refresh');
+  return answer;
+}
+
+it('leaves focus where the reader has moved when a Refresh answers', async () => {
+  const answer = await refreshing();
+  act(() => box('Stuck').focus());
+  await act(async () => answer.resolve(pageOf([3])));
+  expect(box('Stuck')).toHaveFocus();
+});
+
+it('moves focus to the first row when a Refresh answers and nothing else has it', async () => {
+  const answer = await refreshing();
+  await act(async () => answer.resolve(pageOf([3])));
+  expect(screen.getByRole('link', { name: 'Task 3' })).toHaveFocus();
+});
+
+it('follows a Retry from the heading to the first row', async () => {
+  const answer = deferred<TaskPage>();
+  getTasks.mockRejectedValueOnce(down).mockReturnValue(answer.promise);
+  await show();
+  activateButton('Retry');
+  await act(async () => answer.resolve(pageOf([3])));
+  expect(screen.getByRole('link', { name: 'Task 3' })).toHaveFocus();
+});
+
+it('leaves focus where the reader has moved when Load more answers', async () => {
+  const more = deferred<TaskPage>();
+  getTasks.mockResolvedValueOnce(pageOf([1], 'c1')).mockReturnValue(more.promise);
+  await show();
+  activateButton('Load more');
+  act(() => box('Stuck').focus());
+  await act(async () => more.resolve(pageOf([2])));
+  expect(titles()).toEqual(['Task 1', 'Task 2']);
+  expect(box('Stuck')).toHaveFocus();
+});
+
+const expiredCursor = new ApiError(400, 'INVALID_CURSOR', '');
+const reloadButton = () => screen.getByRole('button', { name: 'Reload from the start' });
+const moreButton = () => screen.getByRole('button', { name: 'Load more' });
+
+it.each([
+  ['Load more', [expiredCursor]],
+  ['its Retry', [down, expiredCursor]],
+])('focuses Reload from the start when %s finds the cursor invalid', async (_, errors) => {
+  getTasks.mockResolvedValueOnce(pageOf([1], 'c1'));
+  for (const error of errors) getTasks.mockRejectedValueOnce(error);
+  await show();
+  activateButton('Load more');
+  await flush();
+  if (errors.length > 1) {
+    activateButton('Retry');
+    await flush();
+  }
+  expect(reloadButton()).toHaveFocus();
+});
+
+it('leaves focus where the reader has moved when the cursor is invalid', async () => {
+  const more = deferred<TaskPage>();
+  getTasks.mockResolvedValueOnce(pageOf([1], 'c1')).mockReturnValue(more.promise);
+  await show();
+  activateButton('Load more');
+  act(() => box('Stuck').focus());
+  await act(async () => more.reject(expiredCursor));
+  expect(box('Stuck')).toHaveFocus();
+});
+
+async function reloading() {
+  const answer = deferred<TaskPage>();
+  getTasks
+    .mockResolvedValueOnce(pageOf([1], 'c1'))
+    .mockRejectedValueOnce(expiredCursor)
+    .mockReturnValue(answer.promise);
+  await show();
+  activateButton('Load more');
+  await flush();
+  activateButton('Reload from the start');
+  return answer;
+}
+
+it('keeps focus on Load more while a reload from the start is read, and if it fails', async () => {
+  const answer = await reloading();
+  expect(moreButton()).toHaveFocus();
+  await act(async () => answer.reject(down));
+  expect(moreButton()).toHaveFocus();
+});
+
+it('moves from Load more to the first row when a reload from the start answers', async () => {
+  const answer = await reloading();
+  await act(async () => answer.resolve(pageOf([3], 'c2')));
+  expect(screen.getByRole('link', { name: 'Task 3' })).toHaveFocus();
+});
+
+it('focuses the heading when Load more meets an unknown parameter', async () => {
+  getTasks
+    .mockResolvedValueOnce(pageOf([1], 'c1'))
+    .mockRejectedValue(new ApiError(400, 'UNKNOWN_PARAMETER', ''));
+  vi.spyOn(api, 'getHqHealth').mockResolvedValue({ version: '0.9.3' });
+  await show();
+  activateButton('Load more');
+  await flush();
+  expect(heading()).toHaveFocus();
+});
+
+it('keeps a task whose id another repository also has', async () => {
+  getTasks
+    .mockResolvedValueOnce(pageOf([1], 'c1'))
+    .mockResolvedValue({ items: [task(1, { repo: 'other' })], next: null });
+  await show();
+  press('Load more');
+  await flush();
+  expect(titles()).toEqual(['Task 1', 'Task 1']);
+});
+
+it('does not take focus for a control the reader had already left', async () => {
+  const answer = await refreshing();
+  act(() => (document.activeElement as HTMLElement).blur());
+  await act(async () => answer.resolve(pageOf([])));
+  expect(document.body).toHaveFocus();
+});
+
+it('marks the list busy while a Refresh is read', async () => {
+  const answer = await refreshing();
+  expect(document.querySelector('[aria-busy="true"]')).toContainElement(screen.getByRole('list'));
+  await act(async () => answer.resolve(pageOf([3])));
+  expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+});
+
+it.each([
+  ['waiting_on', undefined, 'Waiting on a person'],
+  ['human_action', undefined, 'Needs someone'],
+  ['blocking_findings', undefined, 'Open blocking findings'],
+  ['inactive', undefined, 'No recent activity'],
+  ['stalled', 'HQ’s words', 'HQ’s words'],
+])('words the reason %s with text %s', (key, text, words) => {
+  expect(reasonLabel(key, text)).toBe(words);
+});
+
+it('counts one task in the singular, and offers no Clear filters without a filter', async () => {
+  getTasks.mockResolvedValueOnce(pageOf([1])).mockResolvedValue(pageOf([]));
+  await show();
+  expect(screen.getByText('1 task')).toBeInTheDocument();
+  cleanup();
+  await show();
+  expect(screen.getByText(/No task matches/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+});
+
+it('keeps Load more focusable while its page is read', async () => {
+  getTasks.mockResolvedValueOnce(pageOf([1], 'c1')).mockReturnValue(deferred<TaskPage>().promise);
+  await show();
+  press('Load more');
+  expect(moreButton()).toHaveAttribute('aria-disabled', 'true');
+  expect(moreButton()).toBeEnabled();
 });

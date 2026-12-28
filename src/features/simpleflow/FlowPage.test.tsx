@@ -9,6 +9,8 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/flow');
 });
 afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -75,5 +77,43 @@ it('marks the results as updating while they are for earlier filters', async () 
   read.mockImplementationOnce(() => new Promise(() => {}));
   fireEvent.click(screen.getByRole('button', { name: 'Show everything' }));
   expect(screen.getByText('Updating…')).toBeInTheDocument();
-  expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+  // Outside the busy element, or a screen reader may hold the announcement back.
+  const busy = document.querySelector('[aria-busy="true"]');
+  expect(busy).not.toBeNull();
+  expect(busy).not.toContainElement(screen.getByText('Updating…'));
+});
+
+it('keeps Pause and the latest change through a failed read', async () => {
+  vi.useFakeTimers();
+  let stream!: { onmessage: (m: { data: string }) => void };
+  vi.stubGlobal(
+    'EventSource',
+    class {
+      constructor() {
+        stream = this as unknown as typeof stream;
+      }
+      close() {}
+    },
+  );
+  window.history.replaceState(null, '', '/flow?dev=ada');
+  const read = getFlow();
+  render(<FlowPage />);
+  await act(async () => {});
+  const item = {
+    repo: 'rig-hq',
+    developer: 'ada',
+    workflow: { name: 'kit-loop', version: 7 },
+    event: { kind: 'transition', data: { from: 'implementing', to: 'reviewed' } },
+  };
+  act(() => stream.onmessage({ data: JSON.stringify(item) }));
+  await act(() => vi.advanceTimersByTimeAsync(3_000));
+  fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+  read.mockRejectedValueOnce(down);
+  fireEvent.click(screen.getByRole('button', { name: 'Show everything' }));
+  await act(async () => {});
+  expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t load Flow.');
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await act(async () => {});
+  expect(screen.getByRole('button', { name: 'Pause' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByText(/1 change: 1 to reviewed/)).toBeInTheDocument();
 });

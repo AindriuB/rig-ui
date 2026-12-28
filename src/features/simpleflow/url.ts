@@ -14,15 +14,18 @@ export interface TaskFilters extends PageFilters {
   waitingOn: string[];
 }
 
+// An empty value is no filter, as on the dashboard.
+const values = (params: URLSearchParams, name: string) => params.getAll(name).filter(Boolean);
+
 export function parseFilters(search: string): PageFilters {
   const params = new URLSearchParams(search);
   const team = params.get('team');
   const workflow = params.get('workflow');
   return {
     ...(team ? { team } : {}),
-    repos: params.getAll('repo'),
-    developers: params.getAll('dev'),
-    states: params.getAll('state'),
+    repos: values(params, 'repo'),
+    developers: values(params, 'dev'),
+    states: values(params, 'state'),
     ...(workflow ? { workflow } : {}),
   };
 }
@@ -31,9 +34,9 @@ export function parseTaskFilters(search: string): TaskFilters {
   const params = new URLSearchParams(search);
   return {
     ...parseFilters(search),
-    statuses: params.getAll('status'),
-    reasons: params.getAll('reason'),
-    waitingOn: params.getAll('waiting_on'),
+    statuses: values(params, 'status'),
+    reasons: values(params, 'reason'),
+    waitingOn: values(params, 'waiting_on'),
   };
 }
 

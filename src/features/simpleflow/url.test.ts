@@ -38,6 +38,18 @@ it('keeps every task filter through href then parse, always as the list view', (
   expect(tasksHref()).toBe('/tasks?view=list');
 });
 
+it('drops empty filter values', () => {
+  const search = '?repo=&dev=&state=&status=&reason=&waiting_on=&repo=a';
+  expect(parseTaskFilters(search)).toEqual({
+    repos: ['a'],
+    developers: [],
+    states: [],
+    statuses: [],
+    reasons: [],
+    waitingOn: [],
+  });
+});
+
 it('claims only /flow and the marked task list', () => {
   const at = (path: string) => {
     const url = new URL(path, 'http://x');

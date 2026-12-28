@@ -18,7 +18,7 @@ function Group(props: {
 }) {
   const { legend, options, selected, label, onChange } = props;
   // A value from the URL that HQ offers no choice for can still be removed.
-  const extra = selected
+  const extra = [...new Set(selected)]
     .filter((value) => !options.some((o) => o.value === value))
     .map((value) => ({ value, label: label(value) }));
   const all = [...options, ...extra];

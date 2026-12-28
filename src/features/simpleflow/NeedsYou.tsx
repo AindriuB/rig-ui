@@ -4,6 +4,7 @@ import { NEEDS_YOU_SHOWN } from './constants';
 import { useHeldOrder } from './heldOrder';
 import { reasonWords } from './Reasons';
 import { taskHref, tasksHref, type PageFilters } from './url';
+import { useSectionFocus } from './useSectionFocus';
 
 /** The first `limit` rows until asked for more; then focus goes to the first new one. */
 export function useMore<T>(items: T[], limit: number) {
@@ -35,10 +36,14 @@ export function NeedsYou({
   const { rows, hidden, showAll, firstNew } = useMore(held, NEEDS_YOU_SHOWN);
   // HQ sends at most 200 rows.
   const beyond = page.totals.yours - page.yours.length;
+  // After useMore's effect, so "Show n more" has already moved focus to its row.
+  const { target, box } = useSectionFocus<HTMLHeadingElement>();
   if (!held.length) return null;
   return (
-    <section>
-      <h2>Needs you</h2>
+    <section className="sf-section" {...box}>
+      <h2 ref={target} tabIndex={-1}>
+        Needs you
+      </h2>
       <ul className="sf-list">
         {rows.map((task, i) => (
           <li key={`${task.repo}/${task.id}`}>
