@@ -54,9 +54,10 @@ test('AC2 the other paths open what they did', async ({ signedIn: page }) => {
 });
 
 test('AC3 the title bar opens the new page with the filters', async ({ signedIn: page }) => {
-  await page.goto('/?repo=rig-ui&dev=cyd&state=planned');
+  const query = 'team=interface&repo=rig-ui&repo=rig&dev=cyd&state=planned&workflow=default+v1';
+  await page.goto(`/?${query}`);
   const link = page.getByRole('link', { name: 'New Flow' });
-  await expect(link).toHaveAttribute('href', '/flow?repo=rig-ui&dev=cyd&state=planned');
+  await expect(link).toHaveAttribute('href', `/flow?${query}`);
   await link.click();
   await expect(page.getByRole('button', { name: 'Show everything' })).toBeVisible();
 });
