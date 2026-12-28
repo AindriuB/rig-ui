@@ -65,23 +65,27 @@ async function read(filters: PageFilters) {
 export function useFlow(filters: PageFilters): Flow {
   const key = flowHref(filters);
   const [data, setData] = useState(empty);
-  const now = useRef({ key, shown: '', reorder: false, busy: false, again: false, live: true });
+  const now = useRef({ key, shown: '', reorder: false, busy: false, again: false, live: true, seq: 0 });
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const load = useCallback(async function load(): Promise<void> {
+  // `atOnce` is for the reader, who does not wait for a read that may have stalled.
+  const load = useCallback(async function load(atOnce = false): Promise<void> {
     const c = now.current;
-    if (c.busy) {
+    if (c.busy && !atOnce) {
       c.again = true;
       return;
     }
+    const token = ++c.seq;
     c.busy = true;
+    c.again = false;
+    if (atOnce) setData((d) => (d.phase === 'failed' ? { ...d, phase: 'loading' } : d));
     clearTimeout(timer.current);
     const asked = c.key;
     const reorder = c.reorder;
     c.reorder = false;
     let delay = POLL_MS;
-    // An answer for filters the reader has since left is dropped.
-    const current = () => c.live && asked === c.key;
+    // Only the newest read counts; a filter change starts one.
+    const current = () => c.live && token === c.seq;
     try {
       const { data: next, expiresIn } = await read(parseFilters(asked.split('?')[1] ?? ''));
       if (current()) {
@@ -95,10 +99,10 @@ export function useFlow(filters: PageFilters): Flow {
           stale: false,
           epoch: reorder ? d.epoch + 1 : d.epoch,
         }));
-      } else c.reorder ||= reorder;
+      }
     } catch (error) {
-      c.reorder ||= reorder;
       if (current()) {
+        c.reorder ||= reorder;
         if (error instanceof ApiError && error.status === 404) {
           const hqVersion = await api.getHqHealth().then(
             (h) => h.version,
@@ -115,6 +119,8 @@ export function useFlow(filters: PageFilters): Flow {
         }
       }
     }
+    // A newer read has taken over, the poll timer included.
+    if (token !== c.seq) return;
     c.busy = false;
     if (!c.live) return;
     if (c.again) {
@@ -145,20 +151,18 @@ export function useFlow(filters: PageFilters): Flow {
 
   useEffect(() => {
     const c = now.current;
-    if (c.key !== key) {
+    const changed = c.key !== key;
+    if (changed) {
       c.key = key;
       c.reorder = true;
     }
-    void load();
+    void load(changed);
   }, [key, load]);
 
   const refresh = useCallback(
     (by: 'reader' | 'live') => {
-      if (by === 'reader') {
-        now.current.reorder = true;
-        setData((d) => (d.phase === 'failed' ? { ...d, phase: 'loading' } : d));
-      }
-      void load();
+      if (by === 'reader') now.current.reorder = true;
+      void load(by === 'reader');
     },
     [load],
   );
