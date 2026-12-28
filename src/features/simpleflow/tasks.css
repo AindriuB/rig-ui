@@ -47,6 +47,10 @@
   gap: 4px 16px;
   color: var(--muted);
 }
+/* The shared chip's tint leaves some state colours under 4.5:1 in the light theme. */
+.sf .ui-chip {
+  background: var(--rig-surface);
+}
 /* Touch height on a phone; buttons, nav links and filter labels already have it. */
 @media (max-width: 600px) {
   .sf-title {
