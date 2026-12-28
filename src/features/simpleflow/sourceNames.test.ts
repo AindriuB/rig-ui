@@ -73,7 +73,7 @@ function words(file: string, text: string): Word[] {
       const isClass =
         parent?.name.getText() === 'className' ||
         (ts.isVariableDeclaration(node.parent) && classLists.has(node.parent.name.getText()));
-      const kind = isClass || ts.isStringLiteralLike(node) ? 'literal' : 'reader';
+      const kind: Word['kind'] = isClass || ts.isStringLiteralLike(node) ? 'literal' : 'reader';
       found.push(...(isClass ? value.split(/\s+/) : [value]).map((v) => ({ value: v, kind })));
     } else if (ts.isIdentifier(node) && isKey(node)) {
       found.push({ value: node.text, kind: 'key' });
