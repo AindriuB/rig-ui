@@ -135,6 +135,30 @@ it('never shows an answer or numbers that belong to earlier filters', async () =
   view.rerender({ ...none, team: 'u' });
   await wait();
   expect(view.result.current).toMatchObject({ phase: 'failed', page: undefined });
+
+  // Back before the answer arrives: it is dropped, though no failure clears the page.
+  getFlow.mockResolvedValue(snap());
+  view.rerender(none);
+  await wait();
+  getFlow.mockImplementationOnce(() => new Promise((done) => (release = done)));
+  view.rerender({ ...none, team: 'b' });
+  view.rerender(none);
+  getFlow.mockImplementation(() => new Promise(() => {}));
+  release(snap({ asOf: '2027-01-01T00:00:00.000Z' }));
+  await wait();
+  expect(view.result.current.page!.asOf).toBe(flowFixture.asOf);
+  expect(view.result.current.shown).toEqual(none);
+});
+
+it('keeps one poll chain however often Refresh is pressed', async () => {
+  const view = await start();
+  for (let press = 0; press < 3; press++) {
+    act(() => view.result.current.refresh('reader'));
+    await wait();
+  }
+  getFlow.mockClear();
+  await wait(30_000);
+  expect(getFlow).toHaveBeenCalledTimes(1);
 });
 
 it('reports a failed first read, and Retry loads', async () => {
