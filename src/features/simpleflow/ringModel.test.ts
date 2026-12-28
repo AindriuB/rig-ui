@@ -61,6 +61,26 @@ it('keeps the initial ring neutral and notes only its old tasks', () => {
   expect(figures(workflow(counts), 'planned').note).toBeNull();
 });
 
+it('shows the first ring like any other when HQ names no initial state', () => {
+  const state = { declared: true, final: false, yours: 0, onTrack: 0, unassessed: 0, finished: 0 };
+  const w = workflow(
+    {},
+    {
+      basis: 'observed',
+      initial: null,
+      oldInitial: 3,
+      states: [
+        { ...state, name: 'doing', open: 5, stuck: 5 },
+        { ...state, name: 'checking', open: 0, stuck: 0 },
+      ],
+      edges: [{ from: 'doing', to: 'checking', declared: false }],
+    },
+  );
+  const first = ringFigures(w, buildStrips([w])[0].rings[0]!, thresholds);
+  expect(first.segments.map((s) => [s.key, s.count])).toEqual([['stuck', 5]]);
+  expect(first.note).toBe('5 stuck');
+});
+
 it('counts finished tasks in the last ring and splits them by state', () => {
   const w = workflow({ merged: { finished: 22 }, dropped: { finished: 3 } });
   expect(figures(w, 'Finished')).toMatchObject({ count: 25, note: '3 dropped, 22 merged' });
@@ -89,6 +109,6 @@ it('names a destination only when every strip labels it the same', () => {
   expect(labelOf('verified')).toBe('verified');
   expect(labelOf('merged')).toBe('Finished');
   expect(labelOf('reviewed')).toBeNull();
-  expect(labelOf('changes')).toBeNull();
+  expect(labelOf('changes')).toBe('changes');
   expect(labelOf('nowhere')).toBeNull();
 });

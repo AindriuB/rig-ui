@@ -75,7 +75,8 @@ export function ringFigures(
   }
 
   const count = total((s) => s.open);
-  if (ring.kind === 'initial') {
+  // With no initial state from HQ the first ring is only a guess.
+  if (ring.kind === 'initial' && workflow.initial !== null) {
     // Waiting here is normal, so no status is picked out.
     const old = workflow.oldInitial;
     return {
@@ -99,19 +100,19 @@ export function ringFigures(
 const ringOf = (strip: StripModel, state: string) =>
   strip.rings.find((ring) => ring.states.includes(state));
 
-/** The ring label of a destination state, or null when the strips do not agree on one. */
+/** A destination's ring label, or its own name off the path; null when strips disagree. */
 export function labelFor(strips: readonly StripModel[]): (state: string) => string | null {
   return (state) => {
     const labels = new Set(
       strips
         .filter((strip) => stateOf(strip.workflow, state))
-        .map((strip) => ringOf(strip, state)?.label ?? null),
+        .map((strip) => ringOf(strip, state)?.label ?? state),
     );
     return labels.size === 1 ? [...labels][0]! : null;
   };
 }
 
-/** Whether a feed item is inside the repository, developer and team filters. */
+/** Whether a feed item is inside the repository, developer, team and workflow filters. */
 export function inScope(
   item: FeedItem,
   filters: PageFilters,
@@ -119,6 +120,9 @@ export function inScope(
 ) {
   if (filters.repos.length && !filters.repos.includes(item.repo)) return false;
   if (filters.developers.length && !filters.developers.includes(item.developer)) return false;
+  // HQ leaves tasks with no workflow out of a workflow filter's numbers.
+  if (filters.workflow && (!item.workflow || workflowLabel(item.workflow) !== filters.workflow))
+    return false;
   return !filters.team || !!teamRepos?.includes(item.repo);
 }
 

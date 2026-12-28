@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
-import type { Team } from '../../api/types';
+import type { FeedItem, Team } from '../../api/types';
 import { usePrefersReducedMotion } from '../../theme';
-import { groupMoves, summarise, type GroupedMove } from './changes';
+import { groupMoves, summarise, type PlacedMove } from './changes';
 import { BATCH_MS, RECENT_MS, STRIPS_SHOWN } from './constants';
 import { useHeldOrder } from './heldOrder';
 import { LatestChange } from './LatestChange';
@@ -15,19 +15,23 @@ import './rings.css';
 
 const ringId = (strip: string, ring: string) => JSON.stringify([strip, ring]);
 
+// Marks keep their feed item, so a filter change can leave out what it no longer covers.
+interface Pulse {
+  id: string;
+  item: FeedItem;
+  until: number;
+}
+
 export function RingStrips({ flow, filters, setFilters }: SectionProps) {
   const strips = buildStrips(flow.strips);
   const held = useHeldOrder(strips, (strip) => strip.key, flow.epoch);
   const [all, setAll] = useState(false);
   const { paused, setPaused, still } = useMotion();
   const reduced = usePrefersReducedMotion();
-  const [latest, setLatest] = useState<{ text: string | null; at: number | null }>({
-    text: null,
-    at: null,
-  });
-  const [moves, setMoves] = useState<GroupedMove[]>([]);
-  /** When each pulsing ring stops. */
-  const [recent, setRecent] = useState<ReadonlyMap<string, number>>(new Map());
+  const [latest, setLatest] = useState<{ items: FeedItem[]; at: number } | null>(null);
+  const [moves, setMoves] = useState<ReadonlyMap<FeedItem, PlacedMove>>(new Map());
+  /** One entry per ring and filterable origin, so a busy HQ does not grow it. */
+  const [recent, setRecent] = useState<ReadonlyMap<string, Pulse>>(new Map());
   const [teams, setTeams] = useState<Team[]>([]);
 
   // The stream outlives renders, so its callbacks read the newest values here.
@@ -51,21 +55,28 @@ export function RingStrips({ flow, filters, setFilters }: SectionProps) {
     const onBatch = ({ items, hidden }: LiveBatch) => {
       const { flow, strips, still, teams } = now.current;
       flow.refresh('live');
-      const text = summarise(items, labelFor(strips));
-      if (text) setLatest({ text, at: Date.now() });
-      if (hidden || still) return;
       const repos = teams.find((t) => t.name === flow.shown.team)?.repos;
-      const place = placer(strips);
-      const drawn = groupMoves(items, (item) =>
-        inScope(item, flow.shown, repos) ? place(item) : null,
+      const covered = items.filter(
+        (item) => item.event.kind === 'transition' && inScope(item, flow.shown, repos),
       );
-      setMoves(drawn.moves);
-      const touched = [
-        ...drawn.rings.map((r) => ringId(r.strip, r.ring)),
-        ...drawn.moves.flatMap((m) => [ringId(m.strip, m.from), ringId(m.strip, m.to)]),
-      ];
+      if (covered.length) setLatest({ items: covered, at: Date.now() });
+      if (hidden || still) return;
+      const place = placer(strips);
+      const placed = new Map<FeedItem, PlacedMove>();
       const until = Date.now() + RECENT_MS;
-      setRecent((old) => new Map([...old, ...touched.map((id) => [id, until] as const)]));
+      const touched: [string, Pulse][] = [];
+      for (const item of covered) {
+        const move = place(item);
+        if (!move) continue;
+        placed.set(item, move);
+        for (const ring of [move.from, move.to]) {
+          const id = ringId(move.strip, ring);
+          const origin = JSON.stringify([id, item.repo, item.developer, item.workflow]);
+          touched.push([origin, { id, item, until }]);
+        }
+      }
+      setMoves(placed);
+      setRecent((old) => new Map([...old, ...touched]));
     };
     return openLive({
       windowMs: BATCH_MS,
@@ -76,16 +87,16 @@ export function RingStrips({ flow, filters, setFilters }: SectionProps) {
 
   // Dots last one batch window.
   useEffect(() => {
-    if (!moves.length) return;
-    const timer = setTimeout(() => setMoves([]), BATCH_MS);
+    if (!moves.size) return;
+    const timer = setTimeout(() => setMoves(new Map()), BATCH_MS);
     return () => clearTimeout(timer);
   }, [moves]);
 
   useEffect(() => {
     if (!recent.size) return;
     const timer = setTimeout(
-      () => setRecent((old) => new Map([...old].filter(([, until]) => until > Date.now()))),
-      Math.min(...recent.values()) - Date.now(),
+      () => setRecent((old) => new Map([...old].filter(([, p]) => p.until > Date.now()))),
+      Math.min(...[...recent.values()].map((p) => p.until)) - Date.now(),
     );
     return () => clearTimeout(timer);
   }, [recent]);
@@ -93,6 +104,11 @@ export function RingStrips({ flow, filters, setFilters }: SectionProps) {
   const thresholds = flow.page?.thresholds;
   if (!thresholds) return null;
   const visible = all ? held : held.slice(0, STRIPS_SHOWN);
+  const repos = teams.find((t) => t.name === flow.shown.team)?.repos;
+  const covers = (item: FeedItem) => inScope(item, flow.shown, repos);
+  const drawn = groupMoves([...moves.keys()].filter(covers), (item) => moves.get(item) ?? null);
+  const pulses = new Set([...recent.values()].filter((p) => covers(p.item)).map((p) => p.id));
+  const text = latest && summarise(latest.items.filter(covers), labelFor(strips));
   const choose = (strip: StripModel, states: string[] | null) =>
     setFilters({ ...filters, workflow: states ? strip.key : undefined, states: states ?? [] });
 
@@ -104,8 +120,8 @@ export function RingStrips({ flow, filters, setFilters }: SectionProps) {
           strip={strip}
           thresholds={thresholds}
           chosen={filters.workflow === strip.key ? filters.states : []}
-          moves={still ? [] : moves.filter((move) => move.strip === strip.key)}
-          pulsing={(ring) => !still && recent.has(ringId(strip.key, ring))}
+          moves={still ? [] : drawn.moves.filter((move) => move.strip === strip.key)}
+          pulsing={(ring) => !still && pulses.has(ringId(strip.key, ring))}
           onChoose={(states) => choose(strip, states)}
         />
       ))}
@@ -114,7 +130,13 @@ export function RingStrips({ flow, filters, setFilters }: SectionProps) {
           {`Show ${held.length - visible.length} more`}
         </button>
       )}
-      <LatestChange {...latest} paused={paused} onPausedChange={setPaused} reduced={reduced} />
+      <LatestChange
+        text={text}
+        at={text ? latest.at : null}
+        paused={paused}
+        onPausedChange={setPaused}
+        reduced={reduced}
+      />
     </div>
   );
 }
