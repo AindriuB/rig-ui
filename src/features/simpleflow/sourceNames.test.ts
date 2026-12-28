@@ -15,25 +15,31 @@ interface Named {
   name: string;
 }
 
-const names = new Set(
-  files(join(root, 'fixtures/workflows')).flatMap((file) => {
-    const w = JSON.parse(readFileSync(file, 'utf8')) as Named & {
-      states: Named[];
-      groups?: Named[];
-    };
-    return [w, ...w.states, ...(w.groups ?? [])].map((n) => n.name);
-  }),
+const workflows = files(join(root, 'fixtures/workflows')).map(
+  (file) => JSON.parse(readFileSync(file, 'utf8')) as Named & { states: Named[]; groups?: Named[] },
 );
+const names = new Set(
+  workflows.flatMap((w) => [w, ...w.states, ...(w.groups ?? [])].map((n) => n.name)),
+);
+// Words such as "open" are ordinary English, so reader text fails only for these.
+const groups = new Set(workflows.flatMap((w) => (w.groups ?? []).map((g) => g.name)));
+const readerNames = new Set([...names].filter((name) => /[_-]/.test(name) || groups.has(name)));
+
+interface Word {
+  value: string;
+  /** JSX text or a fixed part of a template literal with substitutions. */
+  reader: boolean;
+}
 
 /** Every string literal, JSX text and CSS class in a source file. */
-function words(file: string, text: string): string[] {
+function words(file: string, text: string): Word[] {
   if (file.endsWith('.css')) {
     const code = text.replace(/\/\*[\s\S]*?\*\//g, '');
     const strings = [...code.matchAll(/(["'])(.*?)\1/g)].map((m) => m[2]);
     const classes = [...code.matchAll(/\.(-?[A-Za-z_][\w-]*)/g)].map((m) => m[1]);
-    return [...strings, ...classes];
+    return [...strings, ...classes].map((value) => ({ value, reader: false }));
   }
-  const found: string[] = [];
+  const found: Word[] = [];
   const visit = (node: ts.Node) => {
     if (ts.isStringLiteralLike(node) || ts.isJsxText(node) || ts.isTemplateLiteralToken(node)) {
       const value = node.text.trim();
@@ -41,7 +47,8 @@ function words(file: string, text: string): string[] {
       let parent: ts.Node | undefined = node.parent;
       while (parent && !ts.isJsxAttribute(parent)) parent = parent.parent;
       const isClass = parent?.name.getText() === 'className';
-      found.push(...(isClass ? value.split(/\s+/) : [value]));
+      const reader = !isClass && !ts.isStringLiteralLike(node);
+      found.push(...(isClass ? value.split(/\s+/) : [value]).map((v) => ({ value: v, reader })));
     }
     ts.forEachChild(node, visit);
   };
@@ -49,7 +56,10 @@ function words(file: string, text: string): string[] {
   return found;
 }
 
-const named = (file: string, text: string) => words(file, text).filter((word) => names.has(word));
+const named = (file: string, text: string) =>
+  words(file, text)
+    .filter(({ value, reader }) => (reader ? readerNames : names).has(value))
+    .map(({ value }) => value);
 
 describe('simple flow source', () => {
   it('finds names planted in a sample', () => {
@@ -57,8 +67,22 @@ describe('simple flow source', () => {
       const a = 'planned';
       const b = <p className={\`ring merged\`}> Authoring </p>;
       const c = \`kit-loop\`;
-      const d = 'not planned yet';`;
-    expect(named('sample.tsx', tsx)).toEqual(['planned', 'merged', 'Authoring', 'kit-loop']);
+      const d = 'not planned yet';
+      const e = <p>open</p>;
+      const f = <p>{n} changes</p>;
+      const g = \`\${n} open\`;
+      const h = <p>kit-loop</p>;
+      const i = \`\${n} Authoring\`;
+      const j = <p className={\`ring \${n} changes\`} />;`;
+    expect(named('sample.tsx', tsx)).toEqual([
+      'planned',
+      'merged',
+      'Authoring',
+      'kit-loop',
+      'kit-loop',
+      'Authoring',
+      'changes',
+    ]);
     const css = `/* .ready */ .ring.verified:hover { content: 'dropped'; margin: 0.5em; }`;
     expect(named('sample.css', css)).toEqual(['dropped', 'verified']);
   });

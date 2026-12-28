@@ -215,14 +215,21 @@ describe('stability', () => {
     ],
   });
 
-  it.each([...fixtures, overlapping])(
+  // The back edge between a and b depends on which successor the walk takes first.
+  const twoWay = workflow('s a b f!', 's>a s>b a>b b>a a>f b>f');
+
+  it('breaks a two-way cycle by name order', () => {
+    expect(deriveRings(twoWay).rings.map((r) => r.states)).toEqual([['s'], ['a'], ['b'], ['f']]);
+  });
+
+  it.each([...fixtures, overlapping, twoWay])(
     'ignores input order and counts for $name version $version',
     (w) => {
       expect(deriveRings(reordered(w))).toEqual(deriveRings(w));
     },
   );
 
-  it.each([...fixtures, overlapping])(
+  it.each([...fixtures, overlapping, twoWay])(
     'places every state of $name version $version exactly once',
     (w) => {
       const { rings, offPath } = deriveRings(w);
