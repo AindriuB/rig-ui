@@ -46,6 +46,7 @@ let buffering = false;
 let buffer: Frame[] = [];
 let openWaiter: (() => void) | null = null;
 let reloadHook: (() => void) | null = null;
+let taskAddedHook: (() => void) | null = null;
 const applied = new Set<string>();
 const lastApplied = new Map<TaskKey, Version>();
 const pending = new Map<TaskKey, { frames: Frame[] }>();
@@ -63,6 +64,10 @@ export function resetStreamState(): void {
 /** bootstrap registers how to run the load again (merge step 5). */
 export function setReloadHook(fn: (() => void) | null): void {
   reloadHook = fn;
+}
+/** bootstrap registers what to check after a live event adds a task. */
+export function setTaskAddedHook(fn: (() => void) | null): void {
+  taskAddedHook = fn;
 }
 /** Reserve the existing stream for a manual snapshot without resetting the cursor. */
 export function beginSnapshot(): boolean {
@@ -365,6 +370,7 @@ function startPending(key: TaskKey, item: FeedItem): void {
       }
       commit(d);
       emitAll(emits);
+      taskAddedHook?.();
     },
     () => {
       if (pending.get(key) === entry) pending.delete(key); // the next frame retries

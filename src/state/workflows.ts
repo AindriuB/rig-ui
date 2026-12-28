@@ -27,7 +27,9 @@ export function workflowChoices(
       missing.add(t.workflow.name);
     }
   }
-  for (const g of graphs) if (missing.has(g.name)) choices.set(workflowLabel(g), null);
+  // A repeated name proves HQ counts per version, so each graph is safe to show.
+  if (new Set(graphs.map((g) => g.name)).size === graphs.length)
+    for (const g of graphs) if (missing.has(g.name)) choices.set(workflowLabel(g), null);
   return choices;
 }
 
