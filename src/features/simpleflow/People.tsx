@@ -63,7 +63,7 @@ export function People({
   useEffect(() => {
     if (focused.current?.isConnected !== false) return;
     focused.current = null;
-    heading.current?.focus();
+    heading.current?.focus({ preventScroll: true });
   });
   const choose = (subject: string) =>
     setFilters({ ...filters, developers: chosen(subject) ? [] : [subject] });

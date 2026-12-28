@@ -20,7 +20,8 @@ function HandOnFocus({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const el = own.current!;
     return () => {
-      if (el.contains(document.activeElement)) el.closest<HTMLElement>('.sf-opened')?.focus();
+      if (el.contains(document.activeElement))
+        el.closest<HTMLElement>('.sf-opened')?.focus({ preventScroll: true });
     };
   }, []);
   return <div ref={own}>{children}</div>;

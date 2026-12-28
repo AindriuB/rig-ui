@@ -416,11 +416,13 @@ it('recovers 30 seconds after a failed read, moving focus off the removed Retry'
   read.mockRejectedValueOnce(new Error('down'));
   await tick(30_000);
   retry().focus();
+  const focus = vi.spyOn(opened()!, 'focus');
   read.mockResolvedValue(answer('a', 'b'));
   await tick(30_000);
   expect(stuck().queryByRole('alert')).toBeNull();
   expect(listed()).toEqual(['a', 'b']);
   expect(opened()).toHaveFocus();
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
 });
 
 it('drops a failure for filters the reader has left', async () => {
@@ -508,9 +510,12 @@ it('keeps focus on the pressed button of someone with open tasks when clearing',
 it('moves focus to the People heading when a new page hides the focused row', () => {
   const page = onlyZed();
   zedButton().focus();
+  const heading = screen.getByRole('heading', { name: 'People' });
+  const focus = vi.spyOn(heading, 'focus');
   page.rerender(everyone());
   expect(people().queryByRole('button', { name: /zed/ })).toBeNull();
-  expect(screen.getByRole('heading', { name: 'People' })).toHaveFocus();
+  expect(heading).toHaveFocus();
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
 });
 
 it.each([
