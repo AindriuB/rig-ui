@@ -1,0 +1,152 @@
+import type { FeedItem, FlowSnapshot, FlowWorkflow } from '../../api/types';
+import { sameWorkflow, workflowLabel } from '../../state/workflows';
+import type { Place } from './changes';
+import { deriveRings, type Ring } from './rings';
+import { STATUSES } from './status';
+import type { PageFilters } from './url';
+
+export interface StripModel {
+  /** Also the value of the `workflow` filter. */
+  key: string;
+  title: string;
+  workflow: FlowWorkflow;
+  rings: Ring[];
+  offPath: { name: string; open: number }[];
+  observed: boolean;
+  open: number;
+}
+
+export interface Segment {
+  key: string;
+  className: string;
+  count: number;
+}
+
+export interface RingFigures {
+  count: number;
+  segments: Segment[];
+  note: string | null;
+}
+
+/** Most open work first. */
+export function buildStrips(workflows: readonly FlowWorkflow[]): StripModel[] {
+  return workflows
+    .map((workflow) => {
+      const { rings, offPath, observed } = deriveRings(workflow);
+      const key = workflowLabel(workflow);
+      return {
+        key,
+        title: workflow.name ? key : 'No workflow',
+        workflow,
+        rings,
+        offPath: offPath
+          .map((name) => ({ name, open: stateOf(workflow, name)?.open ?? 0 }))
+          .filter((state) => state.open > 0),
+        observed,
+        open: workflow.states.reduce((sum, state) => sum + state.open, 0),
+      };
+    })
+    .sort((a, b) => b.open - a.open);
+}
+
+const stateOf = (workflow: FlowWorkflow, name: string) =>
+  workflow.states.find((state) => state.name === name);
+
+function ageOf(days: number) {
+  return days % 7 === 0 ? `${days / 7} weeks` : `${days} days`;
+}
+
+export function ringFigures(
+  workflow: FlowWorkflow,
+  ring: Ring,
+  thresholds: FlowSnapshot['thresholds'],
+): RingFigures {
+  const states = ring.states.flatMap((name) => stateOf(workflow, name) ?? []);
+  const total = (of: (state: (typeof states)[number]) => number) =>
+    states.reduce((sum, state) => sum + of(state), 0);
+
+  if (ring.kind === 'final') {
+    const split =
+      states.length > 1
+        ? states.filter((s) => s.finished > 0).map((s) => `${s.finished} ${s.name}`)
+        : [];
+    const note = split.join(', ') || `last ${thresholds.finishedDays} days`;
+    return { count: total((s) => s.finished), segments: [], note };
+  }
+
+  const count = total((s) => s.open);
+  if (ring.kind === 'initial') {
+    // Waiting here is normal, so no status is picked out.
+    const old = workflow.oldInitial;
+    return {
+      count,
+      segments: count ? [{ key: 'neutral', className: 'rs-neutral', count }] : [],
+      note: old > 0 ? `${old} older than ${ageOf(thresholds.oldDays)}` : null,
+    };
+  }
+
+  const segments = STATUSES.map((s) => ({ ...s, count: total((state) => state[s.count]) })).filter(
+    (s) => s.count,
+  );
+  const urgent = segments.find((s) => s.key !== 'on_track');
+  return {
+    count,
+    segments: segments.map(({ key, className, count }) => ({ key, className, count })),
+    note: urgent ? `${urgent.count} ${urgent.label.toLowerCase()}` : null,
+  };
+}
+
+const ringOf = (strip: StripModel, state: string) =>
+  strip.rings.find((ring) => ring.states.includes(state));
+
+/** The ring label of a destination state, or null when the strips do not agree on one. */
+export function labelFor(strips: readonly StripModel[]): (state: string) => string | null {
+  return (state) => {
+    const labels = new Set(
+      strips
+        .filter((strip) => stateOf(strip.workflow, state))
+        .map((strip) => ringOf(strip, state)?.label ?? null),
+    );
+    return labels.size === 1 ? [...labels][0]! : null;
+  };
+}
+
+/** Whether a feed item is inside the repository, developer and team filters. */
+export function inScope(
+  item: FeedItem,
+  filters: PageFilters,
+  teamRepos: readonly string[] | undefined,
+) {
+  if (filters.repos.length && !filters.repos.includes(item.repo)) return false;
+  if (filters.developers.length && !filters.developers.includes(item.developer)) return false;
+  return !filters.team || !!teamRepos?.includes(item.repo);
+}
+
+/** Where a move is drawn. A side state leaves only its main-path ring touched. */
+export function placer(strips: readonly StripModel[]): Place {
+  return (item) => {
+    if (item.event.kind !== 'transition') return null;
+    const { from, to } = item.event.data;
+    const named = item.workflow;
+    const fits = strips.filter(
+      (s) =>
+        (!named || sameWorkflow(s.workflow, named)) &&
+        stateOf(s.workflow, from) &&
+        stateOf(s.workflow, to),
+    );
+    if (fits.length !== 1) return null;
+    const strip = fits[0]!;
+    const a = ringOf(strip, from);
+    const b = ringOf(strip, to);
+    const start = a ?? b;
+    const end = b ?? a;
+    if (!start || !end) return null;
+    return {
+      strip: strip.key,
+      from: start.key,
+      to: end.key,
+      forward: strip.rings.indexOf(end) > strip.rings.indexOf(start),
+      label: end.label,
+    };
+  };
+}

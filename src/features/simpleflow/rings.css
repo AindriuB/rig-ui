@@ -1,0 +1,236 @@
+.rs {
+  display: grid;
+  gap: 24px;
+  margin: 24px 0;
+}
+.rs h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.rs-basis {
+  margin: 0;
+  color: var(--muted);
+}
+
+.rs-track {
+  position: relative;
+  /* A runner reaches past its path while it moves. */
+  overflow: hidden;
+}
+.rs-rings {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 10px 0;
+  list-style: none;
+}
+.rs-rings li {
+  position: relative;
+}
+/* The joining line, from one ring centre to the next. */
+.rs-rings li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 23px;
+  left: 50%;
+  width: 100%;
+  border-top: 2px solid var(--line);
+}
+.sf .rs-ring {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  color: inherit;
+}
+.sf .rs-ring:hover {
+  text-decoration: none;
+}
+.rs-ring:hover .rs-label {
+  text-decoration: underline;
+}
+.rs-circle {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+.rs-donut {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  transform: rotate(-90deg);
+}
+.rs-donut circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5;
+}
+.rs-donut .rs-base {
+  fill: var(--rig-surface);
+  stroke: var(--line);
+}
+.rs-neutral {
+  color: var(--muted);
+}
+.rs-ring[aria-pressed='true'] .rs-donut .rs-base {
+  fill: var(--rig-accent);
+}
+.rs-ring[aria-pressed='true'] .rs-count {
+  color: var(--rig-on-accent);
+}
+.rs-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.rs-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.rs-note {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.rs-pulse {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--rig-accent);
+  border-radius: 50%;
+  animation: rs-pulse 2s ease-out infinite;
+}
+@keyframes rs-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+.rs-dots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* Ring centres are 34px from the top: 10px of padding and half a circle. */
+.rs-run {
+  position: absolute;
+  left: var(--rs-start);
+  width: var(--rs-length);
+  height: 0;
+}
+.rs-run.rs-forward {
+  top: 18px;
+}
+.rs-run.rs-return {
+  top: 50px;
+}
+.rs-runner {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: rs-across 2.5s ease-in-out both;
+}
+.rs-return .rs-runner {
+  animation-direction: reverse;
+}
+.rs-dot {
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 600;
+}
+.rs-forward .rs-dot {
+  background: var(--rig-accent);
+  color: var(--rig-on-accent);
+}
+.rs-return .rs-dot {
+  background: var(--rig-text);
+  color: var(--rig-surface);
+}
+@keyframes rs-across {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Vertical: rows of equal height, so ring centres stay evenly spaced. */
+.rs-track[data-layout='column'] .rs-rings {
+  grid-auto-flow: row;
+  grid-auto-rows: 1fr;
+  padding: 0;
+}
+.rs-track[data-layout='column'] .rs-rings li {
+  display: flex;
+  align-items: center;
+  padding: 6px 0;
+}
+.rs-track[data-layout='column'] .rs-rings li:not(:last-child)::before {
+  top: 50%;
+  left: 43px;
+  width: 0;
+  height: 100%;
+  border-top: 0;
+  border-left: 2px solid var(--line);
+}
+.sf .rs-track[data-layout='column'] .rs-ring {
+  flex-direction: row;
+  gap: 24px;
+  padding-left: 20px;
+  text-align: left;
+}
+.rs-track[data-layout='column'] .rs-text {
+  align-items: flex-start;
+}
+/* Forward runs down the right of the line, return up the left. */
+.rs-track[data-layout='column'] .rs-run {
+  top: var(--rs-start);
+  width: 0;
+  height: var(--rs-length);
+}
+.rs-track[data-layout='column'] .rs-run.rs-forward {
+  left: 60px;
+}
+.rs-track[data-layout='column'] .rs-run.rs-return {
+  left: 28px;
+}
+.rs-track[data-layout='column'] .rs-runner {
+  animation-name: rs-down;
+}
+@keyframes rs-down {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+.rs-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  color: var(--muted);
+}
+.sf .rs-side button[aria-pressed='true'] {
+  text-decoration: underline;
+}
