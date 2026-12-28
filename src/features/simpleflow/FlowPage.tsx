@@ -54,9 +54,10 @@ export function FlowPage() {
         {phase === 'loading' && <p role="status">Loading…</p>}
         {phase === 'failed' && <RetryNotice message="Couldn’t load Flow." onRetry={retry} />}
         {phase === 'too-old' && <NeedsNewerHq version={flow.hqVersion} />}
-        {phase === 'loaded' && (
+        {updating && <p role="status">Updating…</p>}
+        {/* Kept through a failed read, so RingStrips keeps Pause and the latest change. */}
+        {phase !== 'too-old' && (
           <div aria-busy={updating}>
-            {updating && <p role="status">Updating…</p>}
             <Headline flow={flow} filters={filters} setFilters={setFilters} />
             <RingStrips flow={flow} filters={filters} setFilters={setFilters} />
             <Sections flow={flow} filters={filters} setFilters={setFilters} />
