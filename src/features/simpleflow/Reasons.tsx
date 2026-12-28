@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../../api/client';
 import type { FlowReason, FlowSnapshot, TaskReason, TaskSummary } from '../../api/types';
 import { formatDuration } from '../../lib/format';
@@ -12,6 +12,18 @@ export function reasonWords({ kind, text }: TaskReason) {
   if (kind === 'human_action') return `Needs someone to ${text}`;
   if (kind === 'waiting_on') return `Waiting on ${text}`;
   return text;
+}
+
+/** If focus is inside when this is removed, moves it to the opened reason. */
+function HandOnFocus({ children }: { children: ReactNode }) {
+  const own = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = own.current!;
+    return () => {
+      if (el.contains(document.activeElement)) el.closest<HTMLElement>('.sf-opened')?.focus();
+    };
+  }, []);
+  return <div ref={own}>{children}</div>;
 }
 
 function ReasonTasks({
@@ -37,7 +49,12 @@ function ReasonTasks({
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // HQ can swap tasks without changing the count or wait, so read again after a while.
-    const later = () => (timer = setTimeout(() => setAttempt((n) => n + 1), POLL_MS));
+    const again = () => {
+      if (!document.hidden) setAttempt((n) => n + 1);
+    };
+    const later = () => (timer = setTimeout(again, POLL_MS));
+    // A hidden tab skips its read, so this is what starts them again.
+    document.addEventListener('visibilitychange', again);
     const f = parseTaskFilters(href.slice(href.indexOf('?')));
     api
       .getTasks({
@@ -68,6 +85,7 @@ function ReasonTasks({
     return () => {
       live = false;
       clearTimeout(timer);
+      document.removeEventListener('visibilitychange', again);
     };
     // The count, wait and epoch are not sent: a change in one means read again.
   }, [href, reason.count, reason.since, epoch, attempt]);
@@ -75,14 +93,17 @@ function ReasonTasks({
   const current = result.href === href;
   const items = useHeldOrder(current ? result.items : [], (t) => `${t.repo}/${t.id}`, result.epoch);
   const retry = () => {
-    setResult((r) => ({ ...r, href: undefined, failed: false }));
+    // With no rows to keep, say Loading again.
+    setResult((r) => ({ ...r, href: r.items.length ? r.href : undefined, failed: false }));
     setAttempt((n) => n + 1);
   };
   return (
-    <div className="sf-opened">
+    <div className="sf-opened" tabIndex={-1}>
       {!current && <p role="status">Loading…</p>}
       {current && result.failed && (
-        <RetryNotice message="Couldn’t load these tasks." onRetry={retry} />
+        <HandOnFocus>
+          <RetryNotice message="Couldn’t load these tasks." onRetry={retry} />
+        </HandOnFocus>
       )}
       <ul>
         {items.map((task) => (

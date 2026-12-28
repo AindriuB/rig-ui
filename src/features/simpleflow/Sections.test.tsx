@@ -364,3 +364,129 @@ it('drops an answer for filters the reader has left', async () => {
   await act(async () => late(answer('old')));
   expect(listed()).toEqual(['new']);
 });
+
+const hide = (hidden: boolean) => {
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
+  act(() => void document.dispatchEvent(new Event('visibilitychange')));
+};
+
+it('stops reading an opened reason while the tab is hidden, and reads when shown', async () => {
+  const { read } = await open('a');
+  hide(true);
+  await tick(90_000);
+  expect(read).toHaveBeenCalledTimes(1);
+  hide(false);
+  await tick();
+  expect(read).toHaveBeenCalledTimes(2);
+  await tick(30_000);
+  expect(read).toHaveBeenCalledTimes(3);
+});
+
+const retry = () => stuck().getByRole('button', { name: 'Retry' });
+const opened = () => stuck().getByRole('link', { name: 'See all in Tasks' }).parentElement;
+
+it('keeps the rows and focus through a Retry, also when the retry fails', async () => {
+  const { read } = await open('a', 'b');
+  read.mockRejectedValue(new Error('down'));
+  await tick(30_000);
+  let fail: (error: Error) => void = () => {};
+  read.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+  retry().focus();
+  click(retry());
+  expect(listed()).toEqual(['a', 'b']);
+  expect(opened()).toHaveFocus();
+  await act(async () => fail(new Error('down')));
+  stuck().getByRole('alert');
+  expect(listed()).toEqual(['a', 'b']);
+});
+
+it('says it is loading while retrying a read that showed no rows', async () => {
+  const read = getTasks();
+  read.mockRejectedValueOnce(new Error('down'));
+  show(merge());
+  click(reasonButton(/merge/));
+  await stuck().findByRole('alert');
+  read.mockReturnValueOnce(new Promise(() => {}));
+  click(retry());
+  stuck().getByRole('status');
+});
+
+it('recovers 30 seconds after a failed read, moving focus off the removed Retry', async () => {
+  const { read } = await open('a');
+  read.mockRejectedValueOnce(new Error('down'));
+  await tick(30_000);
+  retry().focus();
+  read.mockResolvedValue(answer('a', 'b'));
+  await tick(30_000);
+  expect(stuck().queryByRole('alert')).toBeNull();
+  expect(listed()).toEqual(['a', 'b']);
+  expect(opened()).toHaveFocus();
+});
+
+it('drops a failure for filters the reader has left', async () => {
+  vi.useFakeTimers();
+  let fail: (error: Error) => void = () => {};
+  vi.spyOn(api, 'getTasks')
+    .mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+    .mockResolvedValue(answer('new'));
+  const page = show(merge());
+  click(reasonButton(/merge/));
+  page.rerender(view(merge(), { search: '?repo=rig' }));
+  await tick();
+  await act(async () => fail(new Error('down')));
+  expect(stuck().queryByRole('alert')).toBeNull();
+  expect(listed()).toEqual(['new']);
+});
+
+it('shows no rows of the old filters when the read for new ones fails', async () => {
+  const { read, page } = await open('a');
+  read.mockRejectedValue(new Error('down'));
+  page.rerender(view(merge(), { search: '?repo=rig' }));
+  await tick();
+  stuck().getByRole('alert');
+  expect(listed()).toEqual([]);
+});
+
+it.each([
+  ['the waiting link', 1],
+  ['the row', 0],
+])('focuses %s when the first new person has no button', (_, waitingFor) => {
+  const idle = ['g', 'h'].map((s) => person(s, { open: 0, waitingFor }));
+  show({ people: [...['a', 'b', 'c', 'd', 'e', 'f'].map((s) => person(s)), ...idle] });
+  click(people().getByRole('button', { name: 'Show 2 more' }));
+  const row = rows(people())[6]!;
+  expect(waitingFor ? within(row).getByRole('link') : row).toHaveFocus();
+});
+
+it('presses and chooses from the chosen filters, and links with the shown ones', () => {
+  const chose = vi.fn();
+  const shown = parseFilters('?repo=rig&dev=ann');
+  const filters = parseFilters('?repo=hq&dev=bo');
+  const page = { ...flowFixture, people: [person('ann', { waitingFor: 1 }), person('bo')] };
+  const flow = { page, shown, epoch: 0 } as unknown as Flow;
+  render(<Sections flow={flow} filters={filters} setFilters={chose} />);
+  const button = (name: RegExp) => people().getByRole('button', { name });
+  expect(button(/bo$/)).toHaveAttribute('aria-pressed', 'true');
+  expect(button(/ann$/)).toHaveAttribute('aria-pressed', 'false');
+  click(button(/ann$/));
+  expect(chose).toHaveBeenCalledWith({ ...filters, developers: ['ann'] });
+  expect(people().getByRole('link', { name: '1 task waits for them' })).toHaveAttribute(
+    'href',
+    '/tasks?view=list&repo=rig&dev=ann&waiting_on=ann',
+  );
+});
+
+it('offers no more people when the only one beyond 6 is chosen', () => {
+  show({ people: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((s) => person(s)) }, { search: '?dev=g' });
+  expect(rows(people())).toHaveLength(7);
+  expect(people().queryByRole('button', { name: /more/ })).toBeNull();
+});
+
+it('moves focus to the People heading when clearing removes the pressed button', () => {
+  const listedPeople = [person('ann', { open: 0, waitingFor: 1 }), person('bo')];
+  show({ people: listedPeople }, { search: '?dev=ann' });
+  const ann = people().getByRole('button', { name: /ann/ });
+  ann.focus();
+  click(ann);
+  expect(screen.getByRole('heading', { name: 'People' })).toHaveFocus();
+});

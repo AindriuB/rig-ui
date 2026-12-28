@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { FlowPerson, FlowSnapshot } from '../../api/types';
 import { Avatar } from '../../ui';
 import { PEOPLE_SHOWN } from './constants';
@@ -55,45 +56,65 @@ export function People({
   const visible = [...rows, ...below];
   // The first row that "Show n more" reveals; a chosen one is already in view.
   const firstHidden = held.findIndex((p, i) => i >= PEOPLE_SHOWN && !chosen(p.subject));
-  const choose = (subject: string) =>
+  const heading = useRef<HTMLHeadingElement>(null);
+  const choose = ({ subject, open }: FlowPerson) => {
+    // Clearing someone with nothing open removes their button.
+    if (chosen(subject) && !open) heading.current?.focus();
     setFilters({ ...filters, developers: chosen(subject) ? [] : [subject] });
+  };
   if (!held.length) return null;
   return (
     <section>
-      <h2>People</h2>
+      <h2 ref={heading} tabIndex={-1}>
+        People
+      </h2>
       <ul className="sf-list">
-        {visible.map((person) => (
-          <li key={person.subject}>
-            {person.open > 0 || chosen(person.subject) ? (
-              <button
-                type="button"
-                ref={
-                  person === held[firstHidden] ? (el) => void (firstNew.current = el) : undefined
-                }
-                data-subject={person.subject}
-                aria-pressed={chosen(person.subject)}
-                onClick={() => choose(person.subject)}
-              >
-                <Avatar subject={person.subject} /> {person.subject}
-              </button>
-            ) : (
-              <span>
-                <Avatar subject={person.subject} /> {person.subject}
-              </span>
-            )}
-            {person.open > 0 && (
-              <>
-                <span>{`${person.open} open`}</span>
-                <SplitBar person={person} />
-              </>
-            )}
-            {person.waitingFor > 0 && (
-              <a href={tasksHref({ ...shown, waitingOn: [person.subject] })}>
-                {`${tasks(person.waitingFor)} ${person.waitingFor === 1 ? 'waits' : 'wait'} for them`}
-              </a>
-            )}
-          </li>
-        ))}
+        {visible.map((person) => {
+          const button = person.open > 0 || chosen(person.subject);
+          // "Show n more" focuses the first new row's button, else its link, else the row.
+          const mark =
+            person === held[firstHidden]
+              ? (el: HTMLElement | null) => void (firstNew.current = el)
+              : undefined;
+          const bare = !button && !person.waitingFor;
+          return (
+            <li
+              key={person.subject}
+              ref={bare ? mark : undefined}
+              tabIndex={bare && mark ? -1 : undefined}
+            >
+              {button ? (
+                <button
+                  type="button"
+                  ref={mark}
+                  data-subject={person.subject}
+                  aria-pressed={chosen(person.subject)}
+                  onClick={() => choose(person)}
+                >
+                  <Avatar subject={person.subject} /> {person.subject}
+                </button>
+              ) : (
+                <span>
+                  <Avatar subject={person.subject} /> {person.subject}
+                </span>
+              )}
+              {person.open > 0 && (
+                <>
+                  <span>{`${person.open} open`}</span>
+                  <SplitBar person={person} />
+                </>
+              )}
+              {person.waitingFor > 0 && (
+                <a
+                  ref={button ? undefined : mark}
+                  href={tasksHref({ ...shown, waitingOn: [person.subject] })}
+                >
+                  {`${tasks(person.waitingFor)} ${person.waitingFor === 1 ? 'waits' : 'wait'} for them`}
+                </a>
+              )}
+            </li>
+          );
+        })}
       </ul>
       {hidden > below.length && (
         <button type="button" onClick={showAll}>
