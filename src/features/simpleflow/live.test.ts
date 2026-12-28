@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FeedItem } from '../../api/types';
+import { api, ApiError } from '../../api/client';
+import type { FeedItem, Me } from '../../api/types';
 import { openLive, type LiveBatch } from './live';
 
 class FakeES {
@@ -33,6 +34,7 @@ beforeEach(() => {
   FakeES.instances = [];
   vi.stubGlobal('EventSource', FakeES);
   hidden = false;
+  vi.spyOn(api, 'getMe').mockResolvedValue({} as Me);
   vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
   batches = [];
   reconnects = 0;
@@ -86,16 +88,16 @@ describe('openLive', () => {
     expect(batches[2]!.hidden).toBe(false);
   });
 
-  it('reconnects with no cursor and replays nothing after an error', () => {
+  it('reconnects with no cursor and replays nothing after an error', async () => {
     const first = last();
     first.onopen?.();
     first.frame(1);
     first.onerror?.();
     expect(first.closed).toBe(true);
     first.frame(2);
-    vi.advanceTimersByTime(999);
+    await vi.advanceTimersByTimeAsync(999);
     expect(FakeES.instances).toHaveLength(1);
-    vi.advanceTimersByTime(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(last().url).toBe('/api/v1/events/stream');
     expect(reconnects).toBe(0);
     last().onopen?.();
@@ -104,19 +106,52 @@ describe('openLive', () => {
     expect(batches).toHaveLength(0);
   });
 
-  it('backs off from 1 to 30 seconds and starts again after an open', () => {
+  it('backs off from 1 to 30 seconds and starts again after an open', async () => {
     for (const delay of [1000, 2000, 4000, 8000, 16_000, 30_000, 30_000]) {
       const count = FakeES.instances.length;
       last().onerror?.();
-      vi.advanceTimersByTime(delay - 1);
+      await vi.advanceTimersByTimeAsync(delay - 1);
       expect(FakeES.instances).toHaveLength(count);
-      vi.advanceTimersByTime(1);
+      await vi.advanceTimersByTimeAsync(1);
       expect(FakeES.instances).toHaveLength(count + 1);
     }
     last().onopen?.();
     last().onerror?.();
-    vi.advanceTimersByTime(1000);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(FakeES.instances).toHaveLength(9);
+  });
+
+  it.each(['NO_SESSION', 'SESSION_EXPIRED'])('stops retrying on 401 %s', async (code) => {
+    vi.mocked(api.getMe).mockRejectedValue(new ApiError(401, code, ''));
+    last().onerror?.();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(api.getMe).toHaveBeenCalledTimes(1);
+    expect(FakeES.instances).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([new ApiError(401, 'UNKNOWN', ''), new ApiError(503, 'UNKNOWN', ''), new TypeError()])(
+    'keeps retrying when the probe fails with %s',
+    async (error) => {
+      vi.mocked(api.getMe).mockRejectedValue(error);
+      last().onerror?.();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(FakeES.instances).toHaveLength(2);
+    },
+  );
+
+  it('leaves nothing when closed while the probe is pending', async () => {
+    let answer!: (me: Me) => void;
+    vi.mocked(api.getMe).mockReturnValue(new Promise<Me>((resolve) => (answer = resolve)));
+    last().onerror?.();
+    // The backoff has elapsed, so only the probe is outstanding.
+    await vi.advanceTimersByTimeAsync(1000);
+    close();
+    answer({} as Me);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(FakeES.instances).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(reconnects).toBe(0);
   });
 
   it('leaves no timer, source or callback when closed with a batch pending', () => {

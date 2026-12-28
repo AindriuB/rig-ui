@@ -1,8 +1,13 @@
-import { streamUrl } from '../../api/client';
+import { api, ApiError, streamUrl } from '../../api/client';
 import type { FeedItem } from '../../api/types';
 
 const BACKOFF_START_MS = 1000;
 const BACKOFF_CAP_MS = 30_000;
+
+const isSessionError = (e: unknown) =>
+  e instanceof ApiError &&
+  e.status === 401 &&
+  (e.code === 'NO_SESSION' || e.code === 'SESSION_EXPIRED');
 
 export interface LiveBatch {
   items: FeedItem[];
@@ -25,6 +30,7 @@ export function openLive({ windowMs, onBatch, onReconnect }: LiveOptions): () =>
   let items: FeedItem[] = [];
   let hidden = false;
   let lost = false;
+  let closed = false;
 
   const drop = () => {
     clearTimeout(batchTimer);
@@ -70,13 +76,26 @@ export function openLive({ windowMs, onBatch, onReconnect }: LiveOptions): () =>
       // Close even if the browser would retry: its Last-Event-ID replays missed events.
       drop();
       lost = true;
-      retryTimer = setTimeout(connect, backoff);
+      // One /auth/me probe per backoff step: an expired session must not loop.
+      const probe = api.getMe().then(
+        () => true,
+        (e: unknown) => !isSessionError(e),
+      );
+      retryTimer = setTimeout(() => {
+        void probe.then((ok) => {
+          if (ok && !closed) connect();
+        });
+      }, backoff);
       backoff = Math.min(backoff * 2, BACKOFF_CAP_MS);
+      void probe.then((ok) => {
+        if (!ok) clearTimeout(retryTimer);
+      });
     };
   };
 
   connect();
   return () => {
+    closed = true;
     clearTimeout(retryTimer);
     drop();
   };
