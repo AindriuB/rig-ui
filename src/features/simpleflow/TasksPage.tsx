@@ -116,6 +116,7 @@ export function TasksPage() {
   const request = useRef(0);
   const focusRow = useRef<number | null>(null);
   const results = useRef<HTMLUListElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
 
   const tooOld = useCallback(async (asked: string, token: number) => {
     const hqVersion = await api.getHqHealth().then(
@@ -275,7 +276,14 @@ export function TasksPage() {
               ))}
             </ul>
             {view.more === 'failed' && (
-              <RetryNotice message="Couldn’t load more." onRetry={() => void loadMore()} />
+              <RetryNotice
+                message="Couldn’t load more."
+                onRetry={() => {
+                  // The notice goes away, so hand its focus to the button below.
+                  moreButton.current!.focus();
+                  void loadMore();
+                }}
+              />
             )}
             {view.more === 'expired' ? (
               <p className="sf-notice" role="alert">
@@ -288,6 +296,7 @@ export function TasksPage() {
               next && (
                 // Not `disabled`, which would drop the focus while the page is read.
                 <button
+                  ref={moreButton}
                   type="button"
                   aria-disabled={view.more === 'busy' || view.refreshing}
                   onClick={() => void loadMore()}

@@ -506,3 +506,88 @@ it('focuses the first row after a reload from the start', async () => {
   await flush();
   expect(screen.getByRole('link', { name: 'Task 3' })).toHaveFocus();
 });
+
+it('keeps focus on Load more while its Retry is read, and when that fails again', async () => {
+  const retry = deferred<TaskPage>();
+  getTasks
+    .mockResolvedValueOnce(pageOf([1], 'c1'))
+    .mockRejectedValueOnce(down)
+    .mockReturnValue(retry.promise);
+  await show();
+  press('Load more');
+  await flush();
+  useButton('Retry');
+  const more = screen.getByRole('button', { name: 'Load more' });
+  expect(more).toHaveFocus();
+  await act(async () => retry.reject(down));
+  expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t load more');
+  expect(more).toHaveFocus();
+});
+
+it('adds a second value to a filter, and unticks only that value', async () => {
+  at('&status=stuck');
+  await show();
+  fireEvent.click(box('Yours'));
+  expect(window.location.search).toBe('?view=list&status=stuck&status=yours');
+  fireEvent.click(box('Stuck'));
+  expect(window.location.search).toBe('?view=list&status=yours');
+});
+
+it('removes only the chosen repo chip of two', async () => {
+  at('&repo=rig&repo=rig-ui');
+  await show();
+  press('Remove filter repo · rig');
+  expect(window.location.search).toBe('?view=list&repo=rig-ui');
+});
+
+it('shows no old rows while a new filter choice is read', async () => {
+  getTasks.mockResolvedValueOnce(pageOf([1])).mockReturnValue(deferred<TaskPage>().promise);
+  await show();
+  fireEvent.click(box('Stuck'));
+  expect(titles()).toEqual([]);
+  expect(screen.getByText('Loading…')).toBeInTheDocument();
+});
+
+it('alerts with Retry when the read after a filter change fails', async () => {
+  getTasks.mockResolvedValueOnce(pageOf([1])).mockRejectedValue(down);
+  await show();
+  fireEvent.click(box('Stuck'));
+  await flush();
+  expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t load tasks');
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  expect(screen.queryByText('Loading…')).toBeNull();
+});
+
+it('loads more after a failed Refresh', async () => {
+  vi.useFakeTimers();
+  getTasks
+    .mockResolvedValueOnce(pageOf([1], 'c1'))
+    .mockRejectedValueOnce(down)
+    .mockResolvedValue(pageOf([2]));
+  await show();
+  await act(() => vi.advanceTimersByTimeAsync(90_000));
+  press('Refresh');
+  await flush();
+  press('Load more');
+  await flush();
+  expect(titles()).toEqual(['Task 1', 'Task 2']);
+});
+
+it('leaves focus on a filter ticked while a Refresh is being read', async () => {
+  vi.useFakeTimers();
+  await show();
+  await act(() => vi.advanceTimersByTimeAsync(90_000));
+  getTasks.mockReturnValueOnce(deferred<TaskPage>().promise);
+  press('Refresh');
+  use(box('Stuck'));
+  await flush();
+  expect(titles()).toEqual(['Task 1', 'Task 2']);
+  expect(box('Stuck')).toHaveFocus();
+});
+
+it('does not say that no task matches when an empty page has a next one', async () => {
+  getTasks.mockResolvedValue(pageOf([], 'c1'));
+  await show();
+  expect(screen.queryByText(/No task matches/)).toBeNull();
+  expect(screen.getByRole('button', { name: 'Load more' })).toBeInTheDocument();
+});
