@@ -5,10 +5,16 @@ import { expect, test } from './support/test';
 const FILTERED = '/tasks?view=list&repo=org%2Fproject-0&status=stuck&reason=human_action%3Amerge';
 const rows = (page: Page) => page.locator('.sf-tasks > li');
 
+/** The rows and the filter choices, which arrive in separate answers. */
+async function loaded(page: Page) {
+  await expect(rows(page).first()).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Waiting on' })).toBeVisible();
+}
+
 async function load(page: Page, path = '/tasks?view=list') {
   const hq = await serve(page, createWorld());
   await open(page, path);
-  await expect(rows(page).first()).toBeVisible();
+  await loaded(page);
   return hq;
 }
 
@@ -19,7 +25,6 @@ test('AC3 Tasks at 320px with filters set does not scroll sideways', async ({ pa
   expect(await fits(page)).toBe(true);
   // Unfiltered shows every reason, person and the unbroken title.
   await load(page);
-  await expect(page.getByRole('group', { name: 'Waiting on' })).toBeVisible();
   await expect(rows(page).first()).toContainText('unbroken_identifier_');
   expect(await fits(page)).toBe(true);
 });
@@ -57,7 +62,7 @@ test('AC7 Tasks links and buttons are 44px high at phone width', async ({ page }
   expect(await shortTargets(page)).toEqual([]);
   await page.goto(FILTERED);
   await expect(page.locator('.sf-chip')).toHaveCount(1);
-  await expect(rows(page).first()).toBeVisible();
+  await loaded(page);
   hq.down = true;
   await page.getByRole('checkbox', { name: 'Yours' }).check();
   await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();

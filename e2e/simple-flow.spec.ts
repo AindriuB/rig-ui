@@ -9,6 +9,7 @@ import {
   shortTargets,
   streaming,
   VIEWER,
+  type Read,
   type World,
 } from './support/flow-data';
 import { expect, test } from './support/test';
@@ -37,6 +38,12 @@ async function load(page: Page, world: World, path = '/flow') {
   await open(page, path);
   await expect(page.getByText(/^Data from /)).toBeVisible();
   return hq;
+}
+
+/** The page and any opened reason show the answer for the chosen filters. */
+async function settled(page: Page) {
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  await expect(page.locator('.sf-opened [role="status"]')).toHaveCount(0);
 }
 
 /** The order of each list on the page. */
@@ -104,7 +111,8 @@ test('AC1 AC2 rows and focus hold at 10 moves a second, with bounded reads and d
   const focused = reasonRows(page).filter({ hasText: 'Needs someone to merge' });
   await focused.click();
   await expect(focused).toBeFocused();
-  await expect(section(page, 'Why work is stuck').getByText('See all in Tasks')).toBeVisible();
+  // Its first read is made before the moves, so it is not counted in the gaps below.
+  await expect(page.locator('.sf-opened li')).toHaveCount(5);
   const held = await order(page);
 
   // The most dots ever drawn for one pair of rings and direction, and the largest count on one.
@@ -144,12 +152,16 @@ test('AC1 AC2 rows and focus hold at 10 moves a second, with bounded reads and d
 
   // One read per batch of about 3 s, of the flow and of the opened reason, and no task paging.
   const reads = hq.reads.slice(from);
-  const batches = Math.ceil((Date.now() - start) / 3000);
+  const gaps = (own: Read[]) => own.slice(1).map((r, i) => r.at - own[i]!.at);
+  // A batch is 3000 ms and its timer does not fire early; only a slower delivery of the earlier
+  // request shortens a gap seen here. 100 ms covers that.
+  const soonest = 2900;
   const flows = reads.filter((r) => r.path === 'flow');
   expect(flows.length).toBeGreaterThanOrEqual(3);
-  expect(flows.length).toBeLessThanOrEqual(batches);
+  for (const gap of gaps(flows)) expect(gap).toBeGreaterThanOrEqual(soonest);
   const lists = reads.filter((r) => r.path === 'tasks');
-  expect(lists.length).toBeLessThanOrEqual(batches);
+  expect(lists.length).toBeGreaterThanOrEqual(2);
+  for (const gap of gaps(lists)) expect(gap).toBeGreaterThanOrEqual(soonest);
   for (const read of lists) {
     expect(read.query.get('reason')).toBe('human_action:merge');
     expect(read.query.get('limit')).toBe('5');
@@ -193,8 +205,17 @@ test('AC3 Flow at 320px has a vertical strip and no sideways scrolling', async (
   expect(await fits(page)).toBe(true);
   // The longest name and title: no filter, so every person and repository is shown.
   await page.getByRole('button', { name: 'Show everything' }).click();
+  await settled(page);
   await showAll(page);
+  await expect(personRows(page)).toHaveCount(14);
+  const tracks = (name: string) => strip(page, name).locator('.rs-track');
+  await expect(page.locator('.rs-track')).toHaveCount(3);
+  await expect(tracks('kit-loop v7')).toHaveAttribute('data-layout', 'column');
+  await expect(tracks('kit-loop v6')).toHaveAttribute('data-layout', 'column');
+  // Three rings have room for 72px each, so this one stays horizontal.
+  await expect(tracks('triage v1')).toHaveAttribute('data-layout', 'row');
   await reasonRows(page).filter({ hasText: 'Needs someone to merge' }).click();
+  await settled(page);
   expect(await fits(page)).toBe(true);
 });
 
@@ -230,9 +251,11 @@ test('AC4 the whole path works by keyboard with visible focus', async ({ page })
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/state=reviewed/);
   await expect(reviewed).toHaveAttribute('aria-pressed', 'true');
+  await settled(page);
   await expectVisibleFocus(reviewed);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/flow$/);
+  await settled(page);
   await expect(reviewed).toHaveAttribute('aria-pressed', 'false');
   await expectVisibleFocus(reviewed);
 
@@ -318,7 +341,7 @@ for (const theme of ['dark', 'light'] as const) {
     // Pressed, opened and filtered states, then the old-numbers notice.
     await ring(page, 'reviewed').click();
     await expect(ring(page, 'reviewed')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    await settled(page);
     await reasonRows(page).first().click();
     await expect(page.locator('.sf-opened li').first()).toBeVisible();
     await page.getByRole('button', { name: 'Pause' }).click();
@@ -351,6 +374,7 @@ test('AC7 Flow links and buttons are 44px high at phone width', async ({ page })
   await expect(page.locator('.sf-opened li').first()).toBeVisible();
   expect(await shortTargets(page)).toEqual([]);
   await page.getByRole('button', { name: 'Show everything' }).click();
+  await settled(page);
   await expect(page.getByRole('button', { name: /^Show \d+ more$/ }).first()).toBeVisible();
   hq.down = true;
   await page.getByRole('button', { name: 'Refresh' }).click();
@@ -424,17 +448,16 @@ test('AC10 Back undoes a person, then a ring, with the same numbers', async ({ p
       .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label'))),
     people: await section(page, 'People').locator('li').allTextContents(),
   });
-  const settled = () => expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   const unfiltered = await numbers();
 
   await ring(page, 'reviewed').click();
   await expect(page).toHaveURL(/state=reviewed/);
-  await settled();
+  await settled(page);
   const ringed = await numbers();
   expect(ringed.headline).not.toBe(unfiltered.headline);
   await personRows(page).first().click();
   await expect(page).toHaveURL(/dev=/);
-  await settled();
+  await settled(page);
   expect((await numbers()).headline).not.toBe(ringed.headline);
 
   await page.goBack();
