@@ -136,8 +136,12 @@ const withState = (w: FlowWorkflow, name: string): FlowWorkflow => ({
   states: [...w.states, { ...w.states[0]!, name }],
 });
 const shown = (filters: Partial<PageFilters>) => ({ ...parseFilters(''), ...filters });
+// Another team comes first, so only the team named by the filter gives the right repositories.
 const core = (...repos: string[]) => ({
-  items: [{ name: 'core', members: [], repos, createdAt: '' }],
+  items: [
+    { name: 'platform', members: [], repos: ['rig-ui'], createdAt: '' },
+    { name: 'core', members: [], repos, createdAt: '' },
+  ],
 });
 const quiet = () => screen.queryByText(/No change has arrived/);
 
@@ -239,6 +243,14 @@ describe('rings', () => {
     expect(titles()).toEqual(['kit-loop v2', 'kit-loop v3', 'kit-loop v4', 'kit-loop v1']);
   });
 
+  it('starts each segment of a ring where the one before it ends', () => {
+    render(<Page flow={flowOf([workflow(7, { reviewed: { stuck: 2, onTrack: 1 } })])} />);
+    const ring = screen.getByRole('button', { name: 'reviewed, 3, 2 stuck' });
+    expect(
+      [...ring.querySelectorAll('[data-segment]')].map((s) => s.getAttribute('stroke-dashoffset')),
+    ).toEqual(['0', '-2']);
+  });
+
   it('turns vertical below 72px a ring, with the same order and text', () => {
     render(<Page flow={flowOf([workflow(7, { reviewed: { stuck: 2, onTrack: 1 } })])} />);
     const list = () => within(strip('kit-loop v7')).getByRole('list');
@@ -286,6 +298,19 @@ describe('motion', () => {
     expect(marks('pulse')).toHaveLength(2);
     act(() => vi.advanceTimersByTime(1));
     expect(marks('pulse')).toHaveLength(0);
+  });
+
+  it.each([
+    ['forward', 'implementing', 'verified'],
+    ['return', 'verified', 'implementing'],
+  ])('runs a %s dot between the centres of rings two apart', (way, from, to) => {
+    show();
+    batch(move(from, to));
+    expect(dots()).toEqual([[`state:${from}`, `state:${to}`, way, '']]);
+    // Eight rings: the second centre is at 1.5/8 and the fourth is 2/8 further on.
+    const run = marks('dot')[0]!.closest<HTMLElement>('.rs-run')!;
+    expect(run.style.getPropertyValue('--rs-start')).toBe('18.75%');
+    expect(run.style.getPropertyValue('--rs-length')).toBe('25%');
   });
 
   it('only pulses for a move inside a ring', () => {
@@ -384,6 +409,15 @@ describe('motion', () => {
   it('draws a move in a repository of the filtered team', async () => {
     vi.spyOn(api, 'getTeams').mockResolvedValue(core('rig'));
     show(flowOf([workflow(7)], { shown: shown({ team: 'core' }) }));
+    await act(async () => {});
+    batch(move('implementing', 'reviewed'));
+    expect(dots()).toHaveLength(1);
+  });
+
+  it('draws a move of a team chosen after the page opened', async () => {
+    vi.spyOn(api, 'getTeams').mockResolvedValue(core('rig'));
+    const { flow, rerender } = show();
+    rerender(<Page flow={{ ...flow, shown: shown({ team: 'core' }) }} />);
     await act(async () => {});
     batch(move('implementing', 'reviewed'));
     expect(dots()).toHaveLength(1);
