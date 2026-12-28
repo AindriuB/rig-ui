@@ -1,0 +1,59 @@
+{
+  "source": "rig internal/workflow/templates/pr-gated.json, version 1",
+  "name": "pr-gated",
+  "version": 1,
+  "initial": "planned",
+  "basis": "declared",
+  "states": [
+    {
+      "name": "planned",
+      "final": false
+    },
+    {
+      "name": "implementing",
+      "final": false
+    },
+    {
+      "name": "pr_open",
+      "final": false
+    },
+    {
+      "name": "merged",
+      "final": true
+    },
+    {
+      "name": "stopped",
+      "final": false
+    },
+    {
+      "name": "dropped",
+      "final": true
+    }
+  ],
+  "edges": [
+    {
+      "from": "planned",
+      "to": "implementing"
+    },
+    {
+      "from": "implementing",
+      "to": "pr_open"
+    },
+    {
+      "from": "pr_open",
+      "to": "merged"
+    },
+    {
+      "from": "*",
+      "to": "stopped"
+    },
+    {
+      "from": "*",
+      "to": "dropped"
+    },
+    {
+      "from": "stopped",
+      "to": "$previous"
+    }
+  ]
+}

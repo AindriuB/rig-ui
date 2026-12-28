@@ -1,0 +1,65 @@
+{
+  "source": "written for these tests (groups are not served yet), version 1",
+  "name": "editorial",
+  "version": 1,
+  "initial": "sketching",
+  "basis": "declared",
+  "states": [
+    {
+      "name": "sketching",
+      "final": false
+    },
+    {
+      "name": "composing",
+      "final": false
+    },
+    {
+      "name": "proofreading",
+      "final": false
+    },
+    {
+      "name": "typesetting",
+      "final": false
+    },
+    {
+      "name": "shelved",
+      "final": false
+    },
+    {
+      "name": "published",
+      "final": true
+    }
+  ],
+  "edges": [
+    {
+      "from": "sketching",
+      "to": "composing"
+    },
+    {
+      "from": "composing",
+      "to": "proofreading"
+    },
+    {
+      "from": "proofreading",
+      "to": "typesetting"
+    },
+    {
+      "from": "typesetting",
+      "to": "published"
+    },
+    {
+      "from": "composing",
+      "to": "shelved"
+    }
+  ],
+  "groups": [
+    {
+      "name": "Authoring",
+      "states": ["sketching", "composing"]
+    },
+    {
+      "name": "Production",
+      "states": ["typesetting", "proofreading"]
+    }
+  ]
+}

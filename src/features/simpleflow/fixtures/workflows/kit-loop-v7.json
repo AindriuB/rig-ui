@@ -1,0 +1,203 @@
+{
+  "source": "agent kit workflows/kit-loop.json, version 7",
+  "name": "kit-loop",
+  "version": 7,
+  "initial": "planned",
+  "basis": "declared",
+  "states": [
+    {
+      "name": "intake",
+      "final": false
+    },
+    {
+      "name": "design",
+      "final": false
+    },
+    {
+      "name": "design_review",
+      "final": false
+    },
+    {
+      "name": "approved",
+      "final": true
+    },
+    {
+      "name": "planned",
+      "final": false
+    },
+    {
+      "name": "implementing",
+      "final": false
+    },
+    {
+      "name": "changes",
+      "final": false
+    },
+    {
+      "name": "reviewed",
+      "final": false
+    },
+    {
+      "name": "verified",
+      "final": false
+    },
+    {
+      "name": "recorded",
+      "final": false
+    },
+    {
+      "name": "pr_open",
+      "final": false
+    },
+    {
+      "name": "ci_green",
+      "final": false
+    },
+    {
+      "name": "ready",
+      "final": false
+    },
+    {
+      "name": "merged",
+      "final": true
+    },
+    {
+      "name": "dropped",
+      "final": true
+    },
+    {
+      "name": "stopped",
+      "final": false
+    },
+    {
+      "name": "resumed",
+      "final": false
+    }
+  ],
+  "edges": [
+    {
+      "from": "planned",
+      "to": "intake"
+    },
+    {
+      "from": "planned",
+      "to": "design"
+    },
+    {
+      "from": "design",
+      "to": "design_review"
+    },
+    {
+      "from": "design_review",
+      "to": "design"
+    },
+    {
+      "from": "design_review",
+      "to": "approved"
+    },
+    {
+      "from": "intake",
+      "to": "planned"
+    },
+    {
+      "from": "planned",
+      "to": "implementing"
+    },
+    {
+      "from": "changes",
+      "to": "implementing"
+    },
+    {
+      "from": "implementing",
+      "to": "reviewed"
+    },
+    {
+      "from": "implementing",
+      "to": "changes"
+    },
+    {
+      "from": "reviewed",
+      "to": "changes"
+    },
+    {
+      "from": "verified",
+      "to": "changes"
+    },
+    {
+      "from": "pr_open",
+      "to": "changes"
+    },
+    {
+      "from": "ci_green",
+      "to": "changes"
+    },
+    {
+      "from": "ready",
+      "to": "changes"
+    },
+    {
+      "from": "reviewed",
+      "to": "verified"
+    },
+    {
+      "from": "verified",
+      "to": "recorded"
+    },
+    {
+      "from": "verified",
+      "to": "pr_open"
+    },
+    {
+      "from": "pr_open",
+      "to": "ci_green"
+    },
+    {
+      "from": "ci_green",
+      "to": "ready"
+    },
+    {
+      "from": "verified",
+      "to": "merged"
+    },
+    {
+      "from": "recorded",
+      "to": "merged"
+    },
+    {
+      "from": "pr_open",
+      "to": "merged"
+    },
+    {
+      "from": "ci_green",
+      "to": "merged"
+    },
+    {
+      "from": "ready",
+      "to": "merged"
+    },
+    {
+      "from": "planned",
+      "to": "merged"
+    },
+    {
+      "from": "*",
+      "to": "stopped"
+    },
+    {
+      "from": "*",
+      "to": "dropped"
+    },
+    {
+      "from": "stopped",
+      "to": "resumed"
+    },
+    {
+      "from": "resumed",
+      "to": "implementing"
+    },
+    {
+      "from": "resumed",
+      "to": "design"
+    }
+  ]
+}
