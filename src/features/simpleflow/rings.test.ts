@@ -174,6 +174,17 @@ describe('main path', () => {
   it('starts at the first name when every state has an incoming edge', () => {
     expect(mainPath(workflow('b a', 'a>b b>a', { initial: null }))).toEqual(['a', 'b']);
   });
+
+  it.each([
+    ['one state has no edges', 'done!', '', ['done']],
+    ['the states enter each other', 'a! b!', 'a>b b>a', ['a', 'b']],
+  ])(
+    'gives just the final ring when initial is null, all are final and %s',
+    (_case, states, edges, last) => {
+      const result = deriveRings(workflow(states, edges, { initial: null }));
+      expect(result.rings.map((r) => [r.kind, r.states])).toEqual([['final', last]]);
+    },
+  );
 });
 
 describe('ring rules', () => {
