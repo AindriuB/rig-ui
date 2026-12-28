@@ -1,0 +1,32 @@
+.latest-change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.latest-change p {
+  margin: 0;
+}
+.latest-change time,
+.latest-still {
+  color: var(--rig-text-muted);
+}
+.latest-change time {
+  margin-left: 8px;
+}
+.latest-change button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--rig-border);
+  border-radius: 6px;
+  background: var(--rig-surface);
+  color: var(--rig-text);
+  font: inherit;
+  cursor: pointer;
+}
+.latest-change button[aria-pressed='true'] {
+  border-color: var(--rig-accent);
+  background: var(--rig-accent);
+  color: var(--rig-on-accent);
+}
