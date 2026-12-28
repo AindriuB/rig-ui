@@ -1,6 +1,7 @@
 import type { FlowWorkflow } from '../../api/types';
 import kitLoop from './fixtures/workflows/kit-loop-v7.json';
 import { buildStrips, labelFor, ringFigures } from './ringModel';
+import { parseFilters } from './url';
 
 const thresholds = { inactiveDays: 5, oldDays: 28, finishedDays: 7 };
 type State = FlowWorkflow['states'][number];
@@ -111,4 +112,35 @@ it('names a destination only when every strip labels it the same', () => {
   expect(labelOf('reviewed')).toBeNull();
   expect(labelOf('changes')).toBe('changes');
   expect(labelOf('nowhere')).toBeNull();
+});
+
+it('keeps a chosen state with no open tasks on the side line of its own strip', () => {
+  const filters = { ...parseFilters(''), workflow: 'kit-loop v7', states: ['changes'] };
+  const strips = buildStrips([workflow(), workflow({}, { version: 8 })], filters);
+  expect(Object.fromEntries(strips.map((s) => [s.key, s.offPath]))).toEqual({
+    'kit-loop v7': [{ name: 'changes', open: 0 }],
+    'kit-loop v8': [],
+  });
+});
+
+it('words a period of one in the singular', () => {
+  const one = { inactiveDays: 5, oldDays: 7, finishedDays: 1 };
+  const note = (w: FlowWorkflow, at: number, of = one) =>
+    ringFigures(w, buildStrips([w])[0].rings.at(at)!, of).note;
+  const w = workflow({}, { oldInitial: 3 });
+  expect(note(w, 0)).toBe('3 older than 1 week');
+  expect(note(w, 0, { ...one, oldDays: 1 })).toBe('3 older than 1 day');
+  expect(note(w, -1)).toBe('last 1 day');
+});
+
+it('reads both periods from the thresholds HQ sends', () => {
+  const sent = { inactiveDays: 5, oldDays: 14, finishedDays: 3 };
+  const w = workflow({}, { oldInitial: 2 });
+  const { rings } = buildStrips([w])[0];
+  expect(ringFigures(w, rings[0]!, sent).note).toBe('2 older than 2 weeks');
+  expect(ringFigures(w, rings.at(-1)!, sent).note).toBe('last 3 days');
+});
+
+it('titles the strip of the unnamed workflow', () => {
+  expect(buildStrips([workflow({}, { name: '' })])[0].title).toBe('No workflow');
 });
