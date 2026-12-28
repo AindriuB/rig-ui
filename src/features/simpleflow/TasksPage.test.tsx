@@ -132,6 +132,15 @@ it('appends the next page, focuses its first row and then drops Load more', asyn
   expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 });
 
+it('moves from Load more to the first new row while Load more stays', async () => {
+  getTasks.mockResolvedValueOnce(pageOf([1, 2], 'c1')).mockResolvedValueOnce(pageOf([3, 4], 'c2'));
+  await show();
+  activateButton('Load more');
+  await flush();
+  expect(screen.getByRole('button', { name: 'Load more' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Task 3' })).toHaveFocus();
+});
+
 it('ignores a late answer for an earlier filter choice', async () => {
   const first = deferred<TaskPage>();
   getTasks.mockReturnValueOnce(first.promise).mockResolvedValue(pageOf([2]));
@@ -572,6 +581,20 @@ it('loads more after a failed Refresh', async () => {
   press('Load more');
   await flush();
   expect(titles()).toEqual(['Task 1', 'Task 2']);
+});
+
+it('focuses the heading, not Load more, on the Retry of a failed Refresh', async () => {
+  vi.useFakeTimers();
+  getTasks
+    .mockResolvedValueOnce(pageOf([1], 'c1'))
+    .mockRejectedValueOnce(down)
+    .mockReturnValue(deferred<TaskPage>().promise);
+  await show();
+  await act(() => vi.advanceTimersByTimeAsync(90_000));
+  press('Refresh');
+  await flush();
+  activateButton('Retry');
+  expect(heading()).toHaveFocus();
 });
 
 it('leaves focus on a filter ticked while a Refresh is being read', async () => {
