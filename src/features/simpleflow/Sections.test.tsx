@@ -1,0 +1,248 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { api } from '../../api/client';
+import { flowFixture } from '../../api/fixtures/flow';
+import type { FlowPerson, FlowReason, FlowSnapshot, TaskSummary } from '../../api/types';
+import { FlowPage } from './FlowPage';
+import { Sections } from './Sections';
+import { parseFilters } from './url';
+import type { Flow } from './useFlow';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const task = (id: string, title = id): TaskSummary => ({
+  ...flowFixture.yours[0]!,
+  id,
+  title,
+});
+const reason = (key: string, text: string, count = 1, since: string | null = null): FlowReason => ({
+  key,
+  kind: key.split(':')[0]!,
+  text,
+  count,
+  since,
+  sinceBasis: 'state_entered',
+});
+const person = (subject: string, more: Partial<FlowPerson> = {}): FlowPerson => ({
+  subject,
+  open: 4,
+  yours: 1,
+  stuck: 1,
+  onTrack: 2,
+  unassessed: 0,
+  waitingFor: 0,
+  waitingSince: null,
+  ...more,
+});
+
+function view(page: Partial<FlowSnapshot>, { epoch = 0, search = '' } = {}) {
+  const shown = parseFilters(search);
+  const flow = { page: { ...flowFixture, ...page }, shown, epoch } as Flow;
+  return <Sections flow={flow} filters={shown} setFilters={() => {}} />;
+}
+const show = (page: Partial<FlowSnapshot>, opts?: Parameters<typeof view>[1]) =>
+  render(view(page, opts));
+
+const section = (name: string) =>
+  within(screen.getByRole('heading', { level: 2, name }).closest('section')!);
+const needs = () => section('Needs you');
+const stuck = () => section('Why work is stuck');
+const people = () => section('People');
+const rows = (s: { getAllByRole: (role: string) => HTMLElement[] }) => s.getAllByRole('listitem');
+const click = (el: HTMLElement) => fireEvent.click(el);
+const reasonButton = (words: RegExp) => stuck().getByRole('button', { name: words });
+const getTasks = () =>
+  vi.spyOn(api, 'getTasks').mockResolvedValue({ items: [task('t-9', 'Ninth')], next: null });
+const five = ['a', 'b', 'c', 'd', 'e'].map((id) => task(id));
+const many = Array.from({ length: 200 }, (_, i) => task(`t-${i}`));
+const totals = (yours: number) => ({ ...flowFixture.totals, yours });
+
+it('shows 3 rows, each with one reason and one link to the task', () => {
+  const waiting = task('t-1', 'First');
+  waiting.reasons = [reason('waiting_on:ada', 'ada'), reason('human_action:merge', 'merge')];
+  show({ yours: [waiting, ...five], totals: totals(6) });
+  expect(rows(needs())).toHaveLength(3);
+  const row = within(rows(needs())[0]!);
+  expect(row.getAllByRole('link')).toHaveLength(1);
+  expect(row.getByRole('link', { name: 'First' })).toHaveAttribute(
+    'href',
+    '/overview?queue=all&task=rig-hq%2Ft-1',
+  );
+  row.getByText('Waiting on ada');
+  expect(row.queryByText('Needs someone to merge')).toBeNull();
+});
+
+it('reveals the rest and focuses the first new row', () => {
+  show({ yours: five, totals: totals(5) });
+  click(needs().getByRole('button', { name: 'Show 2 more' }));
+  expect(rows(needs())).toHaveLength(5);
+  expect(needs().getByRole('link', { name: 'd' })).toHaveFocus();
+  expect(needs().queryByRole('button')).toBeNull();
+});
+
+it('says how many more are in Tasks beyond the 200 HQ sends', () => {
+  show({ yours: many, totals: totals(250) });
+  click(needs().getByRole('button', { name: 'Show 197 more' }));
+  expect(needs().getByRole('link', { name: '50 more are in Tasks' })).toHaveAttribute(
+    'href',
+    '/tasks?view=list&status=yours',
+  );
+});
+
+it('shows each reason with its count and longest wait, saying they can overlap', () => {
+  show({
+    asOf: '2026-11-30T12:00:00.000Z',
+    reasons: [
+      reason('human_action:merge', 'merge', 2, '2026-11-29T09:00:00.000Z'),
+      reason('blocking_findings', 'Open blocking findings', 1),
+    ],
+  });
+  expect(reasonButton(/Needs someone to merge/)).toHaveTextContent('2 tasks');
+  expect(reasonButton(/Needs someone to merge/)).toHaveTextContent('longest wait 1d 3h');
+  expect(reasonButton(/Open blocking findings/)).toHaveTextContent('1 task');
+  expect(reasonButton(/Open blocking findings/)).toHaveTextContent('wait unknown');
+  stuck().getByText('Reasons can overlap');
+  expect(stuck().queryByText(/3 tasks/)).toBeNull();
+});
+
+it('asks for tasks only when a reason is opened, with the same filters as its link', async () => {
+  const read = getTasks();
+  show(
+    { reasons: [reason('human_action:merge', 'merge')] },
+    { search: '?team=core&repo=rig&dev=ann&state=verified&workflow=kit' },
+  );
+  expect(read).not.toHaveBeenCalled();
+  click(reasonButton(/merge/));
+  await screen.findByRole('link', { name: 'Ninth' });
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(read).toHaveBeenCalledWith({
+    team: 'core',
+    repo: ['rig'],
+    developer: ['ann'],
+    state: ['verified'],
+    workflow: 'kit',
+    status: ['stuck'],
+    reason: ['human_action:merge'],
+    with_status: true,
+    limit: 5,
+  });
+  expect(stuck().getByRole('link', { name: 'See all in Tasks' })).toHaveAttribute(
+    'href',
+    '/tasks?view=list&team=core&repo=rig&dev=ann&state=verified&workflow=kit' +
+      '&status=stuck&reason=human_action%3Amerge',
+  );
+});
+
+it('offers Retry beside a reason whose request failed, keeping the rest', async () => {
+  const read = getTasks();
+  read.mockRejectedValueOnce(new Error('down'));
+  show({ reasons: [reason('limit_reached', 'Retry limit reached')], yours: five });
+  click(reasonButton(/Retry limit reached/));
+  const alert = await stuck().findByRole('alert');
+  expect(rows(needs())).toHaveLength(3);
+  click(within(alert).getByRole('button', { name: 'Retry' }));
+  await stuck().findByRole('link', { name: 'Ninth' });
+  expect(stuck().queryByRole('alert')).toBeNull();
+});
+
+it('filters by a chosen person through the URL, and clears on a second choice', async () => {
+  window.history.replaceState(null, '', '/flow');
+  vi.spyOn(api, 'getFlow').mockResolvedValue({ ...flowFixture, nextExpiry: null });
+  render(<FlowPage />);
+  await screen.findByRole('heading', { name: 'People' });
+  const ada = () => people().getByRole('button', { name: /ada/ });
+  click(ada());
+  expect(window.location.search).toBe('?dev=ada');
+  await act(async () => {});
+  expect(ada()).toHaveAttribute('aria-pressed', 'true');
+  click(ada());
+  expect(window.location.search).toBe('');
+  await act(async () => {});
+});
+
+it('links the waiting count into Tasks with waiting_on and the page filters', () => {
+  show({ people: [person('ann', { waitingFor: 2 })] }, { search: '?repo=rig' });
+  expect(people().getByRole('link', { name: '2 tasks wait for them' })).toHaveAttribute(
+    'href',
+    '/tasks?view=list&repo=rig&waiting_on=ann',
+  );
+});
+
+it('shows 6 people, then the rest', () => {
+  show({ people: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((s) => person(s)) });
+  expect(rows(people())).toHaveLength(6);
+  click(people().getByRole('button', { name: 'Show 2 more' }));
+  expect(rows(people())).toHaveLength(8);
+});
+
+it('gives each split bar a text equivalent', () => {
+  show({
+    people: [
+      person('ann'),
+      person('bo', { open: 1, yours: 0, stuck: 0, onTrack: 0, unassessed: 1 }),
+    ],
+  });
+  people().getByRole('img', { name: '4 open: 1 yours, 1 stuck, 2 on track' });
+  people().getByRole('img', { name: '1 open: 1 unassessed' });
+});
+
+const before = {
+  yours: [task('a'), task('b')],
+  reasons: [reason('human_action:merge', 'merge'), reason('limit_reached', 'Retry limit reached')],
+  people: [person('ann'), person('bo')],
+};
+const after = {
+  yours: [task('c'), task('b'), task('a')],
+  reasons: [reason('inactive', 'No activity'), ...[...before.reasons].reverse()],
+  people: [person('cy'), person('bo'), person('ann')],
+};
+it('keeps rows in place, open and focused through a live refresh', async () => {
+  const read = getTasks();
+  const page = show(before);
+  click(reasonButton(/merge/));
+  await screen.findByRole('link', { name: 'Ninth' });
+  needs().getByRole('link', { name: 'b' }).focus();
+  page.rerender(view(after));
+  expect(needs().getByRole('link', { name: 'b' })).toHaveFocus();
+  expect(rows(needs()).map((r) => within(r).getByRole('link').textContent)).toEqual([
+    'a',
+    'b',
+    'c',
+  ]);
+  expect(reasonButton(/merge/)).toHaveAttribute('aria-expanded', 'true');
+  expect(reasonButton(/merge/).closest('li')).toBe(
+    stuck().getAllByRole('button')[0]!.closest('li'),
+  );
+  expect(
+    stuck().getAllByRole('button')[stuck().getAllByRole('button').length - 1],
+  ).toHaveTextContent('No activity');
+  expect(
+    people()
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('data-subject')),
+  ).toEqual(['ann', 'bo', 'cy']);
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
+it('re-sorts rows after a reader refresh', () => {
+  const page = show(before);
+  page.rerender(view(after, { epoch: 1 }));
+  expect(rows(needs()).map((r) => within(r).getByRole('link').textContent)).toEqual([
+    'c',
+    'b',
+    'a',
+  ]);
+  expect(stuck().getAllByRole('button')[0]).toHaveTextContent('No activity');
+  expect(people().getAllByRole('button')[0]).toHaveAttribute('data-subject', 'cy');
+});
+
+it('reads an open reason again when its count changes', async () => {
+  const read = getTasks();
+  const page = show({ reasons: [reason('human_action:merge', 'merge', 1)] });
+  click(reasonButton(/merge/));
+  await screen.findByRole('link', { name: 'Ninth' });
+  read.mockResolvedValue({ items: [task('t-9', 'Ninth'), task('t-10', 'Tenth')], next: null });
+  page.rerender(view({ reasons: [reason('human_action:merge', 'merge', 2)] }));
+  await screen.findByRole('link', { name: 'Tenth' });
+});

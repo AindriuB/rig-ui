@@ -1,0 +1,46 @@
+.sf-headline h2 {
+  font-size: 22px;
+  margin: 16px 0 4px;
+}
+.sf-headline ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  color: var(--muted);
+}
+.sf section h2 {
+  font-size: 18px;
+  margin: 32px 0 8px;
+}
+.sf-hint {
+  color: var(--muted);
+}
+.sf-list > li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+}
+.sf-list button {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  text-align: left;
+}
+.sf-opened {
+  flex-basis: 100%;
+  padding: 0 0 8px 16px;
+}
+.sf-bar {
+  display: flex;
+  flex: 1 1 120px;
+  max-width: 320px;
+  height: 8px;
+  gap: 2px;
+}
+.sf-bar > span {
+  background: currentColor;
+}
