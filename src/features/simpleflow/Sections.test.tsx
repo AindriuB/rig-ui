@@ -8,6 +8,7 @@ import { parseFilters } from './url';
 import type { Flow } from './useFlow';
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -82,12 +83,17 @@ it('reveals the rest and focuses the first new row', () => {
 });
 
 it('says how many more are in Tasks beyond the 200 HQ sends', () => {
-  show({ yours: many, totals: totals(250) });
+  show({ yours: many, totals: totals(250) }, { search: '?repo=rig' });
+  const more = () => needs().queryByRole('link', { name: '50 more are in Tasks' });
+  expect(more()).toBeNull();
   click(needs().getByRole('button', { name: 'Show 197 more' }));
-  expect(needs().getByRole('link', { name: '50 more are in Tasks' })).toHaveAttribute(
-    'href',
-    '/tasks?view=list&status=yours',
-  );
+  expect(more()).toHaveAttribute('href', '/tasks?view=list&repo=rig&status=yours');
+});
+
+it('says so in the singular when one more is in Tasks', () => {
+  show({ yours: many, totals: totals(201) });
+  click(needs().getByRole('button', { name: 'Show 197 more' }));
+  needs().getByRole('link', { name: '1 more is in Tasks' });
 });
 
 it('shows each reason with its count and longest wait, saying they can overlap', () => {
@@ -147,17 +153,17 @@ it('offers Retry beside a reason whose request failed, keeping the rest', async 
 });
 
 it('filters by a chosen person through the URL, and clears on a second choice', async () => {
-  window.history.replaceState(null, '', '/flow');
+  window.history.replaceState(null, '', '/flow?repo=rig');
   vi.spyOn(api, 'getFlow').mockResolvedValue({ ...flowFixture, nextExpiry: null });
   render(<FlowPage />);
   await screen.findByRole('heading', { name: 'People' });
   const ada = () => people().getByRole('button', { name: /ada/ });
   click(ada());
-  expect(window.location.search).toBe('?dev=ada');
+  expect(window.location.search).toBe('?repo=rig&dev=ada');
   await act(async () => {});
   expect(ada()).toHaveAttribute('aria-pressed', 'true');
   click(ada());
-  expect(window.location.search).toBe('');
+  expect(window.location.search).toBe('?repo=rig');
   await act(async () => {});
 });
 
@@ -174,6 +180,35 @@ it('shows 6 people, then the rest', () => {
   expect(rows(people())).toHaveLength(6);
   click(people().getByRole('button', { name: 'Show 2 more' }));
   expect(rows(people())).toHaveLength(8);
+  expect(people().getByRole('button', { name: /g$/ })).toHaveFocus();
+});
+
+it('gives someone with no open tasks no filter button and no bar', () => {
+  show({ people: [person('ann', { open: 0, waitingFor: 1 })] });
+  people().getByText('ann');
+  people().getByRole('link', { name: '1 task waits for them' });
+  expect(people().queryByRole('button')).toBeNull();
+  expect(people().queryByRole('img')).toBeNull();
+});
+
+it('keeps the chosen person listed when HQ no longer returns them', () => {
+  const chose = vi.fn();
+  const shown = parseFilters('?repo=rig&dev=ann');
+  const flow = { page: { ...flowFixture, people: [] }, shown, epoch: 0 } as unknown as Flow;
+  render(<Sections flow={flow} filters={shown} setFilters={chose} />);
+  const ann = people().getByRole('button', { name: /ann/ });
+  expect(ann).toHaveAttribute('aria-pressed', 'true');
+  click(ann);
+  expect(chose).toHaveBeenCalledWith({ ...shown, developers: [] });
+});
+
+it('keeps the chosen person in view beyond the first 6', () => {
+  const everyone = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((s) => person(s));
+  show({ people: everyone }, { search: '?dev=g' });
+  expect(people().getByRole('button', { name: /g$/ })).toHaveAttribute('aria-pressed', 'true');
+  click(people().getByRole('button', { name: 'Show 1 more' }));
+  expect(rows(people())).toHaveLength(8);
+  expect(people().getByRole('button', { name: /h$/ })).toHaveFocus();
 });
 
 it('gives each split bar a text equivalent', () => {
@@ -245,4 +280,87 @@ it('reads an open reason again when its count changes', async () => {
   read.mockResolvedValue({ items: [task('t-9', 'Ninth'), task('t-10', 'Tenth')], next: null });
   page.rerender(view({ reasons: [reason('human_action:merge', 'merge', 2)] }));
   await screen.findByRole('link', { name: 'Tenth' });
+});
+
+const merge = (count = 2, since: string | null = null) => ({
+  reasons: [reason('human_action:merge', 'merge', count, since)],
+});
+const answer = (...ids: string[]) => ({ items: ids.map((id) => task(id)), next: null });
+const listed = () =>
+  stuck()
+    .queryAllByRole('link')
+    .map((a) => a.textContent)
+    .filter((t) => t !== 'See all in Tasks');
+const tick = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+async function open(...ids: string[]) {
+  vi.useFakeTimers();
+  const read = vi.spyOn(api, 'getTasks').mockResolvedValue(answer(...ids));
+  const page = show(merge());
+  click(reasonButton(/merge/));
+  await tick();
+  return { read, page };
+}
+
+it('re-sorts an opened reason after a reader refresh', async () => {
+  const { read, page } = await open('a', 'b');
+  read.mockResolvedValue(answer('c', 'b', 'a'));
+  page.rerender(view(merge(), { epoch: 1 }));
+  await tick();
+  expect(listed()).toEqual(['c', 'b', 'a']);
+});
+
+it('reads an opened reason again when its since changes', async () => {
+  const { read, page } = await open('a');
+  await tick(20_000);
+  page.rerender(view(merge(2, '2026-11-29T09:00:00.000Z')));
+  expect(read).toHaveBeenCalledTimes(2);
+  // The 30 seconds start again from that read.
+  await tick(29_999);
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+it('reads an opened reason every 30 seconds, keeping its rows in place', async () => {
+  const { read } = await open('a', 'b');
+  read.mockResolvedValue(answer('c', 'b', 'a'));
+  await tick(29_999);
+  expect(read).toHaveBeenCalledTimes(1);
+  await tick(1);
+  expect(listed()).toEqual(['a', 'b', 'c']);
+  await tick(30_000);
+  expect(read).toHaveBeenCalledTimes(3);
+});
+
+it('stops reading a reason that is closed or unmounted', async () => {
+  const { read, page } = await open('a');
+  click(reasonButton(/merge/));
+  await tick(60_000);
+  expect(read).toHaveBeenCalledTimes(1);
+  click(reasonButton(/merge/));
+  await tick();
+  page.unmount();
+  await tick(60_000);
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+it('keeps the rows when reading a reason again fails', async () => {
+  const { read } = await open('a', 'b');
+  read.mockRejectedValue(new Error('down'));
+  await tick(30_000);
+  stuck().getByRole('alert');
+  expect(listed()).toEqual(['a', 'b']);
+});
+
+it('drops an answer for filters the reader has left', async () => {
+  vi.useFakeTimers();
+  let late: (page: ReturnType<typeof answer>) => void = () => {};
+  vi.spyOn(api, 'getTasks')
+    .mockReturnValueOnce(new Promise((resolve) => (late = resolve)))
+    .mockResolvedValue(answer('new'));
+  const page = show(merge());
+  click(reasonButton(/merge/));
+  page.rerender(view(merge(), { search: '?repo=rig' }));
+  await tick();
+  await act(async () => late(answer('old')));
+  expect(listed()).toEqual(['new']);
 });

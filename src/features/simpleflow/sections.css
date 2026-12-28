@@ -44,3 +44,10 @@
 .sf-bar > span {
   background: currentColor;
 }
+/* Every link here stands outside a sentence, so each is a touch target. */
+.sf-list a,
+.sf-list ~ a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

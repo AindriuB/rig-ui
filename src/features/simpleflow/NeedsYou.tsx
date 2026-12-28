@@ -58,7 +58,9 @@ export function NeedsYou({
         </button>
       )}
       {hidden === 0 && beyond > 0 && (
-        <a href={tasksHref({ ...shown, statuses: ['yours'] })}>{`${beyond} more are in Tasks`}</a>
+        <a
+          href={tasksHref({ ...shown, statuses: ['yours'] })}
+        >{`${beyond} more ${beyond === 1 ? 'is' : 'are'} in Tasks`}</a>
       )}
     </section>
   );

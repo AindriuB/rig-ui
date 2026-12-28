@@ -5,11 +5,10 @@ import { Headline } from './Headline';
 import { parseFilters } from './url';
 import type { Flow } from './useFlow';
 
-function show(totals: Partial<FlowSnapshot['totals']>, search = '') {
+function show(totals: Partial<FlowSnapshot['totals']>, search = '', chosen = search) {
   const page = { ...flowFixture, totals: { ...flowFixture.totals, ...totals } };
-  const shown = parseFilters(search);
-  const flow = { page, shown, epoch: 0 } as Flow;
-  return render(<Headline flow={flow} filters={shown} setFilters={() => {}} />);
+  const flow = { page, shown: parseFilters(search), epoch: 0 } as Flow;
+  return render(<Headline flow={flow} filters={parseFilters(chosen)} setFilters={() => {}} />);
 }
 const heading = () => screen.getByRole('heading', { level: 2 });
 const said = (text: string) => screen.getByText(text);
@@ -41,6 +40,18 @@ it('says nothing waits on the reader, and leaves unassessed out at zero', () => 
 it('says what a filtered headline covers', () => {
   show({ yours: 1 }, '?dev=ann');
   expect(heading()).toHaveTextContent('ann: 1 task needs you');
+});
+
+it('takes the scope from the filters the numbers were read with', () => {
+  show({ yours: 1 }, '?dev=ann', '?dev=bo');
+  expect(heading()).toHaveTextContent('ann: 1 task needs you');
+});
+
+it('names every kind of filter in the scope', () => {
+  show({ yours: 0 }, '?team=core&repo=rig&state=verified&workflow=kit');
+  expect(heading()).toHaveTextContent(
+    'rig, core, verified, kit: nothing is waiting on you by name',
+  );
 });
 
 it('names the relay setting when more than half of the open tasks are unassessed', () => {

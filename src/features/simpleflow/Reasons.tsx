@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import type { FlowReason, FlowSnapshot, TaskReason, TaskSummary } from '../../api/types';
 import { formatDuration } from '../../lib/format';
-import { TASKS_PER_REASON } from './constants';
+import { POLL_MS, TASKS_PER_REASON } from './constants';
 import { tasks } from './Headline';
 import { useHeldOrder } from './heldOrder';
 import { RetryNotice } from './PageStates';
@@ -24,14 +24,20 @@ function ReasonTasks({
   epoch: number;
 }) {
   const href = tasksHref({ ...shown, statuses: ['stuck'], reasons: [reason.key] });
-  const [result, setResult] = useState<{ href?: string; items: TaskSummary[]; failed: boolean }>({
-    items: [],
-    failed: false,
-  });
+  // `epoch` is the one `items` were read with, so their order holds until the next answer.
+  const [result, setResult] = useState<{
+    href?: string;
+    epoch: number;
+    items: TaskSummary[];
+    failed: boolean;
+  }>({ epoch, items: [], failed: false });
   const [attempt, setAttempt] = useState(0);
   // Read from the link, so the list and the link cannot use different filters.
   useEffect(() => {
     let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // HQ can swap tasks without changing the count or wait, so read again after a while.
+    const later = () => (timer = setTimeout(() => setAttempt((n) => n + 1), POLL_MS));
     const f = parseTaskFilters(href.slice(href.indexOf('?')));
     api
       .getTasks({
@@ -47,21 +53,27 @@ function ReasonTasks({
       })
       .then(
         (page) => {
-          if (live) setResult({ href, items: page.items, failed: false });
+          if (!live) return;
+          setResult({ href, epoch, items: page.items, failed: false });
+          later();
         },
         () => {
-          if (live)
-            setResult((r) => ({ href, items: r.href === href ? r.items : [], failed: true }));
+          if (!live) return;
+          setResult((r) =>
+            r.href === href ? { ...r, failed: true } : { href, epoch, items: [], failed: true },
+          );
+          later();
         },
       );
     return () => {
       live = false;
+      clearTimeout(timer);
     };
     // The count, wait and epoch are not sent: a change in one means read again.
   }, [href, reason.count, reason.since, epoch, attempt]);
 
   const current = result.href === href;
-  const items = useHeldOrder(current ? result.items : [], (t) => `${t.repo}/${t.id}`, epoch);
+  const items = useHeldOrder(current ? result.items : [], (t) => `${t.repo}/${t.id}`, result.epoch);
   const retry = () => {
     setResult((r) => ({ ...r, href: undefined, failed: false }));
     setAttempt((n) => n + 1);
