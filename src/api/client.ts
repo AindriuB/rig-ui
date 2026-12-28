@@ -3,6 +3,7 @@ import type {
   OverviewPage,
   FeedPage,
   FlowMetrics,
+  FlowSnapshot,
   FlowStates,
   Healthz,
   Me,
@@ -94,14 +95,27 @@ const get = <T>(path: string, query?: Query): Promise<T> => request<T>(API_BASE 
 
 export interface TaskQuery {
   team?: string;
-  developer?: string;
-  repo?: string;
+  developer?: string | readonly string[];
+  repo?: string | readonly string[];
   state?: readonly string[];
   external?: string;
   updated_since?: string;
   with_checks?: boolean;
   limit?: number;
   cursor?: string;
+  status?: readonly string[];
+  reason?: readonly string[];
+  waiting_on?: readonly string[];
+  workflow?: string;
+  with_status?: boolean;
+}
+
+export interface FlowReadQuery {
+  team?: string;
+  repo?: readonly string[];
+  developer?: readonly string[];
+  state?: readonly string[];
+  workflow?: string;
 }
 
 export interface FlowQuery {
@@ -120,6 +134,7 @@ export const api = {
   getRepos: () => get<RepoList>('/repos'),
   getTeams: () => get<TeamList>('/teams'),
   getTasks: (q: TaskQuery = {}) => get<TaskPage>('/tasks', { ...q }),
+  getFlow: (q: FlowReadQuery = {}) => get<FlowSnapshot>('/flow', { ...q }),
   getTask: (id: string, repo: string) =>
     get<TaskDetail>(`/tasks/${encodeURIComponent(id)}`, { repo }),
   getTaskEvents: (id: string, repo: string, q: { limit?: number; cursor?: string } = {}) =>

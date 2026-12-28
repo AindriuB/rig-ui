@@ -1,0 +1,10 @@
+export const RECENT_MS = 5 * 60_000;
+export const BATCH_MS = 3_000;
+export const POLL_MS = 30_000;
+export const RING_MIN_PX = 72;
+export const STRIPS_SHOWN = 3;
+export const NEEDS_YOU_SHOWN = 3;
+export const PEOPLE_SHOWN = 6;
+export const TASKS_PER_REASON = 5;
+export const TASKS_PER_PAGE = 40;
+export const FLOW_HQ_VERSION = '0.10.0';

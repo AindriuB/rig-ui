@@ -16,6 +16,7 @@ import type {
 import { workflowsFixture } from './workflows';
 
 export { workflowsFixture };
+export * from './flow';
 
 /** All fixture timestamps hang off this instant. */
 export const FIXTURE_NOW = '2026-11-30T12:00:00.000Z';

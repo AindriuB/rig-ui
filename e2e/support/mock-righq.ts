@@ -5,8 +5,10 @@ import {
   developersFixture,
   feedFixture,
   fixLoopHistoryFixture,
+  flowFixture,
   flowMetricsFixture,
   flowStatesFixture,
+  flowTaskStatusFixture,
   reposFixture,
   summaryFixture,
   tasksFixture,
@@ -36,6 +38,23 @@ interface State {
 }
 
 const clone = <T>(v: T): T => structuredClone(v);
+
+/** The task list parameters added with /v1/flow. */
+const STATUS_PARAMS = ['status', 'reason', 'waiting_on', 'workflow', 'with_status'];
+const STATUSES = ['yours', 'stuck', 'unassessed', 'on_track'];
+const KINDS = ['waiting_on', 'human_action', 'limit_reached', 'blocking_findings', 'inactive'];
+
+function statusOf(t: TaskSummary) {
+  if (t.state === 'merged') return { status: null, reasons: [] };
+  return flowTaskStatusFixture[t.id] ?? { status: 'on_track' as const, reasons: [] };
+}
+
+/** HQ adds the task's workflow to each item it serves. */
+function withWorkflow(item: FeedItem): FeedItem {
+  if ('workflow' in item) return item;
+  const task = tasksFixture.find((t) => t.id === item.task && t.repo === item.repo);
+  return { ...item, workflow: task?.workflow ?? null };
+}
 
 function initialState(): State {
   // The feed fixture is newest first; the log is oldest first.
@@ -69,7 +88,8 @@ export async function startMockRigHq(): Promise<MockRigHq> {
     res.writeHead(status, { 'content-type': 'application/problem+json' });
     res.end(JSON.stringify({ type: 'about:blank', title: detail, status, code, detail }));
   };
-  const frame = (e: LogEntry) => `id: ${e.cursor}\ndata: ${JSON.stringify(e.item)}\n\n`;
+  const frame = (e: LogEntry) =>
+    `id: ${e.cursor}\ndata: ${JSON.stringify(withWorkflow(e.item))}\n\n`;
 
   const cursorError = (res: ServerResponse, what: string) =>
     problem(res, 400, 'INVALID_CURSOR', `${what} is not a valid cursor`);
@@ -132,21 +152,51 @@ export async function startMockRigHq(): Promise<MockRigHq> {
 
   function tasks(q: URLSearchParams): TaskSummary[] {
     const states = q.getAll('state').flatMap((s) => s.split(','));
-    const repo = q.get('repo');
+    // With any new parameter, repo and developer are any-of; without, only the first counts.
+    const extended = STATUS_PARAMS.some((k) => q.has(k));
+    const anyOf = (k: string) => (extended ? q.getAll(k) : q.getAll(k).slice(0, 1)).filter(Boolean);
+    const repos = anyOf('repo');
+    const devs = anyOf('developer');
+    const statuses = q.getAll('status');
+    const reasons = q.getAll('reason');
+    const waitingOn = q.getAll('waiting_on');
+    const workflow = q.get('workflow');
+    const open = statuses.length || reasons.length || waitingOn.length;
     const team = q.get('team');
-    const dev = q.get('developer');
     const external = q.get('external');
     const teamRepos = team ? new Set(teamsFixture.find((t) => t.name === team)?.repos ?? []) : null;
     return [...tasksFixture]
       .sort((a, b) => cmp(b.updated, a.updated) || cmp(a.repo, b.repo) || cmp(a.id, b.id))
       .filter(
         (t) =>
-          (!repo || t.repo === repo) &&
+          (!repos.length || repos.includes(t.repo)) &&
           (!states.length || states.includes(t.state)) &&
           (!teamRepos || teamRepos.has(t.repo)) &&
-          (!dev || t.developers.includes(dev)) &&
+          (!devs.length || devs.some((d) => t.developers.includes(d))) &&
           (!external || t.external === external),
-      );
+      )
+      .filter((t) => {
+        const { status, reasons: own } = statusOf(t);
+        return (
+          (!workflow || workflow === `${t.workflow.name} v${t.workflow.version}`) &&
+          (!open || status !== null) &&
+          (!statuses.length || statuses.includes(status!)) &&
+          (!reasons.length ||
+            own.some((r) => reasons.includes(r.key) || reasons.includes(r.kind))) &&
+          (!waitingOn.length || own.some((r) => waitingOn.some((s) => r.key === `waiting_on:${s}`)))
+        );
+      })
+      .map((t) => (q.get('with_status') === 'true' ? { ...t, ...statusOf(t) } : t));
+  }
+
+  /** Answers 400 and returns true for a status, reason kind or flag HQ does not know. */
+  function badStatusParam(res: ServerResponse, q: URLSearchParams): boolean {
+    const bad =
+      q.getAll('status').some((s) => !STATUSES.includes(s)) ||
+      q.getAll('reason').some((r) => !KINDS.includes(r.split(':')[0]!)) ||
+      !['true', 'false', null].includes(q.get('with_status'));
+    if (bad) problem(res, 400, 'INVALID_PARAMETER', 'invalid status, reason or with_status');
+    return bad;
   }
 
   function openStream(req: IncomingMessage, res: ServerResponse, q: URLSearchParams) {
@@ -256,10 +306,12 @@ export async function startMockRigHq(): Promise<MockRigHq> {
           }));
         return json(res, 200, { items: sorted });
       }
+      if (path === '/v1/flow') return json(res, 200, flowFixture);
       if (path === '/v1/summary') return json(res, 200, summaryFixture);
       if (path === '/v1/metrics/flow') return json(res, 200, flowMetricsFixture);
       if (path === '/v1/metrics/flow/states') return json(res, 200, flowStatesFixture);
       if (path === '/v1/tasks') {
+        if (badStatusParam(res, q)) return;
         const p = page(res, tasks(q), q, 50, 200);
         return p && json(res, 200, p);
       }
@@ -277,7 +329,7 @@ export async function startMockRigHq(): Promise<MockRigHq> {
           .filter((e) => !kinds.length || kinds.includes(e.item.event.kind))
           .slice(0, limit);
         return json(res, 200, {
-          items: shown.map((e) => e.item),
+          items: shown.map((e) => withWorkflow(e.item)),
           next: String(shown.length ? shown[shown.length - 1]!.cursor : since),
         });
       }
