@@ -106,7 +106,7 @@ export const flowFixture: FlowSnapshot = {
       openBlocking: 0,
       rounds: 0,
       developers: ['cyd'],
-      created: '2026-11-25T07:00:00.000Z',
+      created: '2026-11-25T17:00:00.000Z',
       updated: '2026-11-30T05:20:00.000Z',
       ingestedAt: '2026-11-30T05:20:00.000Z',
       href: '/v1/tasks/t-0010?repo=rig-hq',
