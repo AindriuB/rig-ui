@@ -141,8 +141,10 @@ describe('workflow graph refresh', () => {
   });
 
   it('reads nothing for an unversioned v0 task or while maps are unavailable', async () => {
+    listed = [onVersion('one', 0)];
     await start({ ...v(1), version: null });
     await arrive('zero', 0);
+    expect(reads).toBe(0);
     answers.push(json({ status: 404, code: 'NOT_FOUND', detail: '' }, 404));
     await bootstrap();
     reads = 0;
