@@ -63,9 +63,7 @@ it('pushes a history entry on set and restores on Back', async () => {
   expect(window.location.search).toBe('?repo=b');
   expect(result.current[0].repos).toEqual(['b']);
   await act(async () => {
-    const popped = new Promise((done) =>
-      window.addEventListener('popstate', done, { once: true }),
-    );
+    const popped = new Promise((done) => window.addEventListener('popstate', done, { once: true }));
     window.history.back();
     await popped;
   });

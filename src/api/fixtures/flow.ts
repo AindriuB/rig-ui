@@ -14,20 +14,18 @@ const waitingOnAda = reason('waiting_on:ada', 'ada', 'requested');
 const waitingOnBen = reason('waiting_on:ben', 'ben', 'requested');
 const needsMerge = reason('human_action:merge', 'merge');
 const limitReached = reason('limit_reached', 'Retry limit reached');
-const blockingFindings = reason('blocking_findings', 'Open blocking findings');
+const blockingFindings = { ...reason('blocking_findings', 'Open blocking findings'), since: null };
 
 /** By task id. An open task that is not listed is on track. */
-export const flowTaskStatusFixture: Record<
-  string,
-  { status: TaskStatus; reasons: TaskReason[] }
-> = {
-  't-0001': { status: 'unassessed', reasons: [] },
-  't-0007': { status: 'stuck', reasons: [limitReached, blockingFindings] },
-  't-0010': { status: 'yours', reasons: [waitingOnAda] },
-  't-0011': { status: 'stuck', reasons: [waitingOnBen] },
-  't-0014': { status: 'stuck', reasons: [needsMerge] },
-  't-0015': { status: 'stuck', reasons: [needsMerge] },
-};
+export const flowTaskStatusFixture: Record<string, { status: TaskStatus; reasons: TaskReason[] }> =
+  {
+    't-0001': { status: 'unassessed', reasons: [] },
+    't-0007': { status: 'stuck', reasons: [limitReached, blockingFindings] },
+    't-0010': { status: 'yours', reasons: [waitingOnAda] },
+    't-0011': { status: 'stuck', reasons: [waitingOnBen] },
+    't-0014': { status: 'stuck', reasons: [needsMerge] },
+    't-0015': { status: 'stuck', reasons: [needsMerge] },
+  };
 
 const counts = (yours: number, stuck: number, onTrack: number, unassessed: number) => ({
   open: yours + stuck + onTrack + unassessed,

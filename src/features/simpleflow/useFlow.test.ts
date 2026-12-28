@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
+import type { MockInstance } from 'vitest';
 import { api, ApiError } from '../../api/client';
 import { flowFixture } from '../../api/fixtures/flow';
 import type { FlowSnapshot } from '../../api/types';
@@ -13,7 +14,7 @@ const snap = (over: Partial<FlowSnapshot> = {}): FlowSnapshot => ({
 });
 const fail = new ApiError(503, 'X', 'down');
 
-let getFlow: ReturnType<typeof vi.spyOn<typeof api, 'getFlow'>>;
+let getFlow: MockInstance<typeof api.getFlow>;
 let hidden: boolean;
 beforeEach(() => {
   vi.useFakeTimers();

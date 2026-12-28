@@ -1,0 +1,68 @@
+.sf {
+  height: 100dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+.sf-wrap {
+  max-width: 1180px;
+  margin: auto;
+  padding: 0 clamp(14px, 4vw, 36px) 48px;
+}
+.sf-nav,
+.sf-scope {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.sf-nav {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+}
+.sf-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.sf-nav > :last-child {
+  margin-left: auto;
+}
+.sf button {
+  min-height: 44px;
+  color: var(--link);
+  font-weight: 600;
+}
+.sf button:hover {
+  text-decoration: underline;
+}
+.sf h1 {
+  font-size: clamp(25px, 4vw, 34px);
+  line-height: 1.2;
+  margin: 32px 0 8px;
+}
+.sf-scope {
+  color: var(--muted);
+}
+.sf-time {
+  margin-left: auto;
+}
+.sf-notice {
+  border: 1px solid var(--sig-red);
+  border-radius: var(--radius-card);
+  padding: 8px 14px;
+}
+
+/* Status colours. Marks that draw a status use currentColor. */
+.sf-yours {
+  color: var(--sig-amber);
+}
+.sf-stuck {
+  color: var(--sig-red);
+}
+.sf-on-track {
+  color: var(--sig-green);
+}
+.sf-unassessed {
+  color: var(--muted);
+}

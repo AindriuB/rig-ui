@@ -1,6 +1,7 @@
 import { overviewHref } from '../features/queue/overviewRoute';
 import { useState } from 'react';
 import { PaletteTrigger } from '../features/palette';
+import { flowHref } from '../features/simpleflow/url';
 import { useStore } from '../state';
 import { useTheme } from '../theme';
 import { Avatar, Button, IconButton, Mark } from '../ui';
@@ -23,6 +24,9 @@ export function TitleBar({ onResetLayout }: { onResetLayout: () => void }) {
       <Mark />
       <a className="shell-queue" href={overviewHref(filters, workflow, overviewQueue)}>
         Overview
+      </a>
+      <a className="shell-queue" href={flowHref({ ...filters, workflow })}>
+        New Flow
       </a>
       <button
         className="shell-queue"

@@ -3,7 +3,7 @@ import type { FlowCounts, TaskStatus } from '../../api/types';
 /** In the order HQ assigns them. `count` is the member of the flow totals. */
 export const STATUSES: readonly {
   key: TaskStatus;
-  count: Exclude<keyof FlowCounts, 'open'>;
+  count: keyof Pick<FlowCounts, 'yours' | 'stuck' | 'onTrack' | 'unassessed'>;
   label: string;
   className: string;
 }[] = [

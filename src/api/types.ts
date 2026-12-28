@@ -45,7 +45,8 @@ export interface TaskReason {
   key: string;
   kind: string;
   text: string;
-  since: string;
+  /** Null when HQ does not know when the state was entered. */
+  since: string | null;
   sinceBasis: string;
 }
 
