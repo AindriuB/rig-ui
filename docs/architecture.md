@@ -29,6 +29,7 @@ the bearer token and proxies to rig-hq. Live events: native `EventSource` on the
 proxied `/v1/events/stream`; the BFF refreshes tokens (rotating 30-day refresh
 tokens) and the client resumes with `Last-Event-ID`. Direction is always
 browser to BFF to rig-hq.
+The Flow page's stream instead reconnects with no cursor, so missed events are not replayed, and re-reads `/v1/flow` once it reopens.
 
 ## Boundaries that must not be crossed
 
