@@ -34,6 +34,19 @@ export interface TaskSummary {
   updated: string;
   ingestedAt: string;
   href: string;
+  /** Only with `with_status=true`; null when finished. */
+  status?: TaskStatus | null;
+  reasons?: TaskReason[];
+}
+
+export type TaskStatus = 'yours' | 'stuck' | 'unassessed' | 'on_track';
+
+export interface TaskReason {
+  key: string;
+  kind: string;
+  text: string;
+  since: string;
+  sinceBasis: string;
 }
 
 export interface TaskPage {
@@ -96,6 +109,8 @@ export interface FeedItem {
   clone: string;
   receivedAt: string;
   event: RigEvent;
+  /** The task's workflow; missing on an older HQ. */
+  workflow?: WorkflowRef | null;
 }
 
 export interface FeedPage {
@@ -262,4 +277,45 @@ export interface OverviewPage extends TaskPage {
   revision: string;
   asOf: string;
   groups: WorkflowCounts[];
+}
+
+/** `GET /v1/flow`. */
+export interface FlowSnapshot {
+  asOf: string;
+  nextExpiry: string | null;
+  thresholds: { inactiveDays: number; oldDays: number; finishedDays: number };
+  totals: FlowCounts & { needsSomeone: number; finished: number };
+  workflows: FlowWorkflow[];
+  people: FlowPerson[];
+  reasons: FlowReason[];
+  yours: TaskSummary[];
+}
+
+/** `open` is the sum of the other four. */
+export interface FlowCounts {
+  open: number;
+  yours: number;
+  stuck: number;
+  onTrack: number;
+  unassessed: number;
+}
+
+export interface FlowWorkflow {
+  name: string;
+  version: number;
+  basis: 'declared' | 'observed';
+  initial: string | null;
+  oldInitial: number;
+  states: (FlowCounts & { name: string; declared: boolean; final: boolean; finished: number })[];
+  edges: { from: string; to: string; declared: boolean }[];
+}
+
+export interface FlowPerson extends FlowCounts {
+  subject: string;
+  waitingFor: number;
+  waitingSince: string | null;
+}
+
+export interface FlowReason extends TaskReason {
+  count: number;
 }

@@ -57,6 +57,37 @@ describe('api client', () => {
     ]);
   });
 
+  it('reads /v1/flow with repeated repo, developer and state filters', async () => {
+    fetchMock.mockResolvedValue(json({}));
+    await api.getFlow({
+      team: 't',
+      repo: ['a', 'b'],
+      developer: ['ann', 'ben'],
+      state: ['x', 'y'],
+      workflow: 'w v2',
+    });
+    expect(fetchMock.mock.calls[0]![0]).toBe(
+      '/api/v1/flow?team=t&repo=a&repo=b&developer=ann&developer=ben&state=x&state=y&workflow=w+v2',
+    );
+  });
+
+  it('sends the status filters and repeated repo and developer on the task list', async () => {
+    fetchMock.mockResolvedValue(json({ items: [], next: null }));
+    await api.getTasks({
+      status: ['stuck', 'yours'],
+      reason: ['inactive'],
+      waiting_on: ['ann'],
+      workflow: 'w v1',
+      with_status: true,
+      repo: ['a', 'b'],
+      developer: ['ann', 'ben'],
+    });
+    expect(fetchMock.mock.calls[0]![0]).toBe(
+      '/api/v1/tasks?status=stuck&status=yours&reason=inactive&waiting_on=ann&workflow=w+v1' +
+        '&with_status=true&repo=a&repo=b&developer=ann&developer=ben',
+    );
+  });
+
   it('throws ApiError from problem+json', async () => {
     fetchMock.mockResolvedValue(
       json(
