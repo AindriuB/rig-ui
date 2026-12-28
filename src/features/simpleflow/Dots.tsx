@@ -17,8 +17,12 @@ export function Dots(props: { moves: GroupedMove[]; batch: number; rings: string
           '--rs-length': `${(Math.abs(b - a) / rings.length) * 100}%`,
         } as CSSProperties;
         return (
-          <span // A new key restarts the animation.
-            key={`${batch} ${move.from} ${move.to}`} className={`rs-run rs-${way}`} style={style}>
+          <span
+            // A new key restarts the animation.
+            key={`${batch} ${move.from} ${move.to}`}
+            className={`rs-run rs-${way}`}
+            style={style}
+          >
             <span className="rs-runner">
               <span
                 className="rs-dot"

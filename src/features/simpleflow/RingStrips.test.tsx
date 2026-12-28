@@ -232,7 +232,11 @@ describe('rings', () => {
   });
 
   it('can clear a chosen side state that has no open tasks left', () => {
-    window.history.replaceState(null, '', flowHref(shown({ workflow: 'kit-loop v7', states: ['changes'] })));
+    window.history.replaceState(
+      null,
+      '',
+      flowHref(shown({ workflow: 'kit-loop v7', states: ['changes'] })),
+    );
     render(<Page flow={flowOf([workflow(7)])} />);
     fireEvent.click(screen.getByRole('button', { name: 'changes, 0', pressed: true }));
     expect(window.location.search).toBe('');
