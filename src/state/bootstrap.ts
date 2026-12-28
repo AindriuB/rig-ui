@@ -9,13 +9,39 @@ import {
   openBuffered,
   resetStreamState,
   setReloadHook,
+  setTaskAddedHook,
 } from './stream';
 import { useStore } from './store';
+import { workflowLabel } from './workflows';
 
 export const PAGE_LIMIT = 200;
 export const TASK_CAP = 5000;
 
 let run = 0;
+let fullLoads = 0;
+let reading = false;
+// Versions already asked for since the last full load.
+const asked = new Set<string>();
+
+/** Read the maps again when a loaded task is on a version that has none. */
+async function readMissingGraphs(): Promise<void> {
+  const { workflows, tasks } = useStore.getState();
+  if (reading || workflows === 'unavailable') return;
+  const known = new Set([...workflows.map(workflowLabel), ...asked]);
+  const missing = [...tasks.values()]
+    .map((t) => workflowLabel(t.workflow))
+    .filter((label) => !known.has(label));
+  if (!missing.length) return;
+  for (const label of missing) asked.add(label);
+  reading = true;
+  const started = fullLoads;
+  const next = await api.getWorkflows().catch(() => 'unavailable' as const);
+  reading = false;
+  // The new server counts include the earlier live moves, so drop those.
+  if (next !== 'unavailable' && started === fullLoads)
+    useStore.setState({ workflows: next, liveEdgeCounts: new Map() });
+  void readMissingGraphs();
+}
 
 async function loadTasks(marks: Map<TaskKey, number>) {
   const all: TaskSummary[] = [];
@@ -49,6 +75,7 @@ export async function refreshTasks(): Promise<boolean> {
     { tasks, tasksLoadedAt: Date.now(), tasksTruncated: page.truncated, tasksNext: page.next },
     marks,
   );
+  void readMissingGraphs();
   return true;
 }
 
@@ -62,6 +89,7 @@ const isSessionError = (e: unknown) =>
 
 /** Merge steps 3-4: fetch everything while the stream buffers, then drain. */
 async function load(token: number): Promise<void> {
+  fullLoads++;
   const marks = new Map<TaskKey, number>();
   const soft = <T>(p: Promise<T>) => p.catch(() => undefined);
   const [tasks, developers, teams, repos, me, workflows, stateAges, ui, hq] =
@@ -111,6 +139,7 @@ async function load(token: number): Promise<void> {
   const val = <T>(r: PromiseSettledResult<T | undefined>) =>
     r.status === 'fulfilled' ? r.value : undefined;
 
+  asked.clear();
   drain(
     {
       tasks: taskMap,
@@ -142,6 +171,7 @@ export async function bootstrap(): Promise<void> {
     const t = ++run;
     void load(t);
   });
+  setTaskAddedHook(() => void readMissingGraphs());
   useStore.setState({
     loadState: 'loading',
     loadError: null,
