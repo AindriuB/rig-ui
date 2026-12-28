@@ -153,6 +153,13 @@ describe('main path', () => {
   it.each([
     ['takes the longest route to a final state', 'a b c f!', 'a>f a>b b>c c>a', 'b'],
     ['breaks a tie by name', 'a c b f!', 'c>a b>c c>b b>f c>f', 'b'],
+    ['does not start at a final state', 'a! b c!', 'a>b b>c c>a', 'b'],
+    [
+      'prefers a route to a final state over a longer one',
+      'a f! x y z',
+      '*>a a>f x>y y>z z>x',
+      'a',
+    ],
   ])('with every state entered, %s', (_case, states, edges, start) => {
     const entered = workflow(states, edges, { initial: null });
     expect(mainPath(entered)[0]).toBe(start);
