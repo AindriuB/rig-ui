@@ -591,3 +591,46 @@ it('does not say that no task matches when an empty page has a next one', async 
   expect(screen.queryByText(/No task matches/)).toBeNull();
   expect(screen.getByRole('button', { name: 'Load more' })).toBeInTheDocument();
 });
+
+it('asks each next page with the same filters and the newest cursor', async () => {
+  at('&status=stuck');
+  getTasks
+    .mockResolvedValueOnce(pageOf([1], 'c1'))
+    .mockResolvedValueOnce(pageOf([2], 'c2'))
+    .mockResolvedValueOnce(pageOf([3]));
+  await show();
+  press('Load more');
+  await flush();
+  press('Load more');
+  await flush();
+  const query = {
+    repo: [],
+    developer: [],
+    state: [],
+    status: ['stuck'],
+    reason: [],
+    waiting_on: [],
+    with_status: true,
+    limit: 40,
+  };
+  expect(getTasks.mock.calls.slice(1)).toEqual([
+    [{ ...query, cursor: 'c1' }],
+    [{ ...query, cursor: 'c2' }],
+  ]);
+  expect(titles()).toEqual(['Task 1', 'Task 2', 'Task 3']);
+});
+
+it('does not restart the read time or the 90 seconds on Load more', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-11-30T12:00:00.000Z'));
+  getTasks.mockResolvedValueOnce(pageOf([1], 'c1')).mockResolvedValueOnce(pageOf([2]));
+  await show();
+  const readAt = screen.getByText(/^Read at /).textContent;
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  press('Load more');
+  await flush();
+  expect(titles()).toEqual(['Task 1', 'Task 2']);
+  expect(screen.getByText(/^Read at /).textContent).toBe(readAt);
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(screen.getByText(/may have changed/)).toBeInTheDocument();
+});
