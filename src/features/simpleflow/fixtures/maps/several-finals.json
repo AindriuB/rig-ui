@@ -9,42 +9,49 @@
       "states": [
         {
           "name": "drafting",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "scoring",
+          "declared": true,
           "final": false,
           "open": 3,
           "finished": 0
         },
         {
           "name": "panel",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "funded",
+          "declared": true,
           "final": true,
           "open": 0,
           "finished": 0
         },
         {
           "name": "declined",
+          "declared": true,
           "final": true,
           "open": 0,
           "finished": 0
         },
         {
           "name": "withdrawn",
+          "declared": true,
           "final": true,
           "open": 0,
           "finished": 0
         },
         {
           "name": "revising",
+          "declared": true,
           "final": false,
           "open": 1,
           "finished": 0

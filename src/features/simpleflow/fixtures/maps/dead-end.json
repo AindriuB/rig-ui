@@ -9,24 +9,28 @@
       "states": [
         {
           "name": "triage",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "fixing",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "closed",
+          "declared": true,
           "final": true,
           "open": 0,
           "finished": 0
         },
         {
           "name": "parked",
+          "declared": true,
           "final": false,
           "open": 2,
           "finished": 0

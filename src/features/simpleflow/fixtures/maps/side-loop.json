@@ -9,36 +9,42 @@
       "states": [
         {
           "name": "briefing",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "making",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "shipped",
+          "declared": true,
           "final": true,
           "open": 0,
           "finished": 0
         },
         {
           "name": "tuning",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "probing",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "soaking",
+          "declared": true,
           "final": false,
           "open": 1,
           "finished": 0

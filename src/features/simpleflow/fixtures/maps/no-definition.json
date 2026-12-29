@@ -9,30 +9,35 @@
       "states": [
         {
           "name": "noticed",
+          "declared": false,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "sizing",
+          "declared": false,
           "final": false,
           "open": 1,
           "finished": 0
         },
         {
           "name": "mending",
+          "declared": false,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "closed_out",
+          "declared": false,
           "final": true,
           "open": 0,
           "finished": 0
         },
         {
           "name": "parts-on-order",
+          "declared": false,
           "final": false,
           "open": 0,
           "finished": 0

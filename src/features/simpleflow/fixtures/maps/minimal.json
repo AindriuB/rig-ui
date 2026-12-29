@@ -9,18 +9,21 @@
       "states": [
         {
           "name": "open",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "done",
+          "declared": true,
           "final": true,
           "open": 0,
           "finished": 0
         },
         {
           "name": "dropped",
+          "declared": true,
           "final": true,
           "open": 0,
           "finished": 0

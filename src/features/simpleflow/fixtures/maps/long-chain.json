@@ -9,144 +9,168 @@
       "states": [
         {
           "name": "step-01",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-02",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-03",
+          "declared": true,
           "final": false,
           "open": 2,
           "finished": 0
         },
         {
           "name": "step-04",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-05",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-06",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-07",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-08",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-09",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-10",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-11",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-12",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-13",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-14",
+          "declared": true,
           "final": false,
           "open": 1,
           "finished": 0
         },
         {
           "name": "step-15",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-16",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-17",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-18",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-19",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-20",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-21",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "step-22",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "crated",
+          "declared": true,
           "final": true,
           "open": 0,
           "finished": 0
         },
         {
           "name": "rework-bay",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0

@@ -4,7 +4,13 @@ export interface MapVersion {
   version: number;
   basis: 'declared' | 'observed';
   initial: string | null;
-  states: readonly { name: string; final: boolean; open: number; finished: number }[];
+  states: readonly {
+    name: string;
+    declared: boolean;
+    final: boolean;
+    open: number;
+    finished: number;
+  }[];
   edges: readonly { from: string; to: string }[];
   moves: readonly { from: string; to: string; count: number }[];
 }
@@ -262,7 +268,11 @@ export function layout(map: WorkflowMap, only?: number): Layout {
   const final = new Map<string, boolean>();
   const open = new Map<string, number>();
   for (const v of newest ? [...versions, newest] : versions) {
-    for (const s of v.states) final.set(s.name, s.final);
+    // With a definition, a state the version does not declare says nothing about final.
+    for (const s of v.states) {
+      if (s.declared || !newest) final.set(s.name, s.final);
+      else if (!final.has(s.name)) final.set(s.name, false);
+    }
   }
   for (const s of versions.flatMap((v) => v.states)) {
     open.set(s.name, (open.get(s.name) ?? 0) + s.open);
@@ -278,7 +288,7 @@ export function layout(map: WorkflowMap, only?: number): Layout {
   const moves = [...counted.values()].sort(byRoute);
 
   // Without any definition, recorded moves stand in for declared routes.
-  const own = new Set(newest ? newest.states.map((s) => s.name) : names);
+  const own = new Set(newest ? newest.states.filter((s) => s.declared).map((s) => s.name) : names);
   const edges = newest ? newest.edges : distinct(moves, final);
   const routes = distinct(edges, final);
   const initial = newest

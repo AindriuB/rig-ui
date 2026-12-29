@@ -9,30 +9,35 @@
       "states": [
         {
           "name": "invited",
+          "declared": true,
           "final": false,
           "open": 2,
           "finished": 0
         },
         {
           "name": "signing",
+          "declared": true,
           "final": false,
           "open": 1,
           "finished": 0
         },
         {
           "name": "equipping",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0
         },
         {
           "name": "settled-in",
+          "declared": true,
           "final": true,
           "open": 0,
           "finished": 0
         },
         {
           "name": "chasing",
+          "declared": true,
           "final": false,
           "open": 0,
           "finished": 0

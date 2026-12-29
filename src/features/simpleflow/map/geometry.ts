@@ -120,15 +120,15 @@ const touches = (a: Box, b: Box) =>
 /** What is already taken, in cells, so that a box is only compared with its neighbours. */
 function occupied() {
   const CELL = 32;
-  const cells = new Map<number, Box[]>();
+  // A flat array, one row of cells after another: far quicker to read than a Map.
+  const across = Math.floor(WIDTH / CELL) + 1;
+  const cells: (Box[] | undefined)[] = [];
   const first = (at: number) => Math.floor(at / CELL);
   return {
     add(box: Box) {
       for (let x = first(box.x); x <= first(box.x + box.width); x++) {
         for (let y = first(box.y); y <= first(box.y + box.height); y++) {
-          const cell = cells.get(y * 4096 + x);
-          if (cell) cell.push(box);
-          else cells.set(y * 4096 + x, [box]);
+          (cells[y * across + x] ??= []).push(box);
         }
       }
     },
@@ -136,7 +136,9 @@ function occupied() {
     free(box: Box) {
       for (let x = first(box.x); x <= first(box.x + box.width); x++) {
         for (let y = first(box.y); y <= first(box.y + box.height); y++) {
-          for (const other of cells.get(y * 4096 + x) ?? []) {
+          const cell = cells[y * across + x];
+          if (!cell) continue;
+          for (const other of cell) {
             if (touches(box, other)) return false;
           }
         }
@@ -200,10 +202,10 @@ export function geometry(
   lines: Line[],
   textHeight: (circle: Circle) => number,
 ): Geometry {
-  // A crowded map starts further apart, about three counts abreast, to save it retries.
+  // A crowded map starts further apart, about two counts abreast, to save it retries.
   const rows = Math.max(1, of.main.length + of.side.length);
   const counted = lines.filter((l) => l.count !== null).length;
-  let gap = Math.max(GAP, Math.round((counted * BOX_HEIGHT) / (3 * rows)));
+  let gap = Math.max(GAP, Math.round((counted * BOX_HEIGHT) / (2 * rows)));
   for (;;) {
     const { circles, height } = arrange(of, textHeight, gap);
     const at = new Map(circles.map((c) => [c.key, c]));

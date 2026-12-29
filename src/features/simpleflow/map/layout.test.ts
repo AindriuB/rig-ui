@@ -31,7 +31,10 @@ function places(of: Layout) {
   };
 }
 
-/** A one-version map: stages end in `*` when final, routes and moves are `a>b`. */
+/**
+ * A one-version map: stages end in `*` when final, then `?` when the version does not declare
+ * them. Routes and moves are `a>b`.
+ */
 function version(
   stages: string,
   edges: string,
@@ -45,8 +48,9 @@ function version(
     basis: 'declared',
     initial: stages.split(' ')[0],
     states: stages.split(' ').map((s) => {
-      const name = s.replace('*', '');
-      return { name, final: s.endsWith('*'), open: waiting[name] ?? 0, finished: 0 };
+      const name = s.replace(/[*?]/g, '');
+      const declared = rest.basis !== 'observed' && !s.endsWith('?');
+      return { name, declared, final: s.includes('*'), open: waiting[name] ?? 0, finished: 0 };
     }),
     edges: edges
       .split(' ')
@@ -272,6 +276,75 @@ describe('older versions', () => {
     expect(circleOf(of, 'gone')).toBe(of.last);
   });
 
+  it('places a stage the newest version does not declare by the older routes', () => {
+    const of = layout(
+      flow(
+        version('a b z* old', 'a>b b>z b>old old>b'),
+        version('a b z* old?', 'a>b b>z', { 'b>old': 1 }, { version: 2 }),
+      ),
+    );
+    expect(places(of).side).toEqual(['old @ b #0']);
+  });
+
+  it('keeps a final stage the newest version does not declare in the last circle', () => {
+    const of = layout(
+      flow(version('a z* gone*', 'a>z a>gone'), version('a z* gone?', 'a>z', {}, { version: 2 })),
+    );
+    expect(of.last).toMatchObject({ stages: ['z'], older: ['gone'] });
+  });
+
+  it('draws a stage no version declares beside the path, never as final', () => {
+    const of = layout(
+      flow(version('a z* stray*?', 'a>z', { 'a>z': 1 }, { waiting: { stray: 2 } })),
+    );
+    expect(places(of)).toMatchObject({
+      last: ['z'],
+      side: ['stray @ bottom #0'],
+      unused: [],
+    });
+  });
+
+  it('takes the newest declared version over a newer observed one', () => {
+    const of = layout(
+      flow(
+        version('a b z*', 'a>b b>z'),
+        version('b a z*', '', {}, { version: 2, basis: 'observed' }),
+      ),
+    );
+    expect(of).toMatchObject({ version: 1, basedOnActivity: false });
+  });
+
+  it('adds up the same move across versions', () => {
+    const of = layout(
+      flow(
+        version('a b z*', 'a>b b>z', { 'a>b': 2 }),
+        version('a b z*', 'a>b b>z', { 'a>b': 3 }, { version: 2 }),
+      ),
+    );
+    expect(of.moves).toEqual([{ from: 'a', to: 'b', count: 5 }]);
+  });
+
+  it('starts at the initial stage an observed version names', () => {
+    const moves = { 'a>b': 1, 'b>a': 1, 'a>z': 1, 'b>z': 1 };
+    const of = layout(flow(version('b a z*', '', moves, { basis: 'observed' })));
+    expect(of.main[0].stages).toEqual(['b']);
+  });
+
+  it('fills the last circle from older versions when the newest has no final stage', () => {
+    const of = layout(flow(version('a z*', 'a>z'), version('a b', 'a>b', {}, { version: 2 })));
+    expect(of.last).toMatchObject({ stages: ['z'], older: [] });
+  });
+
+  it('lists the routes only an older version declares', () => {
+    const of = layout(
+      flow(version('a z* old', 'a>z a>old old>z'), version('a z*', 'a>z', {}, { version: 2 })),
+    );
+    expect(neighbours(of, 's:old')).toEqual({
+      cameFrom: [{ stage: 'a', count: null }],
+      wentTo: [{ stage: 'z', count: null }],
+    });
+  });
+
   it('keeps recorded moves off the main path', () => {
     const of = layout(flow(version('a b c z*', 'a>b b>z a>c c>z', { 'a>c': 99, 'c>b': 99 })));
     expect(of.main.map((c) => c.stages[0])).toEqual(['a', 'b']);
@@ -310,6 +383,10 @@ describe('notes', () => {
     expect(note('a z* n', 'a>z *>n a>n', 'n').fromAnywhere).toBe(false);
   });
 
+  it('says so of a joined pair that only a wildcard enters', () => {
+    expect(note('a z* s r', 'a>z *>s s>r r>s', 's').fromAnywhere).toBe(true);
+  });
+
   it('goes back to a level or higher main stage, else on', () => {
     const stages = 'a b c z* n';
     expect(note(stages, 'a>b b>c c>z b>n n>b', 'n').wayOut).toEqual({ stage: 'b', back: true });
@@ -334,6 +411,11 @@ describe('notes', () => {
     const stages = 'a b c z* n far near';
     const edges = 'a>b b>c c>z b>n a>far b>near n>far n>near far>a near>b';
     expect(note(stages, edges, 'n').wayOut).toEqual({ stage: 'near', back: true });
+  });
+
+  it('places a stage beside the highest of the side stages that lead to it', () => {
+    const of = layout(flow(version('a b c z* y m q', 'a>b b>c c>z a>y y>a b>m m>b y>q m>q')));
+    expect(side(of, 'q').level).toBe(0);
   });
 
   it('counts open tasks in stages that are now final', () => {
@@ -363,6 +445,16 @@ describe('folding', () => {
     expect(side(of, 'n').level).toBe(1);
     expect(circleOf(of, 'm03')?.stages).toEqual(names(1, 2, 3, 4, 5));
     expect(linesFor(of, null).map((l) => `${l.from}>${l.to}`)).toContain('s:m00>s:m01');
+  });
+
+  it('keeps the last circle, and what is beside it, under the folded path', () => {
+    const route = names(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
+    const edges = route.map((n, i) => `${n}>${route[i + 1] ?? 'z'}`).join(' ');
+    const long = layout(flow(version(`${route.join(' ')} z* n`, `${edges} z>n`)));
+    const of = fold(long, { ...MAP_FOLD, empty: new Set(names(1, 2, 3)) });
+    expect(of.main).toHaveLength(9);
+    expect(of.last?.level).toBe(9);
+    expect(side(of, 'n').level).toBe(9);
   });
 
   it('folds the Map only past 10 stages', () => {
