@@ -1,0 +1,102 @@
+{
+  "source": "written for these tests, version 1",
+  "name": "lab-bench",
+  "versions": [
+    {
+      "version": 1,
+      "basis": "declared",
+      "initial": "briefing",
+      "states": [
+        {
+          "name": "briefing",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "making",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "shipped",
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "tuning",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "probing",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "soaking",
+          "final": false,
+          "open": 1,
+          "finished": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "briefing",
+          "to": "making"
+        },
+        {
+          "from": "making",
+          "to": "shipped"
+        },
+        {
+          "from": "tuning",
+          "to": "probing"
+        },
+        {
+          "from": "probing",
+          "to": "tuning"
+        },
+        {
+          "from": "tuning",
+          "to": "soaking"
+        },
+        {
+          "from": "soaking",
+          "to": "tuning"
+        }
+      ],
+      "moves": [
+        {
+          "from": "briefing",
+          "to": "making",
+          "count": 5
+        },
+        {
+          "from": "making",
+          "to": "shipped",
+          "count": 4
+        },
+        {
+          "from": "making",
+          "to": "tuning",
+          "count": 1
+        },
+        {
+          "from": "tuning",
+          "to": "probing",
+          "count": 3
+        },
+        {
+          "from": "probing",
+          "to": "tuning",
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

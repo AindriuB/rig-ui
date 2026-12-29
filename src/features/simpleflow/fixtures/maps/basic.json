@@ -1,0 +1,83 @@
+{
+  "source": "rig internal/workflow/presets/basic.json, version 1",
+  "name": "basic",
+  "versions": [
+    {
+      "version": 1,
+      "basis": "declared",
+      "initial": "open",
+      "states": [
+        {
+          "name": "open",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "active",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "done",
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "dropped",
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "stopped",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "open",
+          "to": "active"
+        },
+        {
+          "from": "active",
+          "to": "done"
+        },
+        {
+          "from": "*",
+          "to": "stopped"
+        },
+        {
+          "from": "*",
+          "to": "dropped"
+        }
+      ],
+      "moves": [
+        {
+          "from": "open",
+          "to": "active",
+          "count": 40
+        },
+        {
+          "from": "active",
+          "to": "done",
+          "count": 39
+        },
+        {
+          "from": "active",
+          "to": "stopped",
+          "count": 2
+        },
+        {
+          "from": "active",
+          "to": "dropped",
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

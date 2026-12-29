@@ -1,0 +1,76 @@
+{
+  "source": "written for these tests, version 1",
+  "name": "ad-hoc",
+  "versions": [
+    {
+      "version": 1,
+      "basis": "observed",
+      "initial": "noticed",
+      "states": [
+        {
+          "name": "noticed",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "sizing",
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "mending",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "closed_out",
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "parts-on-order",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        }
+      ],
+      "edges": [],
+      "moves": [
+        {
+          "from": "noticed",
+          "to": "sizing",
+          "count": 11
+        },
+        {
+          "from": "sizing",
+          "to": "mending",
+          "count": 9
+        },
+        {
+          "from": "mending",
+          "to": "closed_out",
+          "count": 8
+        },
+        {
+          "from": "mending",
+          "to": "sizing",
+          "count": 2
+        },
+        {
+          "from": "mending",
+          "to": "parts-on-order",
+          "count": 3
+        },
+        {
+          "from": "parts-on-order",
+          "to": "mending",
+          "count": 3
+        }
+      ]
+    }
+  ]
+}

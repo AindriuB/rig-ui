@@ -1,0 +1,68 @@
+{
+  "source": "written for these tests, version 1",
+  "name": "help-desk",
+  "versions": [
+    {
+      "version": 1,
+      "basis": "declared",
+      "initial": "triage",
+      "states": [
+        {
+          "name": "triage",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "fixing",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "closed",
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "parked",
+          "final": false,
+          "open": 2,
+          "finished": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "triage",
+          "to": "fixing"
+        },
+        {
+          "from": "fixing",
+          "to": "closed"
+        },
+        {
+          "from": "fixing",
+          "to": "parked"
+        }
+      ],
+      "moves": [
+        {
+          "from": "triage",
+          "to": "fixing",
+          "count": 9
+        },
+        {
+          "from": "fixing",
+          "to": "closed",
+          "count": 7
+        },
+        {
+          "from": "fixing",
+          "to": "parked",
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

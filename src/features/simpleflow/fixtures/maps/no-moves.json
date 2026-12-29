@@ -1,0 +1,66 @@
+{
+  "source": "written for these tests, version 1",
+  "name": "onboarding",
+  "versions": [
+    {
+      "version": 1,
+      "basis": "declared",
+      "initial": "invited",
+      "states": [
+        {
+          "name": "invited",
+          "final": false,
+          "open": 2,
+          "finished": 0
+        },
+        {
+          "name": "signing",
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "equipping",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "settled-in",
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "chasing",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "invited",
+          "to": "signing"
+        },
+        {
+          "from": "signing",
+          "to": "equipping"
+        },
+        {
+          "from": "equipping",
+          "to": "settled-in"
+        },
+        {
+          "from": "signing",
+          "to": "chasing"
+        },
+        {
+          "from": "chasing",
+          "to": "signing"
+        }
+      ],
+      "moves": []
+    }
+  ]
+}

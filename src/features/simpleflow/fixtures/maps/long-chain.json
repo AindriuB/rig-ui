@@ -1,0 +1,377 @@
+{
+  "source": "written for these tests, version 1",
+  "name": "assembly-line",
+  "versions": [
+    {
+      "version": 1,
+      "basis": "declared",
+      "initial": "step-01",
+      "states": [
+        {
+          "name": "step-01",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-02",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-03",
+          "final": false,
+          "open": 2,
+          "finished": 0
+        },
+        {
+          "name": "step-04",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-05",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-06",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-07",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-08",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-09",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-10",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-11",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-12",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-13",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-14",
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "step-15",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-16",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-17",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-18",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-19",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-20",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-21",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "step-22",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "crated",
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "rework-bay",
+          "final": false,
+          "open": 0,
+          "finished": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "step-01",
+          "to": "step-02"
+        },
+        {
+          "from": "step-02",
+          "to": "step-03"
+        },
+        {
+          "from": "step-03",
+          "to": "step-04"
+        },
+        {
+          "from": "step-04",
+          "to": "step-05"
+        },
+        {
+          "from": "step-05",
+          "to": "step-06"
+        },
+        {
+          "from": "step-06",
+          "to": "step-07"
+        },
+        {
+          "from": "step-07",
+          "to": "step-08"
+        },
+        {
+          "from": "step-08",
+          "to": "step-09"
+        },
+        {
+          "from": "step-09",
+          "to": "step-10"
+        },
+        {
+          "from": "step-10",
+          "to": "step-11"
+        },
+        {
+          "from": "step-11",
+          "to": "step-12"
+        },
+        {
+          "from": "step-12",
+          "to": "step-13"
+        },
+        {
+          "from": "step-13",
+          "to": "step-14"
+        },
+        {
+          "from": "step-14",
+          "to": "step-15"
+        },
+        {
+          "from": "step-15",
+          "to": "step-16"
+        },
+        {
+          "from": "step-16",
+          "to": "step-17"
+        },
+        {
+          "from": "step-17",
+          "to": "step-18"
+        },
+        {
+          "from": "step-18",
+          "to": "step-19"
+        },
+        {
+          "from": "step-19",
+          "to": "step-20"
+        },
+        {
+          "from": "step-20",
+          "to": "step-21"
+        },
+        {
+          "from": "step-21",
+          "to": "step-22"
+        },
+        {
+          "from": "step-22",
+          "to": "crated"
+        },
+        {
+          "from": "step-15",
+          "to": "rework-bay"
+        },
+        {
+          "from": "rework-bay",
+          "to": "step-12"
+        }
+      ],
+      "moves": [
+        {
+          "from": "step-01",
+          "to": "step-02",
+          "count": 50
+        },
+        {
+          "from": "step-02",
+          "to": "step-03",
+          "count": 50
+        },
+        {
+          "from": "step-03",
+          "to": "step-04",
+          "count": 50
+        },
+        {
+          "from": "step-04",
+          "to": "step-05",
+          "count": 50
+        },
+        {
+          "from": "step-05",
+          "to": "step-06",
+          "count": 50
+        },
+        {
+          "from": "step-06",
+          "to": "step-07",
+          "count": 50
+        },
+        {
+          "from": "step-07",
+          "to": "step-08",
+          "count": 50
+        },
+        {
+          "from": "step-08",
+          "to": "step-09",
+          "count": 50
+        },
+        {
+          "from": "step-09",
+          "to": "step-10",
+          "count": 50
+        },
+        {
+          "from": "step-10",
+          "to": "step-11",
+          "count": 50
+        },
+        {
+          "from": "step-11",
+          "to": "step-12",
+          "count": 50
+        },
+        {
+          "from": "step-12",
+          "to": "step-13",
+          "count": 50
+        },
+        {
+          "from": "step-13",
+          "to": "step-14",
+          "count": 50
+        },
+        {
+          "from": "step-14",
+          "to": "step-15",
+          "count": 50
+        },
+        {
+          "from": "step-15",
+          "to": "step-16",
+          "count": 50
+        },
+        {
+          "from": "step-16",
+          "to": "step-17",
+          "count": 50
+        },
+        {
+          "from": "step-17",
+          "to": "step-18",
+          "count": 50
+        },
+        {
+          "from": "step-18",
+          "to": "step-19",
+          "count": 50
+        },
+        {
+          "from": "step-19",
+          "to": "step-20",
+          "count": 50
+        },
+        {
+          "from": "step-20",
+          "to": "step-21",
+          "count": 50
+        },
+        {
+          "from": "step-21",
+          "to": "step-22",
+          "count": 50
+        },
+        {
+          "from": "step-22",
+          "to": "crated",
+          "count": 50
+        },
+        {
+          "from": "step-15",
+          "to": "rework-bay",
+          "count": 7
+        },
+        {
+          "from": "rework-bay",
+          "to": "step-12",
+          "count": 7
+        }
+      ]
+    }
+  ]
+}
