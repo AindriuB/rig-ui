@@ -252,6 +252,28 @@ describe('joining', () => {
     const of = layout(flow(version('a b z* m n', 'a>b b>z a>n n>m m>n')));
     expect(of.side.map((c) => c.stages)).toEqual([['n', 'm']]);
   });
+
+  it('does not join a stage whose second way out goes back to the path', () => {
+    const of = layout(flow(version('a b z* n m', 'a>b b>z a>n n>a n>m m>a')));
+    expect(of.side.map((c) => c.stages)).toEqual([['m'], ['n']]);
+  });
+
+  it('does not count a wildcard as a second way in', () => {
+    const of = layout(flow(version('a z* n m', 'a>z a>n n>m m>a *>m')));
+    expect(of.side.map((c) => c.stages)).toEqual([['n', 'm']]);
+  });
+});
+
+describe('side stages', () => {
+  it('sit level with the first main stage they lead to', () => {
+    const of = layout(flow(version('a b c z* n', 'a>b b>c c>z *>n n>c n>b')));
+    expect(places(of).side).toEqual(['n @ b #0']);
+  });
+
+  it('stack at one level in code-point order', () => {
+    const of = layout(flow(version('a z* b B', 'a>z a>b a>B')));
+    expect(places(of).side).toEqual(['B @ a #0', 'b @ a #1']);
+  });
 });
 
 describe('older versions', () => {
@@ -284,6 +306,23 @@ describe('older versions', () => {
       ),
     );
     expect(places(of).side).toEqual(['old @ b #0']);
+  });
+
+  it('says an older stage that only an older wildcard enters is from any stage', () => {
+    const of = layout(
+      flow(version('a z* old', 'a>z *>old'), version('a z*', 'a>z', {}, { version: 2 })),
+    );
+    expect(side(of, 'old').fromAnywhere).toBe(true);
+  });
+
+  it('places an older stage beside the newest side stage that leads to it', () => {
+    const of = layout(
+      flow(
+        version('a b z* n old', 'a>b b>z b>n n>old n>b'),
+        version('a b z* n', 'a>b b>z b>n n>b', {}, { version: 2 }),
+      ),
+    );
+    expect(places(of).side).toEqual(['n @ b #0', 'old @ b #1']);
   });
 
   it('keeps a final stage the newest version does not declare in the last circle', () => {
@@ -569,6 +608,18 @@ describe('lines', () => {
     const of = layout(flow(version(stages, edges, { 'a>b': 1000, 'a>n': 2, 'c>n': 3 })));
     expect(drawn(of)).toContain('c>n 3 back');
     expect(drawn(of).join()).not.toContain('a>n');
+  });
+
+  it('breaks a tie for the busiest way in by name', () => {
+    const of = layout(
+      flow(version('a b z* n', 'a>b b>z a>n', { 'a>b': 1000, 'b>n': 2, 'a>n': 2 })),
+    );
+    expect(drawn(of)).toEqual(['a>b 1000', 'a>n 2', 'b>z 0']);
+  });
+
+  it('does not send a line back between two side circles on one level', () => {
+    const of = layout(flow(version('a z* m n', 'a>z a>m a>n', { 'm>n': 5, 'n>m': 5 })));
+    expect(drawn(of)).toEqual(['a>z 0', 'm>n 5', 'n>m 5']);
   });
 
   it('draws any route with at least 12% of the busiest, and no less', () => {
