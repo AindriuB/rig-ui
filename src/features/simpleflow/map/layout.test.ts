@@ -293,6 +293,84 @@ describe('older versions', () => {
     expect(of.last).toMatchObject({ stages: ['z'], older: ['gone'] });
   });
 
+  // `done` is named only by the tasks of a version that has no definition.
+  it.each<Record<string, number>>([{}, { 'a>z': 1 }])(
+    'keeps a final stage only a version without a definition knows in the last circle (moves %o)',
+    (moves) => {
+      const of = layout(
+        flow(
+          version('a done*', '', {}, { basis: 'observed' }),
+          version('a z*', 'a>z', moves, { version: 2 }),
+        ),
+      );
+      expect(of.last).toMatchObject({ stages: ['z'], older: ['done'] });
+      expect(of.side).toEqual([]);
+      expect(of.unused).toEqual([]);
+    },
+  );
+
+  it.each([1, 3])(
+    'takes final from a definition over version %i, which has none',
+    (without: number) => {
+      const marked = (mine: string, other: string) =>
+        layout(
+          flow(
+            version(`a z* ${mine}`, 'a>z a>x', {}, { version: 2 }),
+            version(`a ${other}`, '', {}, { version: without, basis: 'observed' }),
+          ),
+        );
+      expect(circleOf(marked('x*', 'x'), 'x')?.key).toBe('last');
+      expect(circleOf(marked('x', 'x*'), 'x')?.key).toBe('s:x');
+    },
+  );
+
+  it.each([
+    ['x*', 'x', 's:x'],
+    ['x', 'x*', 'last'],
+  ])('takes final from the newest definition that declares it: %s then %s', (was, is, key) => {
+    const of = layout(
+      flow(
+        version(`a z* ${was}`, 'a>z a>x'),
+        version(`a z* ${is}`, 'a>z a>x', {}, { version: 2 }),
+        version('a z* x?', 'a>z', {}, { version: 3 }),
+      ),
+    );
+    expect(circleOf(of, 'x')?.key).toBe(key);
+  });
+
+  it.each([
+    ['x*', 'x', 's:x'],
+    ['x', 'x*', 'last'],
+  ])('takes final from the newest version without a definition: %s then %s', (was, is, key) => {
+    const of = layout(
+      flow(
+        version(`a ${was}`, '', {}, { basis: 'observed' }),
+        version(`a ${is}`, '', {}, { version: 2, basis: 'observed' }),
+        version('a z*', 'a>z', {}, { version: 3 }),
+      ),
+    );
+    expect(circleOf(of, 'x')?.key).toBe(key);
+  });
+
+  it('counts every final stage once across versions with and without a definition', () => {
+    const finals = ['binned', 'shelved', 'shipped'];
+    const finished = (v: MapVersion): MapVersion => ({
+      ...v,
+      states: v.states.map((s) => ({ ...s, finished: finals.includes(s.name) ? 3 : 0 })),
+    });
+    const versions = [
+      version('a binned* shelved*', '', {}, { basis: 'observed' }),
+      version('a shipped*', '', {}, { version: 3, basis: 'observed' }),
+      version('a b shipped* shelved?', 'a>b b>shipped', {}, { version: 5 }),
+      version('a b shipped*', 'a>b b>shipped', {}, { version: 6 }),
+      version('a b shipped* binned*', 'a>b b>shipped a>binned', { 'a>b': 1 }, { version: 7 }),
+    ];
+    const of = layout(flow(...versions.map(finished)));
+    expect([...of.last!.stages, ...of.last!.older].sort()).toEqual(finals);
+    expect(of.side).toEqual([]);
+    expect(of.unused).toEqual([]);
+  });
+
   it('draws a stage no version declares beside the path, never as final', () => {
     const of = layout(
       flow(version('a z* stray*?', 'a>z', { 'a>z': 1 }, { waiting: { stray: 2 } })),

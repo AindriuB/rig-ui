@@ -264,13 +264,16 @@ export function layout(map: WorkflowMap, only?: number): Layout {
     .sort((a, b) => a.version - b.version);
   const newest = versions.filter((v) => v.basis === 'declared').at(-1);
 
-  // A stage takes its place from the newest version that lists it, the layout's one first.
+  // The newest definition that declares a stage says whether it is final, else the newest
+  // version without a definition that lists it.
   const final = new Map<string, boolean>();
   const open = new Map<string, number>();
-  for (const v of newest ? [...versions, newest] : versions) {
-    // With a definition, a state the version does not declare says nothing about final.
+  const definitionsLast = [...versions].sort(
+    (a, b) => Number(a.basis === 'declared') - Number(b.basis === 'declared'),
+  );
+  for (const v of definitionsLast) {
     for (const s of v.states) {
-      if (s.declared || !newest) final.set(s.name, s.final);
+      if (s.declared || v.basis === 'observed') final.set(s.name, s.final);
       else if (!final.has(s.name)) final.set(s.name, false);
     }
   }
