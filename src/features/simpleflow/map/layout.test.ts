@@ -96,11 +96,7 @@ const expected: Record<string, ReturnType<typeof places>> = {
   'kit-loop-bundled': {
     ...loop,
     last: ['merged'],
-    side: [
-      'intake @ planned #0',
-      'changes @ implementing #0',
-      'stopped resumed @ implementing #1',
-    ],
+    side: ['intake @ planned #0', 'changes @ implementing #0', 'stopped resumed @ implementing #1'],
   },
   'kit-loop-v7': v7,
   'kit-loop-all': v7,
@@ -229,9 +225,7 @@ const side = (of: Layout, stage: string) => of.side.find((c) => c.stages.include
 
 describe('joining', () => {
   it('joins a chain into one circle, in order', () => {
-    const of = layout(
-      flow(version('a b z* n m k', 'a>b b>z a>n n>m m>k k>a')),
-    );
+    const of = layout(flow(version('a b z* n m k', 'a>b b>z a>n n>m m>k k>a')));
     expect(of.side.map((c) => c.stages)).toEqual([['n', 'm', 'k']]);
   });
 
@@ -361,11 +355,7 @@ describe('folding', () => {
     // Empty: 0 to 3, 5 and 6, 8 to 11 (9 kept).
     const empty = new Set(names(0, 1, 2, 3, 5, 6, 8, 9, 10, 11));
     const of = fold(long(13), { ...MAP_FOLD, empty, keep: new Set(names(9)) });
-    expect(shown(of)).toEqual([
-      'm00',
-      names(1, 2, 3),
-      ...names(4, 5, 6, 7, 8, 9, 10, 11, 12),
-    ]);
+    expect(shown(of)).toEqual(['m00', names(1, 2, 3), ...names(4, 5, 6, 7, 8, 9, 10, 11, 12)]);
   });
 
   it('moves side circles and lines with the folded rows', () => {
@@ -419,7 +409,12 @@ describe('lines', () => {
 
   it('draws the rest, marked, when an end is chosen', () => {
     const of = layout(flow(version(stages, edges, { 'a>b': 1000, 'c>a': 2 })));
-    expect(drawn(of, 's:c')).toEqual(['a>b 1000', 'b>c 0 chosen', 'c>a 2 back chosen', 'c>z 0 chosen']);
+    expect(drawn(of, 's:c')).toEqual([
+      'a>b 1000',
+      'b>c 0 chosen',
+      'c>a 2 back chosen',
+      'c>z 0 chosen',
+    ]);
   });
 
   it('draws a move only a wildcard allowed between its real stages, never the wildcard', () => {
@@ -434,13 +429,7 @@ describe('lines', () => {
 
   it('draws the path and the placing routes, without counts, when nothing has moved', () => {
     const of = layout(flow(version('a b z* n o p', 'a>b b>z a>n n>a a>o p>b')));
-    expect(drawn(of)).toEqual([
-      'a>b null',
-      'a>n null',
-      'a>o null',
-      'b>z null',
-      'p>b null back',
-    ]);
+    expect(drawn(of)).toEqual(['a>b null', 'a>n null', 'a>o null', 'b>z null', 'p>b null back']);
   });
 
   it('lines go back when they end higher, or level from a side circle', () => {

@@ -336,9 +336,7 @@ export function layout(map: WorkflowMap, only?: number): Layout {
     order: 0,
     fromAnywhere:
       circle.stages.some((s) => circle.wildcards.has(s)) &&
-      !circle.routes.some(
-        (r) => circle.stages.includes(r.to) && !circle.stages.includes(r.from),
-      ),
+      !circle.routes.some((r) => circle.stages.includes(r.to) && !circle.stages.includes(r.from)),
     wayOut: wayOut(circle, mainLevel, finals, sideLevel, sideLevel.get(circle.stages[0])!),
   }));
 
@@ -398,7 +396,7 @@ export function fold(
 
   const main: Circle[] = [];
   const moved: number[] = [];
-  for (let i = 0; i < of.main.length; ) {
+  for (let i = 0; i < of.main.length;) {
     let end = i;
     while (end < of.main.length && foldable(of.main[end], end)) end++;
     const folded = end - i >= 3;
