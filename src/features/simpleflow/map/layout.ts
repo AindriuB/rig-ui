@@ -251,6 +251,11 @@ function stacked(main: Circle[], side: SideCircle[]): SideCircle[] {
       levelNumber({ main }, a.level) - levelNumber({ main }, b.level) ||
       byName(a.stages[0], b.stages[0]),
   );
+  return numbered(sorted);
+}
+
+/** Numbers each level's circles from 0, in the order given. */
+function numbered(sorted: SideCircle[]): SideCircle[] {
   return sorted.map((circle) => ({
     ...circle,
     order: sorted.filter((c) => c.level === circle.level).indexOf(circle),
@@ -424,10 +429,8 @@ export function fold(
     ...of,
     main,
     last: of.last && { ...of.last, level: main.length },
-    side: stacked(
-      main,
-      of.side.map((c) => ({ ...c, level: level(c.level) })),
-    ),
+    // Not re-sorted where rows meet: traffic decides what folds, never the order.
+    side: numbered(of.side.map((c) => ({ ...c, level: level(c.level) }))),
   };
 }
 
@@ -496,7 +499,7 @@ export function linesFor(of: Layout, chosen: string | null): Line[] {
         from: a.key,
         to: b.key,
         count: counted ? count : null,
-        back: end < start || (end === start && isSide(a) && !isSide(b)),
+        back: b.key !== LAST && (end < start || (end === start && isSide(a) && !isSide(b))),
         chosen: a.key === chosen || b.key === chosen,
       };
     });

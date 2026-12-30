@@ -203,6 +203,13 @@ describe.each(fixtures)('%s', (name) => {
     }
   });
 
+  it('keeps the order of side circles when folded', () => {
+    const of = layout(map);
+    const empty = new Set(of.main.flatMap((c) => c.stages));
+    const folded = fold(of, { limit: 0, countLast: false, empty });
+    expect(folded.side.map((c) => c.stages)).toEqual(of.side.map((c) => c.stages));
+  });
+
   it('puts each stage in one circle or the unused list', () => {
     const of = layout(map);
     const held = [
@@ -452,6 +459,27 @@ describe('older versions', () => {
     expect(of.last).toMatchObject({ stages: ['z'], older: [] });
   });
 
+  it('never places a newest stage by a route only an older version declares', () => {
+    const of = layout(
+      flow(
+        version('a b z* n', 'a>b b>z a>n n>a'),
+        version('a b z* n', 'a>b b>z b>n n>b', {}, { version: 2 }),
+      ),
+    );
+    expect(places(of).side).toEqual(['n @ b #0']);
+  });
+
+  it('starts at the newest initial stage observed versions name', () => {
+    const moves = { 'a>b': 1, 'b>a': 1, 'a>z': 1, 'b>z': 1 };
+    const of = layout(
+      flow(
+        version('a b z*', '', moves, { basis: 'observed' }),
+        version('b a z*', '', moves, { version: 2, basis: 'observed' }),
+      ),
+    );
+    expect(of.main[0].stages).toEqual(['b']);
+  });
+
   it('lists the routes only an older version declares', () => {
     const of = layout(
       flow(version('a z* old', 'a>z a>old old>z'), version('a z*', 'a>z', {}, { version: 2 })),
@@ -517,11 +545,12 @@ describe('notes', () => {
     });
   });
 
-  it('names a final stage it leads to, before a side stage', () => {
+  it('names a final stage it leads to, before a side stage, and never as back', () => {
     expect(note('a b z* n o', 'a>b b>z a>n n>z n>o a>o', 'n').wayOut).toEqual({
       stage: 'z',
       back: false,
     });
+    expect(note('a z* n', 'a>z *>n n>z', 'n').wayOut).toEqual({ stage: 'z', back: false });
   });
 
   it('names the nearest side stage by level, then name, when no other way out', () => {
@@ -533,6 +562,12 @@ describe('notes', () => {
   it('places a stage beside the highest of the side stages that lead to it', () => {
     const of = layout(flow(version('a b c z* y m q', 'a>b b>c c>z a>y y>a b>m m>b y>q m>q')));
     expect(side(of, 'q').level).toBe(0);
+  });
+
+  it('places every stage a step reaches before taking the next step', () => {
+    const routes = 'a>b b>z a>y y>a b>m m>b y>q m>r q>r';
+    const of = layout(flow(version('a b z* y m q r', routes)));
+    expect(side(of, 'r').level).toBe(1);
   });
 
   it('counts open tasks in stages that are now final', () => {
@@ -574,10 +609,30 @@ describe('folding', () => {
     expect(side(of, 'n').level).toBe(9);
   });
 
+  it.each([
+    ['empty', [1, 2, 3], ['x #0', 'b #1']],
+    ['busy', [], ['x #0', 'b #0']],
+  ])('keeps the order of side circles when the rows between are %s', (_, ids, order) => {
+    const route = names(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11);
+    const edges = route.map((n, i) => `${n}>${route[i + 1] ?? 'z'}`).join(' ');
+    const beside = 'm01>x x>m01 m02>b b>m02';
+    const long = layout(flow(version(`${route.join(' ')} z* x b`, `${edges} ${beside}`)));
+    const of = fold(long, { ...MAP_FOLD, empty: new Set(names(...ids)) });
+    expect(of.side.map((c) => `${c.stages[0]} #${c.order}`)).toEqual(order);
+  });
+
   it('folds the Map only past 10 stages', () => {
     const empty = new Set(names(1, 2, 3));
     expect(fold(long(10), { ...MAP_FOLD, empty }).main).toHaveLength(10);
     expect(fold(long(11), { ...MAP_FOLD, empty }).main).toHaveLength(9);
+  });
+
+  it('does not count a last circle that is not there', () => {
+    const route = names(0, 1, 2, 3, 4, 5, 6, 7, 8);
+    const edges = route.slice(1).map((n, i) => `${route[i]}>${n}`);
+    const of = layout(flow(version(route.join(' '), edges.join(' '))));
+    expect(of.last).toBeNull();
+    expect(fold(of, { ...FLOW_FOLD, empty: new Set(names(1, 2, 3)) }).main).toHaveLength(9);
   });
 
   it('folds Flow past 9 circles, the last one included', () => {
@@ -653,9 +708,23 @@ describe('lines', () => {
     expect(drawn(of)).toEqual(['a>b null', 'a>n null', 'a>o null', 'b>z null', 'p>b null back']);
   });
 
+  it('draws the route that placed a circle step by step outward', () => {
+    const of = layout(flow(version('a z* n o p', 'a>z a>n n>o n>p')));
+    expect(drawn(of)).toEqual(['a>n null', 'a>z null', 'n>o null', 'n>p null']);
+  });
+
   it('lines go back when they end higher, or level from a side circle', () => {
     const of = layout(flow(version(stages, edges, { 'a>n': 5, 'n>a': 5 })));
     expect(drawn(of)).toEqual(expect.arrayContaining(['a>n 5', 'n>a 5 back']));
+  });
+
+  it.each([
+    ['level with it', 'a>z *>n n>z', 1],
+    ['at the bottom', 'a>z *>n', 'bottom'],
+  ])('never sends a line into the last circle back, from %s', (_, routes, level) => {
+    const of = layout(flow(version('a z* n', routes, { 'a>n': 5, 'n>z': 5 })));
+    expect(side(of, 'n').level).toBe(level);
+    expect(drawn(of)).toContain('n>z 5');
   });
 });
 
