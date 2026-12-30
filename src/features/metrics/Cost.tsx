@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ApiError, api, type CostQuery, type FlowQuery } from '../../api/client';
 import type { CostMetrics } from '../../api/types';
-import { formatCost } from '../../lib/money';
+import { formatAmount, formatCost } from '../../lib/money';
 import { costLine } from '../cost/line';
 import { DEBOUNCE_MS } from './query';
 
@@ -15,6 +15,14 @@ const GROUP_NAMES: Record<Group, string> = {
 
 /** `hidden`: the caller may not see costs, or this rig-hq has no cost route. */
 type Loaded = { answer: CostMetrics; group: Group } | 'hidden' | 'failed';
+
+function groupCost({ cost, complete }: CostMetrics['groups'][number]) {
+  if (!cost) return 'not priced';
+  if (complete) return formatCost(cost);
+  // Under a cent has no amount that "at least" could honestly name.
+  if (cost.low > 0 && cost.low < 10_000) return 'partly priced';
+  return `at least ${formatAmount(cost.low)}`;
+}
 
 function CostTable({ answer, group }: { answer: CostMetrics; group: Group }) {
   return (
@@ -32,7 +40,7 @@ function CostTable({ answer, group }: { answer: CostMetrics; group: Group }) {
             <tr key={g.key}>
               <td>{g.key || 'Not recorded'}</td>
               <td>{g.tokens.total.toLocaleString('en-US')}</td>
-              <td>{g.cost ? formatCost(g.cost) : 'not priced'}</td>
+              <td>{groupCost(g)}</td>
             </tr>
           ))}
         </tbody>

@@ -107,6 +107,37 @@ describe('cost table', () => {
     ]);
   });
 
+  it('AC2 says "at least" the low amount, or "partly priced", for a partly priced group', async () => {
+    const part = (key: string, low: number, high = low) => ({
+      key,
+      ...sum,
+      cost: { low, high },
+      complete: false,
+      unpricedModels: 1,
+    });
+    cost.mockResolvedValue(
+      answer({
+        groups: [
+          part('one', 2_770_000),
+          part('range', 2_770_000, 5_000_000),
+          part('tiny', 9_999, 5_000_000),
+          part('cent', 10_000),
+          part('zero', 0),
+          { key: 'full', ...sum, cost: { low: 9_999, high: 5_000_000 } },
+        ],
+      }),
+    );
+    render(<MetricsPanel />);
+    expect((await rows()).slice(1).map((r) => r[2])).toEqual([
+      'at least $2.77',
+      'at least $2.77',
+      'partly priced',
+      'at least $0.01',
+      'at least $0.00',
+      'under $0.01 to $5.00',
+    ]);
+  });
+
   it('AC2 a chosen grouping is asked for without refetching the flow metrics', async () => {
     render(<MetricsPanel />);
     await card();
@@ -119,6 +150,16 @@ describe('cost table', () => {
     expect((await rows())[0]![0]).toBe('Agent type');
     expect(lastCost().group_by).toBe('agent_type');
     expect(flow).not.toHaveBeenCalled();
+  });
+
+  it('AC2 the old rows keep their heading while a new grouping loads', async () => {
+    render(<MetricsPanel />);
+    const before = await rows();
+    cost.mockReturnValue(new Promise<CostMetrics>(() => {}));
+    change('Cost by', 'repo');
+    await waitFor(() => expect(lastCost().group_by).toBe('repo'));
+    expect(await rows()).toEqual(before);
+    expect(before[0]![0]).toBe('Model');
   });
 
   it('AC2 the page "Group by" is not sent to the cost route', async () => {
