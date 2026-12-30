@@ -1,0 +1,56 @@
+{
+  "source": "rig internal/workflow/templates/minimal.json, version 1",
+  "name": "minimal",
+  "versions": [
+    {
+      "version": 1,
+      "basis": "declared",
+      "initial": "open",
+      "states": [
+        {
+          "name": "open",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "done",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "dropped",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "open",
+          "to": "done"
+        },
+        {
+          "from": "open",
+          "to": "dropped"
+        }
+      ],
+      "moves": [
+        {
+          "from": "open",
+          "to": "done",
+          "count": 40
+        },
+        {
+          "from": "open",
+          "to": "dropped",
+          "count": 39
+        }
+      ]
+    }
+  ]
+}

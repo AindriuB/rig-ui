@@ -15,9 +15,14 @@ interface Named {
   name: string;
 }
 
-const workflows = files(join(root, 'fixtures/workflows')).map(
-  (file) => JSON.parse(readFileSync(file, 'utf8')) as Named & { states: Named[]; groups?: Named[] },
+type Fixture = Named & { states: Named[]; groups?: Named[] };
+const read = <T>(folder: string) =>
+  files(join(root, folder)).map((file) => JSON.parse(readFileSync(file, 'utf8')) as T);
+// A map fixture holds one workflow name, with the states of each of its versions.
+const maps = read<Named & { versions: { states: Named[] }[] }>('fixtures/maps').map(
+  ({ name, versions }): Fixture => ({ name, states: versions.flatMap((v) => v.states) }),
 );
+const workflows = [...read<Fixture>('fixtures/workflows'), ...maps];
 const names = new Set(
   workflows.flatMap((w) => [w, ...w.states, ...(w.groups ?? [])].map((n) => n.name)),
 );
@@ -129,6 +134,13 @@ describe('simple flow source', () => {
     expect(named('sample.tsx', tsx)).toEqual(['pr_open', 'ci_green']);
   });
 
+  it('finds names planted from the map fixtures', () => {
+    const tsx = `const a = 'revising';
+      const b = <p>Waiting in rework-bay today</p>;
+      const c = 'grant-review';`;
+    expect(named('sample.tsx', tsx)).toEqual(['revising', 'rework-bay', 'grant-review']);
+  });
+
   it('finds a reader name used as an object key or property', () => {
     const tsx = `const a = { pr_open: 0, planned: 0 };
       const b = counts.ci_green + counts.open;
@@ -149,6 +161,7 @@ describe('simple flow source', () => {
       .filter((file) => /\.(ts|tsx|css)$/.test(file))
       .filter((file) => !/\.test\.tsx?$/.test(file) && !file.startsWith('fixtures/'));
     expect(sources).toContain('rings.ts');
+    expect(sources).toContain('map/layout.ts');
     const hits = sources.flatMap((file) =>
       named(file, readFileSync(join(root, file), 'utf8')).map((word) => `${file}: ${word}`),
     );

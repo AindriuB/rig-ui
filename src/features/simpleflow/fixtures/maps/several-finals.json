@@ -1,0 +1,129 @@
+{
+  "source": "written for these tests, version 1",
+  "name": "grant-review",
+  "versions": [
+    {
+      "version": 1,
+      "basis": "declared",
+      "initial": "drafting",
+      "states": [
+        {
+          "name": "drafting",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "scoring",
+          "declared": true,
+          "final": false,
+          "open": 3,
+          "finished": 0
+        },
+        {
+          "name": "panel",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "funded",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "declined",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "withdrawn",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "revising",
+          "declared": true,
+          "final": false,
+          "open": 1,
+          "finished": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "drafting",
+          "to": "scoring"
+        },
+        {
+          "from": "scoring",
+          "to": "panel"
+        },
+        {
+          "from": "panel",
+          "to": "funded"
+        },
+        {
+          "from": "panel",
+          "to": "declined"
+        },
+        {
+          "from": "panel",
+          "to": "revising"
+        },
+        {
+          "from": "revising",
+          "to": "scoring"
+        },
+        {
+          "from": "*",
+          "to": "withdrawn"
+        }
+      ],
+      "moves": [
+        {
+          "from": "drafting",
+          "to": "scoring",
+          "count": 30
+        },
+        {
+          "from": "scoring",
+          "to": "panel",
+          "count": 25
+        },
+        {
+          "from": "panel",
+          "to": "funded",
+          "count": 10
+        },
+        {
+          "from": "panel",
+          "to": "declined",
+          "count": 8
+        },
+        {
+          "from": "panel",
+          "to": "revising",
+          "count": 6
+        },
+        {
+          "from": "revising",
+          "to": "scoring",
+          "count": 6
+        },
+        {
+          "from": "scoring",
+          "to": "withdrawn",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

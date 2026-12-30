@@ -1,0 +1,104 @@
+{
+  "source": "rig internal/workflow/templates/pr-gated.json, version 1",
+  "name": "pr-gated",
+  "versions": [
+    {
+      "version": 1,
+      "basis": "declared",
+      "initial": "planned",
+      "states": [
+        {
+          "name": "planned",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "implementing",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "pr_open",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "merged",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "stopped",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "dropped",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "planned",
+          "to": "implementing"
+        },
+        {
+          "from": "implementing",
+          "to": "pr_open"
+        },
+        {
+          "from": "pr_open",
+          "to": "merged"
+        },
+        {
+          "from": "*",
+          "to": "stopped"
+        },
+        {
+          "from": "*",
+          "to": "dropped"
+        }
+      ],
+      "moves": [
+        {
+          "from": "planned",
+          "to": "implementing",
+          "count": 40
+        },
+        {
+          "from": "implementing",
+          "to": "pr_open",
+          "count": 39
+        },
+        {
+          "from": "pr_open",
+          "to": "merged",
+          "count": 38
+        },
+        {
+          "from": "implementing",
+          "to": "stopped",
+          "count": 2
+        },
+        {
+          "from": "implementing",
+          "to": "dropped",
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

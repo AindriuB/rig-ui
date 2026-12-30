@@ -1,0 +1,178 @@
+{
+  "source": "written for these tests, versions 1 and 2",
+  "name": "publishing",
+  "versions": [
+    {
+      "version": 1,
+      "basis": "declared",
+      "initial": "writing",
+      "states": [
+        {
+          "name": "writing",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "editing",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "printed",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "shelved",
+          "declared": true,
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "faxing",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "writing",
+          "to": "editing"
+        },
+        {
+          "from": "editing",
+          "to": "printed"
+        },
+        {
+          "from": "editing",
+          "to": "faxing"
+        },
+        {
+          "from": "faxing",
+          "to": "printed"
+        },
+        {
+          "from": "editing",
+          "to": "shelved"
+        },
+        {
+          "from": "shelved",
+          "to": "writing"
+        }
+      ],
+      "moves": [
+        {
+          "from": "writing",
+          "to": "editing",
+          "count": 12
+        },
+        {
+          "from": "editing",
+          "to": "printed",
+          "count": 8
+        },
+        {
+          "from": "editing",
+          "to": "faxing",
+          "count": 3
+        },
+        {
+          "from": "faxing",
+          "to": "printed",
+          "count": 3
+        },
+        {
+          "from": "editing",
+          "to": "shelved",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "version": 2,
+      "basis": "declared",
+      "initial": "writing",
+      "states": [
+        {
+          "name": "writing",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "editing",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "printed",
+          "declared": true,
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "archived",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "shelved",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "writing",
+          "to": "editing"
+        },
+        {
+          "from": "editing",
+          "to": "printed"
+        },
+        {
+          "from": "printed",
+          "to": "archived"
+        },
+        {
+          "from": "editing",
+          "to": "shelved"
+        }
+      ],
+      "moves": [
+        {
+          "from": "writing",
+          "to": "editing",
+          "count": 6
+        },
+        {
+          "from": "editing",
+          "to": "printed",
+          "count": 5
+        },
+        {
+          "from": "printed",
+          "to": "archived",
+          "count": 4
+        }
+      ]
+    }
+  ]
+}

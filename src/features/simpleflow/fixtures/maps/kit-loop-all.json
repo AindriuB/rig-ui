@@ -1,0 +1,2676 @@
+{
+  "source": "agent kit workflows/kit-loop.json, versions 1 to 7",
+  "name": "kit-loop",
+  "versions": [
+    {
+      "version": 1,
+      "basis": "declared",
+      "initial": "planned",
+      "states": [
+        {
+          "name": "intake",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "planned",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "implementing",
+          "declared": true,
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "changes",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "reviewed",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "verified",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "pr_open",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "ci_green",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "ready",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "merged",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "dropped",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "stopped",
+          "declared": true,
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "resumed",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "planned",
+          "to": "intake"
+        },
+        {
+          "from": "intake",
+          "to": "planned"
+        },
+        {
+          "from": "planned",
+          "to": "implementing"
+        },
+        {
+          "from": "changes",
+          "to": "implementing"
+        },
+        {
+          "from": "implementing",
+          "to": "reviewed"
+        },
+        {
+          "from": "implementing",
+          "to": "changes"
+        },
+        {
+          "from": "reviewed",
+          "to": "changes"
+        },
+        {
+          "from": "verified",
+          "to": "changes"
+        },
+        {
+          "from": "pr_open",
+          "to": "changes"
+        },
+        {
+          "from": "ci_green",
+          "to": "changes"
+        },
+        {
+          "from": "ready",
+          "to": "changes"
+        },
+        {
+          "from": "reviewed",
+          "to": "verified"
+        },
+        {
+          "from": "verified",
+          "to": "pr_open"
+        },
+        {
+          "from": "pr_open",
+          "to": "ci_green"
+        },
+        {
+          "from": "ci_green",
+          "to": "ready"
+        },
+        {
+          "from": "verified",
+          "to": "merged"
+        },
+        {
+          "from": "pr_open",
+          "to": "merged"
+        },
+        {
+          "from": "ci_green",
+          "to": "merged"
+        },
+        {
+          "from": "ready",
+          "to": "merged"
+        },
+        {
+          "from": "*",
+          "to": "stopped"
+        },
+        {
+          "from": "*",
+          "to": "dropped"
+        },
+        {
+          "from": "stopped",
+          "to": "resumed"
+        },
+        {
+          "from": "resumed",
+          "to": "implementing"
+        }
+      ],
+      "moves": [
+        {
+          "from": "planned",
+          "to": "intake",
+          "count": 31
+        },
+        {
+          "from": "intake",
+          "to": "planned",
+          "count": 30
+        },
+        {
+          "from": "planned",
+          "to": "implementing",
+          "count": 29
+        },
+        {
+          "from": "changes",
+          "to": "implementing",
+          "count": 28
+        },
+        {
+          "from": "implementing",
+          "to": "reviewed",
+          "count": 27
+        },
+        {
+          "from": "implementing",
+          "to": "changes",
+          "count": 26
+        },
+        {
+          "from": "reviewed",
+          "to": "changes",
+          "count": 25
+        },
+        {
+          "from": "verified",
+          "to": "changes",
+          "count": 24
+        },
+        {
+          "from": "pr_open",
+          "to": "changes",
+          "count": 23
+        },
+        {
+          "from": "ci_green",
+          "to": "changes",
+          "count": 22
+        },
+        {
+          "from": "ready",
+          "to": "changes",
+          "count": 21
+        },
+        {
+          "from": "reviewed",
+          "to": "verified",
+          "count": 20
+        },
+        {
+          "from": "verified",
+          "to": "pr_open",
+          "count": 19
+        },
+        {
+          "from": "pr_open",
+          "to": "ci_green",
+          "count": 18
+        },
+        {
+          "from": "ci_green",
+          "to": "ready",
+          "count": 17
+        },
+        {
+          "from": "verified",
+          "to": "merged",
+          "count": 16
+        },
+        {
+          "from": "pr_open",
+          "to": "merged",
+          "count": 15
+        },
+        {
+          "from": "ci_green",
+          "to": "merged",
+          "count": 14
+        },
+        {
+          "from": "ready",
+          "to": "merged",
+          "count": 13
+        },
+        {
+          "from": "stopped",
+          "to": "resumed",
+          "count": 12
+        },
+        {
+          "from": "resumed",
+          "to": "implementing",
+          "count": 11
+        },
+        {
+          "from": "implementing",
+          "to": "stopped",
+          "count": 1
+        },
+        {
+          "from": "implementing",
+          "to": "dropped",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "version": 2,
+      "basis": "declared",
+      "initial": "planned",
+      "states": [
+        {
+          "name": "intake",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "design",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "design_review",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "approved",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "planned",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "implementing",
+          "declared": true,
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "changes",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "reviewed",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "verified",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "pr_open",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "ci_green",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "ready",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "merged",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "dropped",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "stopped",
+          "declared": true,
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "resumed",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "planned",
+          "to": "intake"
+        },
+        {
+          "from": "planned",
+          "to": "design"
+        },
+        {
+          "from": "design",
+          "to": "design_review"
+        },
+        {
+          "from": "design_review",
+          "to": "design"
+        },
+        {
+          "from": "design_review",
+          "to": "approved"
+        },
+        {
+          "from": "intake",
+          "to": "planned"
+        },
+        {
+          "from": "planned",
+          "to": "implementing"
+        },
+        {
+          "from": "changes",
+          "to": "implementing"
+        },
+        {
+          "from": "implementing",
+          "to": "reviewed"
+        },
+        {
+          "from": "implementing",
+          "to": "changes"
+        },
+        {
+          "from": "reviewed",
+          "to": "changes"
+        },
+        {
+          "from": "verified",
+          "to": "changes"
+        },
+        {
+          "from": "pr_open",
+          "to": "changes"
+        },
+        {
+          "from": "ci_green",
+          "to": "changes"
+        },
+        {
+          "from": "ready",
+          "to": "changes"
+        },
+        {
+          "from": "reviewed",
+          "to": "verified"
+        },
+        {
+          "from": "verified",
+          "to": "pr_open"
+        },
+        {
+          "from": "pr_open",
+          "to": "ci_green"
+        },
+        {
+          "from": "ci_green",
+          "to": "ready"
+        },
+        {
+          "from": "verified",
+          "to": "merged"
+        },
+        {
+          "from": "pr_open",
+          "to": "merged"
+        },
+        {
+          "from": "ci_green",
+          "to": "merged"
+        },
+        {
+          "from": "ready",
+          "to": "merged"
+        },
+        {
+          "from": "*",
+          "to": "stopped"
+        },
+        {
+          "from": "*",
+          "to": "dropped"
+        },
+        {
+          "from": "stopped",
+          "to": "resumed"
+        },
+        {
+          "from": "resumed",
+          "to": "implementing"
+        },
+        {
+          "from": "resumed",
+          "to": "design"
+        }
+      ],
+      "moves": [
+        {
+          "from": "planned",
+          "to": "intake",
+          "count": 32
+        },
+        {
+          "from": "planned",
+          "to": "design",
+          "count": 31
+        },
+        {
+          "from": "design",
+          "to": "design_review",
+          "count": 30
+        },
+        {
+          "from": "design_review",
+          "to": "design",
+          "count": 29
+        },
+        {
+          "from": "design_review",
+          "to": "approved",
+          "count": 28
+        },
+        {
+          "from": "intake",
+          "to": "planned",
+          "count": 27
+        },
+        {
+          "from": "planned",
+          "to": "implementing",
+          "count": 26
+        },
+        {
+          "from": "changes",
+          "to": "implementing",
+          "count": 25
+        },
+        {
+          "from": "implementing",
+          "to": "reviewed",
+          "count": 24
+        },
+        {
+          "from": "implementing",
+          "to": "changes",
+          "count": 23
+        },
+        {
+          "from": "reviewed",
+          "to": "changes",
+          "count": 22
+        },
+        {
+          "from": "verified",
+          "to": "changes",
+          "count": 21
+        },
+        {
+          "from": "pr_open",
+          "to": "changes",
+          "count": 20
+        },
+        {
+          "from": "ci_green",
+          "to": "changes",
+          "count": 19
+        },
+        {
+          "from": "ready",
+          "to": "changes",
+          "count": 18
+        },
+        {
+          "from": "reviewed",
+          "to": "verified",
+          "count": 17
+        },
+        {
+          "from": "verified",
+          "to": "pr_open",
+          "count": 16
+        },
+        {
+          "from": "pr_open",
+          "to": "ci_green",
+          "count": 15
+        },
+        {
+          "from": "ci_green",
+          "to": "ready",
+          "count": 14
+        },
+        {
+          "from": "verified",
+          "to": "merged",
+          "count": 13
+        },
+        {
+          "from": "pr_open",
+          "to": "merged",
+          "count": 12
+        },
+        {
+          "from": "ci_green",
+          "to": "merged",
+          "count": 11
+        },
+        {
+          "from": "ready",
+          "to": "merged",
+          "count": 10
+        },
+        {
+          "from": "stopped",
+          "to": "resumed",
+          "count": 9
+        },
+        {
+          "from": "resumed",
+          "to": "implementing",
+          "count": 8
+        },
+        {
+          "from": "resumed",
+          "to": "design",
+          "count": 7
+        },
+        {
+          "from": "implementing",
+          "to": "stopped",
+          "count": 2
+        },
+        {
+          "from": "implementing",
+          "to": "dropped",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "version": 3,
+      "basis": "declared",
+      "initial": "planned",
+      "states": [
+        {
+          "name": "intake",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "design",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "design_review",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "approved",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "planned",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "implementing",
+          "declared": true,
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "changes",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "reviewed",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "verified",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "pr_open",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "ci_green",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "ready",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "merged",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "dropped",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "stopped",
+          "declared": true,
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "resumed",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "planned",
+          "to": "intake"
+        },
+        {
+          "from": "planned",
+          "to": "design"
+        },
+        {
+          "from": "design",
+          "to": "design_review"
+        },
+        {
+          "from": "design_review",
+          "to": "design"
+        },
+        {
+          "from": "design_review",
+          "to": "approved"
+        },
+        {
+          "from": "intake",
+          "to": "planned"
+        },
+        {
+          "from": "planned",
+          "to": "implementing"
+        },
+        {
+          "from": "changes",
+          "to": "implementing"
+        },
+        {
+          "from": "implementing",
+          "to": "reviewed"
+        },
+        {
+          "from": "implementing",
+          "to": "changes"
+        },
+        {
+          "from": "reviewed",
+          "to": "changes"
+        },
+        {
+          "from": "verified",
+          "to": "changes"
+        },
+        {
+          "from": "pr_open",
+          "to": "changes"
+        },
+        {
+          "from": "ci_green",
+          "to": "changes"
+        },
+        {
+          "from": "ready",
+          "to": "changes"
+        },
+        {
+          "from": "reviewed",
+          "to": "verified"
+        },
+        {
+          "from": "verified",
+          "to": "pr_open"
+        },
+        {
+          "from": "pr_open",
+          "to": "ci_green"
+        },
+        {
+          "from": "ci_green",
+          "to": "ready"
+        },
+        {
+          "from": "verified",
+          "to": "merged"
+        },
+        {
+          "from": "pr_open",
+          "to": "merged"
+        },
+        {
+          "from": "ci_green",
+          "to": "merged"
+        },
+        {
+          "from": "ready",
+          "to": "merged"
+        },
+        {
+          "from": "*",
+          "to": "stopped"
+        },
+        {
+          "from": "*",
+          "to": "dropped"
+        },
+        {
+          "from": "stopped",
+          "to": "resumed"
+        },
+        {
+          "from": "resumed",
+          "to": "implementing"
+        },
+        {
+          "from": "resumed",
+          "to": "design"
+        }
+      ],
+      "moves": [
+        {
+          "from": "planned",
+          "to": "intake",
+          "count": 33
+        },
+        {
+          "from": "planned",
+          "to": "design",
+          "count": 32
+        },
+        {
+          "from": "design",
+          "to": "design_review",
+          "count": 31
+        },
+        {
+          "from": "design_review",
+          "to": "design",
+          "count": 30
+        },
+        {
+          "from": "design_review",
+          "to": "approved",
+          "count": 29
+        },
+        {
+          "from": "intake",
+          "to": "planned",
+          "count": 28
+        },
+        {
+          "from": "planned",
+          "to": "implementing",
+          "count": 27
+        },
+        {
+          "from": "changes",
+          "to": "implementing",
+          "count": 26
+        },
+        {
+          "from": "implementing",
+          "to": "reviewed",
+          "count": 25
+        },
+        {
+          "from": "implementing",
+          "to": "changes",
+          "count": 24
+        },
+        {
+          "from": "reviewed",
+          "to": "changes",
+          "count": 23
+        },
+        {
+          "from": "verified",
+          "to": "changes",
+          "count": 22
+        },
+        {
+          "from": "pr_open",
+          "to": "changes",
+          "count": 21
+        },
+        {
+          "from": "ci_green",
+          "to": "changes",
+          "count": 20
+        },
+        {
+          "from": "ready",
+          "to": "changes",
+          "count": 19
+        },
+        {
+          "from": "reviewed",
+          "to": "verified",
+          "count": 18
+        },
+        {
+          "from": "verified",
+          "to": "pr_open",
+          "count": 17
+        },
+        {
+          "from": "pr_open",
+          "to": "ci_green",
+          "count": 16
+        },
+        {
+          "from": "ci_green",
+          "to": "ready",
+          "count": 15
+        },
+        {
+          "from": "verified",
+          "to": "merged",
+          "count": 14
+        },
+        {
+          "from": "pr_open",
+          "to": "merged",
+          "count": 13
+        },
+        {
+          "from": "ci_green",
+          "to": "merged",
+          "count": 12
+        },
+        {
+          "from": "ready",
+          "to": "merged",
+          "count": 11
+        },
+        {
+          "from": "stopped",
+          "to": "resumed",
+          "count": 10
+        },
+        {
+          "from": "resumed",
+          "to": "implementing",
+          "count": 9
+        },
+        {
+          "from": "resumed",
+          "to": "design",
+          "count": 8
+        },
+        {
+          "from": "implementing",
+          "to": "stopped",
+          "count": 3
+        },
+        {
+          "from": "implementing",
+          "to": "dropped",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "version": 4,
+      "basis": "declared",
+      "initial": "planned",
+      "states": [
+        {
+          "name": "intake",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "design",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "design_review",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "approved",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "planned",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "implementing",
+          "declared": true,
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "changes",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "reviewed",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "verified",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "pr_open",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "ci_green",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "ready",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "merged",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "dropped",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "stopped",
+          "declared": true,
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "resumed",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "planned",
+          "to": "intake"
+        },
+        {
+          "from": "planned",
+          "to": "design"
+        },
+        {
+          "from": "design",
+          "to": "design_review"
+        },
+        {
+          "from": "design_review",
+          "to": "design"
+        },
+        {
+          "from": "design_review",
+          "to": "approved"
+        },
+        {
+          "from": "intake",
+          "to": "planned"
+        },
+        {
+          "from": "planned",
+          "to": "implementing"
+        },
+        {
+          "from": "changes",
+          "to": "implementing"
+        },
+        {
+          "from": "implementing",
+          "to": "reviewed"
+        },
+        {
+          "from": "implementing",
+          "to": "changes"
+        },
+        {
+          "from": "reviewed",
+          "to": "changes"
+        },
+        {
+          "from": "verified",
+          "to": "changes"
+        },
+        {
+          "from": "pr_open",
+          "to": "changes"
+        },
+        {
+          "from": "ci_green",
+          "to": "changes"
+        },
+        {
+          "from": "ready",
+          "to": "changes"
+        },
+        {
+          "from": "reviewed",
+          "to": "verified"
+        },
+        {
+          "from": "verified",
+          "to": "pr_open"
+        },
+        {
+          "from": "pr_open",
+          "to": "ci_green"
+        },
+        {
+          "from": "ci_green",
+          "to": "ready"
+        },
+        {
+          "from": "verified",
+          "to": "merged"
+        },
+        {
+          "from": "pr_open",
+          "to": "merged"
+        },
+        {
+          "from": "ci_green",
+          "to": "merged"
+        },
+        {
+          "from": "ready",
+          "to": "merged"
+        },
+        {
+          "from": "planned",
+          "to": "merged"
+        },
+        {
+          "from": "*",
+          "to": "stopped"
+        },
+        {
+          "from": "*",
+          "to": "dropped"
+        },
+        {
+          "from": "stopped",
+          "to": "resumed"
+        },
+        {
+          "from": "resumed",
+          "to": "implementing"
+        },
+        {
+          "from": "resumed",
+          "to": "design"
+        }
+      ],
+      "moves": [
+        {
+          "from": "planned",
+          "to": "intake",
+          "count": 34
+        },
+        {
+          "from": "planned",
+          "to": "design",
+          "count": 33
+        },
+        {
+          "from": "design",
+          "to": "design_review",
+          "count": 32
+        },
+        {
+          "from": "design_review",
+          "to": "design",
+          "count": 31
+        },
+        {
+          "from": "design_review",
+          "to": "approved",
+          "count": 30
+        },
+        {
+          "from": "intake",
+          "to": "planned",
+          "count": 29
+        },
+        {
+          "from": "planned",
+          "to": "implementing",
+          "count": 28
+        },
+        {
+          "from": "changes",
+          "to": "implementing",
+          "count": 27
+        },
+        {
+          "from": "implementing",
+          "to": "reviewed",
+          "count": 26
+        },
+        {
+          "from": "implementing",
+          "to": "changes",
+          "count": 25
+        },
+        {
+          "from": "reviewed",
+          "to": "changes",
+          "count": 24
+        },
+        {
+          "from": "verified",
+          "to": "changes",
+          "count": 23
+        },
+        {
+          "from": "pr_open",
+          "to": "changes",
+          "count": 22
+        },
+        {
+          "from": "ci_green",
+          "to": "changes",
+          "count": 21
+        },
+        {
+          "from": "ready",
+          "to": "changes",
+          "count": 20
+        },
+        {
+          "from": "reviewed",
+          "to": "verified",
+          "count": 19
+        },
+        {
+          "from": "verified",
+          "to": "pr_open",
+          "count": 18
+        },
+        {
+          "from": "pr_open",
+          "to": "ci_green",
+          "count": 17
+        },
+        {
+          "from": "ci_green",
+          "to": "ready",
+          "count": 16
+        },
+        {
+          "from": "verified",
+          "to": "merged",
+          "count": 15
+        },
+        {
+          "from": "pr_open",
+          "to": "merged",
+          "count": 14
+        },
+        {
+          "from": "ci_green",
+          "to": "merged",
+          "count": 13
+        },
+        {
+          "from": "ready",
+          "to": "merged",
+          "count": 12
+        },
+        {
+          "from": "planned",
+          "to": "merged",
+          "count": 11
+        },
+        {
+          "from": "stopped",
+          "to": "resumed",
+          "count": 10
+        },
+        {
+          "from": "resumed",
+          "to": "implementing",
+          "count": 9
+        },
+        {
+          "from": "resumed",
+          "to": "design",
+          "count": 8
+        },
+        {
+          "from": "implementing",
+          "to": "stopped",
+          "count": 4
+        },
+        {
+          "from": "implementing",
+          "to": "dropped",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "version": 5,
+      "basis": "declared",
+      "initial": "planned",
+      "states": [
+        {
+          "name": "intake",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "design",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "design_review",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "approved",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "planned",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "implementing",
+          "declared": true,
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "changes",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "reviewed",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "verified",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "recorded",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "pr_open",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "ci_green",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "ready",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "merged",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "dropped",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "stopped",
+          "declared": true,
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "resumed",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "planned",
+          "to": "intake"
+        },
+        {
+          "from": "planned",
+          "to": "design"
+        },
+        {
+          "from": "design",
+          "to": "design_review"
+        },
+        {
+          "from": "design_review",
+          "to": "design"
+        },
+        {
+          "from": "design_review",
+          "to": "approved"
+        },
+        {
+          "from": "intake",
+          "to": "planned"
+        },
+        {
+          "from": "planned",
+          "to": "implementing"
+        },
+        {
+          "from": "changes",
+          "to": "implementing"
+        },
+        {
+          "from": "implementing",
+          "to": "reviewed"
+        },
+        {
+          "from": "implementing",
+          "to": "changes"
+        },
+        {
+          "from": "reviewed",
+          "to": "changes"
+        },
+        {
+          "from": "verified",
+          "to": "changes"
+        },
+        {
+          "from": "pr_open",
+          "to": "changes"
+        },
+        {
+          "from": "ci_green",
+          "to": "changes"
+        },
+        {
+          "from": "ready",
+          "to": "changes"
+        },
+        {
+          "from": "reviewed",
+          "to": "verified"
+        },
+        {
+          "from": "verified",
+          "to": "recorded"
+        },
+        {
+          "from": "verified",
+          "to": "pr_open"
+        },
+        {
+          "from": "pr_open",
+          "to": "ci_green"
+        },
+        {
+          "from": "ci_green",
+          "to": "ready"
+        },
+        {
+          "from": "verified",
+          "to": "merged"
+        },
+        {
+          "from": "recorded",
+          "to": "merged"
+        },
+        {
+          "from": "pr_open",
+          "to": "merged"
+        },
+        {
+          "from": "ci_green",
+          "to": "merged"
+        },
+        {
+          "from": "ready",
+          "to": "merged"
+        },
+        {
+          "from": "planned",
+          "to": "merged"
+        },
+        {
+          "from": "*",
+          "to": "stopped"
+        },
+        {
+          "from": "*",
+          "to": "dropped"
+        },
+        {
+          "from": "stopped",
+          "to": "resumed"
+        },
+        {
+          "from": "resumed",
+          "to": "implementing"
+        },
+        {
+          "from": "resumed",
+          "to": "design"
+        }
+      ],
+      "moves": [
+        {
+          "from": "planned",
+          "to": "intake",
+          "count": 35
+        },
+        {
+          "from": "planned",
+          "to": "design",
+          "count": 34
+        },
+        {
+          "from": "design",
+          "to": "design_review",
+          "count": 33
+        },
+        {
+          "from": "design_review",
+          "to": "design",
+          "count": 32
+        },
+        {
+          "from": "design_review",
+          "to": "approved",
+          "count": 31
+        },
+        {
+          "from": "intake",
+          "to": "planned",
+          "count": 30
+        },
+        {
+          "from": "planned",
+          "to": "implementing",
+          "count": 29
+        },
+        {
+          "from": "changes",
+          "to": "implementing",
+          "count": 28
+        },
+        {
+          "from": "implementing",
+          "to": "reviewed",
+          "count": 27
+        },
+        {
+          "from": "implementing",
+          "to": "changes",
+          "count": 26
+        },
+        {
+          "from": "reviewed",
+          "to": "changes",
+          "count": 25
+        },
+        {
+          "from": "verified",
+          "to": "changes",
+          "count": 24
+        },
+        {
+          "from": "pr_open",
+          "to": "changes",
+          "count": 23
+        },
+        {
+          "from": "ci_green",
+          "to": "changes",
+          "count": 22
+        },
+        {
+          "from": "ready",
+          "to": "changes",
+          "count": 21
+        },
+        {
+          "from": "reviewed",
+          "to": "verified",
+          "count": 20
+        },
+        {
+          "from": "verified",
+          "to": "recorded",
+          "count": 19
+        },
+        {
+          "from": "verified",
+          "to": "pr_open",
+          "count": 18
+        },
+        {
+          "from": "pr_open",
+          "to": "ci_green",
+          "count": 17
+        },
+        {
+          "from": "ci_green",
+          "to": "ready",
+          "count": 16
+        },
+        {
+          "from": "verified",
+          "to": "merged",
+          "count": 15
+        },
+        {
+          "from": "recorded",
+          "to": "merged",
+          "count": 14
+        },
+        {
+          "from": "pr_open",
+          "to": "merged",
+          "count": 13
+        },
+        {
+          "from": "ci_green",
+          "to": "merged",
+          "count": 12
+        },
+        {
+          "from": "ready",
+          "to": "merged",
+          "count": 11
+        },
+        {
+          "from": "planned",
+          "to": "merged",
+          "count": 10
+        },
+        {
+          "from": "stopped",
+          "to": "resumed",
+          "count": 9
+        },
+        {
+          "from": "resumed",
+          "to": "implementing",
+          "count": 8
+        },
+        {
+          "from": "resumed",
+          "to": "design",
+          "count": 7
+        },
+        {
+          "from": "implementing",
+          "to": "stopped",
+          "count": 5
+        },
+        {
+          "from": "implementing",
+          "to": "dropped",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "version": 6,
+      "basis": "declared",
+      "initial": "planned",
+      "states": [
+        {
+          "name": "intake",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "design",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "design_review",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "approved",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "planned",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "implementing",
+          "declared": true,
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "changes",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "reviewed",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "verified",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "recorded",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "pr_open",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "ci_green",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "ready",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "merged",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "dropped",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "stopped",
+          "declared": true,
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "resumed",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "planned",
+          "to": "intake"
+        },
+        {
+          "from": "planned",
+          "to": "design"
+        },
+        {
+          "from": "design",
+          "to": "design_review"
+        },
+        {
+          "from": "design_review",
+          "to": "design"
+        },
+        {
+          "from": "design_review",
+          "to": "approved"
+        },
+        {
+          "from": "intake",
+          "to": "planned"
+        },
+        {
+          "from": "planned",
+          "to": "implementing"
+        },
+        {
+          "from": "changes",
+          "to": "implementing"
+        },
+        {
+          "from": "implementing",
+          "to": "reviewed"
+        },
+        {
+          "from": "implementing",
+          "to": "changes"
+        },
+        {
+          "from": "reviewed",
+          "to": "changes"
+        },
+        {
+          "from": "verified",
+          "to": "changes"
+        },
+        {
+          "from": "pr_open",
+          "to": "changes"
+        },
+        {
+          "from": "ci_green",
+          "to": "changes"
+        },
+        {
+          "from": "ready",
+          "to": "changes"
+        },
+        {
+          "from": "reviewed",
+          "to": "verified"
+        },
+        {
+          "from": "verified",
+          "to": "recorded"
+        },
+        {
+          "from": "verified",
+          "to": "pr_open"
+        },
+        {
+          "from": "pr_open",
+          "to": "ci_green"
+        },
+        {
+          "from": "ci_green",
+          "to": "ready"
+        },
+        {
+          "from": "verified",
+          "to": "merged"
+        },
+        {
+          "from": "recorded",
+          "to": "merged"
+        },
+        {
+          "from": "pr_open",
+          "to": "merged"
+        },
+        {
+          "from": "ci_green",
+          "to": "merged"
+        },
+        {
+          "from": "ready",
+          "to": "merged"
+        },
+        {
+          "from": "planned",
+          "to": "merged"
+        },
+        {
+          "from": "*",
+          "to": "stopped"
+        },
+        {
+          "from": "*",
+          "to": "dropped"
+        },
+        {
+          "from": "stopped",
+          "to": "resumed"
+        },
+        {
+          "from": "resumed",
+          "to": "implementing"
+        },
+        {
+          "from": "resumed",
+          "to": "design"
+        }
+      ],
+      "moves": [
+        {
+          "from": "planned",
+          "to": "intake",
+          "count": 36
+        },
+        {
+          "from": "planned",
+          "to": "design",
+          "count": 35
+        },
+        {
+          "from": "design",
+          "to": "design_review",
+          "count": 34
+        },
+        {
+          "from": "design_review",
+          "to": "design",
+          "count": 33
+        },
+        {
+          "from": "design_review",
+          "to": "approved",
+          "count": 32
+        },
+        {
+          "from": "intake",
+          "to": "planned",
+          "count": 31
+        },
+        {
+          "from": "planned",
+          "to": "implementing",
+          "count": 30
+        },
+        {
+          "from": "changes",
+          "to": "implementing",
+          "count": 29
+        },
+        {
+          "from": "implementing",
+          "to": "reviewed",
+          "count": 28
+        },
+        {
+          "from": "implementing",
+          "to": "changes",
+          "count": 27
+        },
+        {
+          "from": "reviewed",
+          "to": "changes",
+          "count": 26
+        },
+        {
+          "from": "verified",
+          "to": "changes",
+          "count": 25
+        },
+        {
+          "from": "pr_open",
+          "to": "changes",
+          "count": 24
+        },
+        {
+          "from": "ci_green",
+          "to": "changes",
+          "count": 23
+        },
+        {
+          "from": "ready",
+          "to": "changes",
+          "count": 22
+        },
+        {
+          "from": "reviewed",
+          "to": "verified",
+          "count": 21
+        },
+        {
+          "from": "verified",
+          "to": "recorded",
+          "count": 20
+        },
+        {
+          "from": "verified",
+          "to": "pr_open",
+          "count": 19
+        },
+        {
+          "from": "pr_open",
+          "to": "ci_green",
+          "count": 18
+        },
+        {
+          "from": "ci_green",
+          "to": "ready",
+          "count": 17
+        },
+        {
+          "from": "verified",
+          "to": "merged",
+          "count": 16
+        },
+        {
+          "from": "recorded",
+          "to": "merged",
+          "count": 15
+        },
+        {
+          "from": "pr_open",
+          "to": "merged",
+          "count": 14
+        },
+        {
+          "from": "ci_green",
+          "to": "merged",
+          "count": 13
+        },
+        {
+          "from": "ready",
+          "to": "merged",
+          "count": 12
+        },
+        {
+          "from": "planned",
+          "to": "merged",
+          "count": 11
+        },
+        {
+          "from": "stopped",
+          "to": "resumed",
+          "count": 10
+        },
+        {
+          "from": "resumed",
+          "to": "implementing",
+          "count": 9
+        },
+        {
+          "from": "resumed",
+          "to": "design",
+          "count": 8
+        },
+        {
+          "from": "implementing",
+          "to": "stopped",
+          "count": 6
+        },
+        {
+          "from": "implementing",
+          "to": "dropped",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "version": 7,
+      "basis": "declared",
+      "initial": "planned",
+      "states": [
+        {
+          "name": "intake",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "design",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "design_review",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "approved",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "planned",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "implementing",
+          "declared": true,
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "changes",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "reviewed",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "verified",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "recorded",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "pr_open",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "ci_green",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "ready",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "merged",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "dropped",
+          "declared": true,
+          "final": true,
+          "open": 0,
+          "finished": 0
+        },
+        {
+          "name": "stopped",
+          "declared": true,
+          "final": false,
+          "open": 1,
+          "finished": 0
+        },
+        {
+          "name": "resumed",
+          "declared": true,
+          "final": false,
+          "open": 0,
+          "finished": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "planned",
+          "to": "intake"
+        },
+        {
+          "from": "planned",
+          "to": "design"
+        },
+        {
+          "from": "design",
+          "to": "design_review"
+        },
+        {
+          "from": "design_review",
+          "to": "design"
+        },
+        {
+          "from": "design_review",
+          "to": "approved"
+        },
+        {
+          "from": "intake",
+          "to": "planned"
+        },
+        {
+          "from": "planned",
+          "to": "implementing"
+        },
+        {
+          "from": "changes",
+          "to": "implementing"
+        },
+        {
+          "from": "implementing",
+          "to": "reviewed"
+        },
+        {
+          "from": "implementing",
+          "to": "changes"
+        },
+        {
+          "from": "reviewed",
+          "to": "changes"
+        },
+        {
+          "from": "verified",
+          "to": "changes"
+        },
+        {
+          "from": "pr_open",
+          "to": "changes"
+        },
+        {
+          "from": "ci_green",
+          "to": "changes"
+        },
+        {
+          "from": "ready",
+          "to": "changes"
+        },
+        {
+          "from": "reviewed",
+          "to": "verified"
+        },
+        {
+          "from": "verified",
+          "to": "recorded"
+        },
+        {
+          "from": "verified",
+          "to": "pr_open"
+        },
+        {
+          "from": "pr_open",
+          "to": "ci_green"
+        },
+        {
+          "from": "ci_green",
+          "to": "ready"
+        },
+        {
+          "from": "verified",
+          "to": "merged"
+        },
+        {
+          "from": "recorded",
+          "to": "merged"
+        },
+        {
+          "from": "pr_open",
+          "to": "merged"
+        },
+        {
+          "from": "ci_green",
+          "to": "merged"
+        },
+        {
+          "from": "ready",
+          "to": "merged"
+        },
+        {
+          "from": "planned",
+          "to": "merged"
+        },
+        {
+          "from": "*",
+          "to": "stopped"
+        },
+        {
+          "from": "*",
+          "to": "dropped"
+        },
+        {
+          "from": "stopped",
+          "to": "resumed"
+        },
+        {
+          "from": "resumed",
+          "to": "implementing"
+        },
+        {
+          "from": "resumed",
+          "to": "design"
+        }
+      ],
+      "moves": [
+        {
+          "from": "planned",
+          "to": "intake",
+          "count": 37
+        },
+        {
+          "from": "planned",
+          "to": "design",
+          "count": 36
+        },
+        {
+          "from": "design",
+          "to": "design_review",
+          "count": 35
+        },
+        {
+          "from": "design_review",
+          "to": "design",
+          "count": 34
+        },
+        {
+          "from": "design_review",
+          "to": "approved",
+          "count": 33
+        },
+        {
+          "from": "intake",
+          "to": "planned",
+          "count": 32
+        },
+        {
+          "from": "planned",
+          "to": "implementing",
+          "count": 31
+        },
+        {
+          "from": "changes",
+          "to": "implementing",
+          "count": 30
+        },
+        {
+          "from": "implementing",
+          "to": "reviewed",
+          "count": 29
+        },
+        {
+          "from": "implementing",
+          "to": "changes",
+          "count": 28
+        },
+        {
+          "from": "reviewed",
+          "to": "changes",
+          "count": 27
+        },
+        {
+          "from": "verified",
+          "to": "changes",
+          "count": 26
+        },
+        {
+          "from": "pr_open",
+          "to": "changes",
+          "count": 25
+        },
+        {
+          "from": "ci_green",
+          "to": "changes",
+          "count": 24
+        },
+        {
+          "from": "ready",
+          "to": "changes",
+          "count": 23
+        },
+        {
+          "from": "reviewed",
+          "to": "verified",
+          "count": 22
+        },
+        {
+          "from": "verified",
+          "to": "recorded",
+          "count": 21
+        },
+        {
+          "from": "verified",
+          "to": "pr_open",
+          "count": 20
+        },
+        {
+          "from": "pr_open",
+          "to": "ci_green",
+          "count": 19
+        },
+        {
+          "from": "ci_green",
+          "to": "ready",
+          "count": 18
+        },
+        {
+          "from": "verified",
+          "to": "merged",
+          "count": 17
+        },
+        {
+          "from": "recorded",
+          "to": "merged",
+          "count": 16
+        },
+        {
+          "from": "pr_open",
+          "to": "merged",
+          "count": 15
+        },
+        {
+          "from": "ci_green",
+          "to": "merged",
+          "count": 14
+        },
+        {
+          "from": "ready",
+          "to": "merged",
+          "count": 13
+        },
+        {
+          "from": "planned",
+          "to": "merged",
+          "count": 12
+        },
+        {
+          "from": "stopped",
+          "to": "resumed",
+          "count": 11
+        },
+        {
+          "from": "resumed",
+          "to": "implementing",
+          "count": 10
+        },
+        {
+          "from": "resumed",
+          "to": "design",
+          "count": 9
+        },
+        {
+          "from": "implementing",
+          "to": "stopped",
+          "count": 7
+        },
+        {
+          "from": "implementing",
+          "to": "dropped",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
