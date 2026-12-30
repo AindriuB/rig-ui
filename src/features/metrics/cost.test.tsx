@@ -42,6 +42,18 @@ describe('cost card', () => {
     expect(await card()).toHaveTextContent('$2.77 at API prices, agents only');
   });
 
+  const line = async () => (await card()).querySelector('p')!.textContent;
+  const partly = { ...sum, complete: false, unpricedModels: 1 };
+  it.each([
+    [false, sum, '$2.77 at API prices'],
+    [undefined, sum, '$2.77 at API prices'],
+    [undefined, partly, 'at least $2.77, 1 model not priced, at API prices'],
+  ])('AC1 leaves out "agents only" when agentsOnly is %s', async (agentsOnly, total, words) => {
+    cost.mockResolvedValue(answer({ agentsOnly, total }));
+    render(<MetricsPanel />);
+    expect(await line()).toBe(words);
+  });
+
   it('AC1 asks with the dates, team, repo and developer of the flow metrics', async () => {
     useStore.setState({ filters: { team: 'core', repos: ['a'], developers: ['ann'], states: [] } });
     render(<MetricsPanel />);

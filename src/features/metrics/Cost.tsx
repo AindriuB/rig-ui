@@ -13,6 +13,12 @@ const GROUP_NAMES: Record<Group, string> = {
   agent_type: 'Agent type',
 };
 
+function totalLine(answer: CostMetrics) {
+  // This answer has no lines, so costLine always adds "agents only".
+  const line = costLine({ ...answer, lines: [] });
+  return answer.agentsOnly === true ? line : line.replace(/, agents only$/, '');
+}
+
 /** `hidden`: the caller may not see costs, or this rig-hq has no cost route. */
 type Loaded = { answer: CostMetrics; group: Group } | 'hidden' | 'failed';
 
@@ -95,8 +101,7 @@ export function MetricsCost({ query }: { query: FlowQuery }) {
           <p>Cost unavailable</p>
         ) : (
           <>
-            {/* This answer has no lines, so the line always ends "agents only". */}
-            <p>{costLine({ ...loaded.answer, lines: [] })}</p>
+            <p>{totalLine(loaded.answer)}</p>
             <ClosedTasks {...loaded.answer.closedTasks} />
           </>
         )}
