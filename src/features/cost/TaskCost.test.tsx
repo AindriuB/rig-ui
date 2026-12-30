@@ -61,7 +61,12 @@ describe('cost line', () => {
     [
       'some models not priced, from the low amount',
       answer({ cost: { low: 2769572, high: 4000000 }, complete: false, unpricedModels: 1 }),
-      'at least $2.77, 1 model not priced at API prices, agents only',
+      'at least $2.77, 1 model not priced, at API prices, agents only',
+    ],
+    [
+      'no amount when the priced low is under one cent',
+      answer({ cost: { low: 4000, high: 2000000 }, complete: false, unpricedModels: 1 }),
+      '1 model not priced',
     ],
     [
       'nothing priced',
@@ -150,6 +155,17 @@ describe('refetching', () => {
     expect(container).toBeEmptyDOMElement();
     await act(async () => next.resolve(answer({ records: 0, cost: null }, { lines: [] })));
     expect(screen.getByText('no usage recorded')).toBeInTheDocument();
+  });
+
+  it('keeps the newer cost when the older read answers last', async () => {
+    const older = deferred();
+    read.mockReturnValue(older.promise);
+    const { rerender } = render(view('t-1', 'one'));
+    read.mockResolvedValue(answer({ cost: { low: 3000000, high: 3000000 } }));
+    rerender(view('t-1', 'two'));
+    await flush();
+    await act(async () => older.resolve(answer()));
+    expect(screen.getByText('$3.00 at API prices, agents only')).toBeInTheDocument();
   });
 
   it('forgets a task’s answer on leaving it', async () => {
