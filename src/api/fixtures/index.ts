@@ -1,5 +1,7 @@
 // Typed fixtures covering every API type. Later e2e mocks import these.
 import type {
+  CostMetrics,
+  CostSum,
   Developer,
   FeedItem,
   FlowMetrics,
@@ -8,6 +10,7 @@ import type {
   Repo,
   RigEvent,
   Summary,
+  TaskCost,
   Team,
   TaskDetail,
   TaskEventsPage,
@@ -280,3 +283,69 @@ export const taskEventsPageFixture = {
 } satisfies TaskEventsPage;
 
 export const meFixture: Me = { subject: 'ada', name: 'Ada' };
+
+const costSum: CostSum = {
+  records: 2,
+  tokens: {
+    input: 206,
+    cacheRead: 2526127,
+    cacheWrite: 0,
+    cacheWrite5m: 189536,
+    cacheWrite1h: 0,
+    output: 54308,
+    reasoning: 0,
+    total: 2770177,
+  },
+  cost: { low: 2769572, high: 2769572 },
+  complete: true,
+  unpricedModels: 0,
+};
+
+const costLine = {
+  source: 'claude-code',
+  session: 's-1',
+  model: 'claude-opus-5',
+  at: FIXTURE_NOW,
+  unpriced: null,
+  pricesFrom: '2026-12-29',
+};
+
+export const taskCostFixture: TaskCost = {
+  currency: 'USD',
+  total: costSum,
+  lines: [
+    {
+      ...costLine,
+      agent: 'a2',
+      agentType: 'implementer',
+      tokens: {
+        input: 166,
+        cacheRead: 2013117,
+        cacheWrite5m: 151773,
+        output: 40015,
+        total: 2205071,
+      },
+      cost: { low: 1919523, high: 1919523 },
+    },
+    {
+      ...costLine,
+      agent: 'a1',
+      agentType: 'code-reviewer',
+      tokens: { input: 40, cacheRead: 513010, cacheWrite5m: 37763, output: 14293, total: 565106 },
+      cost: { low: 850049, high: 850049 },
+    },
+  ],
+  unpriced: [],
+  prices: [{ from: '2026-12-29', source: 'https://example.com/pricing' }],
+};
+
+export const costMetricsFixture: CostMetrics = {
+  window: flowMetricsFixture.window,
+  currency: 'USD',
+  total: costSum,
+  groups: [{ key: 'claude-opus-5', ...costSum }],
+  buckets: [{ start: minutesAgo(60 * 24 * 7), end: FIXTURE_NOW, ...costSum }],
+  closedTasks: { total: counts[4]!, withoutUsage: 1 },
+  unpriced: [],
+  prices: taskCostFixture.prices,
+};

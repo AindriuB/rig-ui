@@ -320,3 +320,79 @@ export interface FlowPerson extends FlowCounts {
 export interface FlowReason extends TaskReason {
   count: number;
 }
+
+/** Whole millionths of a US dollar; `low` equals `high` when the price is certain. */
+export interface Cost {
+  low: number;
+  high: number;
+}
+
+export interface CostTokens {
+  input: number;
+  cacheRead: number;
+  cacheWrite: number;
+  cacheWrite5m: number;
+  cacheWrite1h: number;
+  output: number;
+  reasoning: number;
+  total: number;
+}
+
+export interface CostSum {
+  records: number;
+  tokens: CostTokens;
+  /** Covers priced records only; null when nothing has a price. */
+  cost: Cost | null;
+  complete: boolean;
+  unpricedModels: number;
+}
+
+export type UnpricedReason = 'unknown_model' | 'before_first_price';
+
+export interface Unpriced {
+  model: string;
+  reason: UnpricedReason;
+  records: number;
+  tokens: number;
+}
+
+export interface PriceEntry {
+  from: string;
+  source: string;
+}
+
+export interface CostLine {
+  source: string;
+  session: string;
+  agent: string | null;
+  agentType: string | null;
+  model: string;
+  at: string;
+  /** Counts the harness did not report are left out. */
+  tokens: Partial<CostTokens>;
+  cost: Cost | null;
+  unpriced: UnpricedReason | null;
+  pricesFrom: string | null;
+}
+
+/** `GET /v1/tasks/{id}/cost`. */
+export interface TaskCost {
+  currency: 'USD';
+  total: CostSum;
+  lines: CostLine[];
+  unpriced: Unpriced[];
+  prices: PriceEntry[];
+}
+
+/** `GET /v1/metrics/cost`. */
+export interface CostMetrics {
+  window: { from: string; to: string };
+  currency: 'USD';
+  total: CostSum;
+  /** `key` is empty for a record with no agent type. */
+  groups: (CostSum & { key: string })[];
+  buckets: (CostSum & { start: string; end: string })[];
+  closedTasks: { total: number; withoutUsage: number };
+  unpriced: Unpriced[];
+  prices: PriceEntry[];
+}

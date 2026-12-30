@@ -57,6 +57,28 @@ describe('api client', () => {
     ]);
   });
 
+  it('reads the cost of one task in its repo', async () => {
+    fetchMock.mockResolvedValue(json({}));
+    await api.getTaskCost('t 1', 'a/b');
+    expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/tasks/t%201/cost?repo=a%2Fb');
+  });
+
+  it('reads the cost metrics with their filters and grouping', async () => {
+    fetchMock.mockResolvedValue(json({}));
+    await api.getCostMetrics({
+      from: 'f',
+      to: 'u',
+      team: 't',
+      repo: 'r',
+      developer: 'ann',
+      group_by: 'agent_type',
+      bucket: 'week',
+    });
+    expect(fetchMock.mock.calls[0]![0]).toBe(
+      '/api/v1/metrics/cost?from=f&to=u&team=t&repo=r&developer=ann&group_by=agent_type&bucket=week',
+    );
+  });
+
   it('reads /v1/flow with repeated repo, developer and state filters', async () => {
     fetchMock.mockResolvedValue(json({}));
     await api.getFlow({

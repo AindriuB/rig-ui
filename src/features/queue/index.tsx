@@ -9,6 +9,7 @@ import { Mark } from '../../ui';
 import { DetailItem } from '../inspector/DetailItem';
 import { byOrder, isTransition } from '../run/model';
 import { useRun } from '../run/useRun';
+import { TaskCost } from '../cost/TaskCost';
 import { Controls } from './Controls';
 import { groupsFor, queueTasks } from './model';
 import { TaskMap } from './TaskMap';
@@ -356,6 +357,7 @@ export function Details({
               <button onClick={() => findingHeading.current?.focus()}>Review findings</button>
             )}
             {t.developers.length > 0 && <p>Contributors · {t.developers.join(', ')}</p>}
+            <TaskCost repo={t.repo} id={t.id} ingestedAt={t.ingestedAt} />
             <TrackerChip external={t.external} /> <PrChip repo={t.repo} pr={t.pr as PrRef} />
           </section>
           <TaskMap

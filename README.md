@@ -42,6 +42,20 @@ Register `${PUBLIC_URL}/auth/callback` as the redirect URI with the identity
 provider. `GET /healthz` reports the running version. Sessions are held in
 memory, so a restart signs everyone out.
 
+## Token costs
+
+A task's page says what its recorded tokens would cost at API prices, with a
+table per agent behind it. It needs a rig-hq with the cost routes, and a login
+with the `rig.cost:read` permission (or rig-hq admin rights). Anyone else sees
+no cost. rig-ui does not ask for that permission by default. To turn costs on,
+in this order:
+
+1. Add `rig.cost:read` to the rig-ui client in the login server. Asking for a
+   scope the login server does not know can break sign-in.
+2. Add it to `OIDC_SCOPES`, for example
+   `openid profile offline_access rig.read rig.cost:read`.
+3. Sign out and in again.
+
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE).

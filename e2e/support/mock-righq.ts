@@ -2,6 +2,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
+  costMetricsFixture,
   developersFixture,
   feedFixture,
   fixLoopHistoryFixture,
@@ -11,6 +12,7 @@ import {
   flowTaskStatusFixture,
   reposFixture,
   summaryFixture,
+  taskCostFixture,
   tasksFixture,
   teamsFixture,
   workflowsFixture,
@@ -310,6 +312,7 @@ export async function startMockRigHq(): Promise<MockRigHq> {
       if (path === '/v1/summary') return json(res, 200, summaryFixture);
       if (path === '/v1/metrics/flow') return json(res, 200, flowMetricsFixture);
       if (path === '/v1/metrics/flow/states') return json(res, 200, flowStatesFixture);
+      if (path === '/v1/metrics/cost') return json(res, 200, costMetricsFixture);
       if (path === '/v1/tasks') {
         if (badStatusParam(res, q)) return;
         const p = page(res, tasks(q), q, 50, 200);
@@ -333,8 +336,10 @@ export async function startMockRigHq(): Promise<MockRigHq> {
           next: String(shown.length ? shown[shown.length - 1]!.cursor : since),
         });
       }
-      const m = /^\/v1\/tasks\/([^/]+)(\/events)?$/.exec(path);
+      const m = /^\/v1\/tasks\/([^/]+)(\/events|\/cost)?$/.exec(path);
       if (m) {
+        // Any id: specs invent tasks with page.route, and a 404 here would log a console error.
+        if (m[2] === '/cost') return json(res, 200, taskCostFixture);
         const id = decodeURIComponent(m[1]!);
         const task = tasksFixture.find(
           (t) => t.id === id && (!q.get('repo') || t.repo === q.get('repo')),

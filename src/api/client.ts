@@ -7,6 +7,8 @@ import type {
   FlowStates,
   Healthz,
   Me,
+  CostMetrics,
+  TaskCost,
   Problem,
   RepoList,
   Summary,
@@ -128,6 +130,16 @@ export interface FlowQuery {
   bucket?: string;
 }
 
+export interface CostQuery {
+  from?: string;
+  to?: string;
+  team?: string;
+  repo?: string;
+  developer?: string;
+  group_by?: 'repo' | 'model' | 'agent_type';
+  bucket?: 'day' | 'week';
+}
+
 export const api = {
   getOverview: (q: Query) => get<OverviewPage>('/overview', q),
   getDevelopers: () => get<DeveloperList>('/developers'),
@@ -142,6 +154,9 @@ export const api = {
       repo,
       ...q,
     }),
+  getTaskCost: (id: string, repo: string) =>
+    get<TaskCost>(`/tasks/${encodeURIComponent(id)}/cost`, { repo }),
+  getCostMetrics: (q: CostQuery = {}) => get<CostMetrics>('/metrics/cost', { ...q }),
   getEvents: (q: { since?: string; kind?: readonly string[]; limit?: number } = {}) =>
     get<FeedPage>('/events', { ...q }),
   getFlowMetrics: (q: FlowQuery = {}) => get<FlowMetrics>('/metrics/flow', { ...q }),
