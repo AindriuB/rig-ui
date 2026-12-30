@@ -97,7 +97,8 @@ export type RigEvent =
         | 'parent'
         | 'tracker-sync'
         | 'tracker-report'
-        | 'tracker-push';
+        | 'tracker-push'
+        | 'usage';
       data: unknown;
     });
 

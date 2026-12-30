@@ -164,6 +164,7 @@ export function useRun(key: TaskKey | null, pollDetail = false): RunData | null 
           (!workflow &&
             row.event.kind !== 'eval' &&
             row.event.kind !== 'claim' &&
+            row.event.kind !== 'usage' &&
             !isReviewChange(row.event))
         )
           continue;
