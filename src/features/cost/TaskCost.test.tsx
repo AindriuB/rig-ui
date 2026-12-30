@@ -23,9 +23,10 @@ const answer = (total: Partial<CostSum> = {}, rest: Partial<Answer> = {}): Answe
   ...rest,
 });
 
-let read: ReturnType<typeof vi.spyOn<typeof api, 'getTaskCost'>>;
+const spy = () => vi.spyOn(api, 'getTaskCost');
+let read: ReturnType<typeof spy>;
 beforeEach(() => {
-  read = vi.spyOn(api, 'getTaskCost');
+  read = spy();
 });
 afterEach(() => {
   cleanup();
