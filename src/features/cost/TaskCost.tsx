@@ -76,7 +76,9 @@ function Cost({ repo, id, ingestedAt }: Props) {
     let stale = false;
     api.getTaskCost(id, repo).then(
       (answer) => {
-        if (!stale) setLoaded(answer);
+        // A 200 of some other shape must not take the task page down.
+        const cost = answer.total && Array.isArray(answer.lines) && Array.isArray(answer.prices);
+        if (!stale) setLoaded(cost ? answer : 'failed');
       },
       (e: unknown) => {
         const hidden = e instanceof ApiError && (e.status === 403 || e.status === 404);

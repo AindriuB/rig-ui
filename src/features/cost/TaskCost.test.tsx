@@ -101,6 +101,11 @@ describe('cost line', () => {
       expect(screen.getByText('Cost unavailable')).toBeInTheDocument();
     },
   );
+
+  it('says the cost is unavailable on a 200 that is not a cost', async () => {
+    await show({ items: [], next: null } as unknown as Answer);
+    expect(screen.getByText('Cost unavailable')).toBeInTheDocument();
+  });
 });
 
 describe('refetching', () => {
