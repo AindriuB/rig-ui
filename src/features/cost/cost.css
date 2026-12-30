@@ -11,8 +11,8 @@
 .cost-agents table {
   border-collapse: collapse;
   font-size: 14px;
-  /* The queue page wraps anywhere; keep names and amounts whole and scroll instead. */
-  overflow-wrap: normal;
+  /* Cells never wrap, so a wide table scrolls inside .cost-scroll. */
+  white-space: nowrap;
 }
 .cost-agents th,
 .cost-agents td {
