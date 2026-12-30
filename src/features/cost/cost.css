@@ -1,0 +1,25 @@
+.cost-agents summary {
+  cursor: pointer;
+  color: var(--link);
+  font-weight: 600;
+  padding: 11px 0;
+  min-height: 44px;
+}
+.cost-scroll {
+  overflow-x: auto;
+}
+.cost-agents table {
+  border-collapse: collapse;
+  font-size: 14px;
+  /* The queue page wraps anywhere; keep names and amounts whole and scroll instead. */
+  overflow-wrap: normal;
+}
+.cost-agents th,
+.cost-agents td {
+  text-align: left;
+  padding: 6px 16px 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.cost-agents th {
+  color: var(--muted);
+}
