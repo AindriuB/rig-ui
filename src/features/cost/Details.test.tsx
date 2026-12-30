@@ -3,7 +3,8 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import { taskCostFixture, taskDetailFixture } from '../../api/fixtures';
-import { emitTransition, resetStore } from '../../state';
+import type { RigEvent } from '../../api/types';
+import { emitTransition, resetStore, useStore } from '../../state';
 import { Details } from '../queue';
 
 afterEach(() => {
@@ -43,5 +44,43 @@ it('reads the cost again when the task on the page has a new ingestedAt', async 
     }),
   );
   expect(read).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('$3.00 at API prices, agents only')).toBeInTheDocument();
+});
+
+it('reads the cost again after a live usage event on a task without workflow checks', async () => {
+  resetStore();
+  const { repo, id } = taskDetailFixture;
+  const plain = { ...taskDetailFixture, guidance: undefined, attention: undefined };
+  const getTask = vi.spyOn(api, 'getTask').mockResolvedValue({ ...plain, ingestedAt: 'one' });
+  vi.spyOn(api, 'getTaskEvents').mockResolvedValue({ items: [], next: null });
+  const read = vi.spyOn(api, 'getTaskCost').mockResolvedValue(taskCostFixture);
+  render(<Details id={`${repo}/${id}`} onOpen={() => {}} />);
+  await act(async () => {});
+  expect(getTask).toHaveBeenCalledTimes(1);
+
+  getTask.mockResolvedValue({ ...plain, ingestedAt: 'two' });
+  read.mockResolvedValue({
+    ...taskCostFixture,
+    total: { ...taskCostFixture.total, cost: { low: 3000000, high: 3000000 } },
+  });
+  const event: RigEvent = {
+    v: 1,
+    id: 'e-usage',
+    seq: 999,
+    time: '2026-11-30T12:00:00.000Z',
+    actor: 'ada',
+    kind: 'usage',
+    data: {},
+  };
+  const item = {
+    repo,
+    task: id,
+    developer: 'ada',
+    clone: 'c',
+    receivedAt: event.time,
+    event,
+  };
+  await act(async () => useStore.setState({ events: [{ cursor: 'u', item, event }] }));
+  expect(getTask).toHaveBeenCalledTimes(2);
   expect(screen.getByText('$3.00 at API prices, agents only')).toBeInTheDocument();
 });

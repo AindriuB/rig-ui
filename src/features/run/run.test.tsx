@@ -1,10 +1,11 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { api } from '../../api/client';
 import type { RigEvent, TaskDetail, TaskEventsPage } from '../../api/types';
 import { emitTransition, resetStore, useStore } from '../../state';
 import * as links from '../../links/load';
 import { RunPanel } from '.';
 import { buildStays } from './model';
+import { useRun } from './useRun';
 
 const T0 = Date.parse('2026-11-30T08:00:00.000Z');
 const at = (m: number) => new Date(T0 + m * 60_000).toISOString();
@@ -434,5 +435,68 @@ describe('RunPanel', () => {
     await renderRun();
     expect(lastBox().getAttribute('data-state')).toBe('shipped');
     expect(lastBox().getAttribute('data-current')).toBe('true');
+  });
+});
+
+describe('useRun live usage events', () => {
+  const usage = (id: string, task = 't1') => {
+    const event: RigEvent = {
+      v: 1,
+      id,
+      seq: 200,
+      time: at(150),
+      actor: 'implementer',
+      kind: 'usage',
+      data: {},
+    };
+    const item = {
+      repo: 'r',
+      task,
+      developer: 'ada',
+      clone: 'c',
+      receivedAt: at(150),
+      event,
+    };
+    return { cursor: id, item, event };
+  };
+  const arrive = (...rows: ReturnType<typeof usage>[]) =>
+    act(() => useStore.setState((s) => ({ events: [...rows, ...s.events] })));
+
+  async function loaded(d: TaskDetail) {
+    mockApi([history()], d);
+    const hook = renderHook(() => useRun('r/t1'));
+    // Not waitFor: with setInterval faked it only rechecks when the DOM changes.
+    await act(async () => {});
+    expect(hook.result.current).toMatchObject({ loading: false, detail: { id: 't1' } });
+    const getTask = vi.mocked(api.getTask);
+    // Hold the reload open, so what the event itself did to the detail stays visible.
+    getTask.mockReturnValue(new Promise<TaskDetail>(() => {}));
+    getTask.mockClear();
+    return { ...hook, getTask };
+  }
+
+  it('AC2 reloads nothing for another task and once for a batch', async () => {
+    const { getTask } = await loaded(detail());
+    arrive(usage('u-other', 'other'));
+    expect(getTask).not.toHaveBeenCalled();
+    arrive(usage('u-1'), usage('u-2'));
+    expect(getTask).toHaveBeenCalledTimes(1);
+  });
+
+  it('AC3 keeps the review information of a task without workflow checks', async () => {
+    const attention = { v: 1, reason: 'waiting on review' };
+    const { result, getTask } = await loaded(detail({ attention }));
+    arrive(usage('u-3'));
+    expect(getTask).toHaveBeenCalledTimes(1);
+    expect(result.current?.detail?.attention).toEqual(attention);
+  });
+
+  it('AC3 treats a task with workflow checks as before', async () => {
+    const attention = { v: 1, reason: 'waiting on review' };
+    const { result, getTask } = await loaded(detail({ attention, guidance: {} }));
+    arrive(usage('u-4'));
+    expect(getTask).toHaveBeenCalledTimes(1);
+    expect(result.current?.detail?.guidance).toBeNull();
+    expect(result.current?.detail?.attention).toEqual(attention);
   });
 });
