@@ -1,6 +1,7 @@
 import type { FlowQuery } from '../../api/client';
 import type { Filters, MetricsQuery } from '../../state/store';
 
+export const DEBOUNCE_MS = 250;
 export const MAX_WINDOW_DAYS = 366;
 const DAY_MS = 86_400_000;
 
