@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { ApiError, api } from '../../api/client';
+import { costMetricsFixture } from '../../api/fixtures';
 import type { FlowMetrics, FlowStats } from '../../api/types';
 import { resetStore, useStore } from '../../state/store';
 import { MetricsPanel } from './index';
@@ -30,6 +31,7 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', undefined);
   resetStore();
   spy = vi.spyOn(api, 'getFlowMetrics').mockResolvedValue(metrics());
+  vi.spyOn(api, 'getCostMetrics').mockResolvedValue(costMetricsFixture);
 });
 afterEach(() => {
   vi.restoreAllMocks();

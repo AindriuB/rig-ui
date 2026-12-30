@@ -343,6 +343,7 @@ export const costMetricsFixture: CostMetrics = {
   window: flowMetricsFixture.window,
   currency: 'USD',
   total: costSum,
+  agentsOnly: true,
   groups: [{ key: 'claude-opus-5', ...costSum }],
   buckets: [{ start: minutesAgo(60 * 24 * 7), end: FIXTURE_NOW, ...costSum }],
   closedTasks: { total: counts[4]!, withoutUsage: 1 },

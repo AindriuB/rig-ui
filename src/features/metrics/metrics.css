@@ -102,3 +102,26 @@
   padding: 3px 8px;
   border-bottom: 1px solid var(--rig-border);
 }
+.metrics-cost {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.metrics-cost p {
+  margin: 0;
+}
+.metrics-cost label {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--rig-text-muted);
+}
+.metrics-cost-scroll {
+  overflow-x: auto;
+}
+/* Cells never wrap, so a wide table scrolls inside its own box. */
+.metrics-cost-scroll table {
+  white-space: nowrap;
+}

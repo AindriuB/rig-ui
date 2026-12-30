@@ -5,10 +5,17 @@ import type { FlowGroup, FlowMetrics, FlowStats } from '../../api/types';
 import { formatDuration } from '../../lib/format';
 import { useStore } from '../../state/store';
 import { stateColour, useTheme } from '../../theme';
+import { MetricsCost } from './Cost';
 import './metrics.css';
-import { FILTER_NOTE, customWindow, mapFilters, presetWindow, toFlowQuery } from './query';
+import {
+  DEBOUNCE_MS,
+  FILTER_NOTE,
+  customWindow,
+  mapFilters,
+  presetWindow,
+  toFlowQuery,
+} from './query';
 
-export const DEBOUNCE_MS = 250;
 const PRESETS = [7, 30, 90] as const;
 const DASH = '—';
 
@@ -310,6 +317,7 @@ export function MetricsPanel() {
           {data.groups && data.groups.length > 0 && <GroupsTable groups={data.groups} />}
         </>
       )}
+      <MetricsCost query={flowQuery} />
     </div>
   );
 }

@@ -389,6 +389,8 @@ export interface CostMetrics {
   window: { from: string; to: string };
   currency: 'USD';
   total: CostSum;
+  /** True when every record in `total` has an agent. An answer may lack it. */
+  agentsOnly?: boolean;
   /** `key` is empty for a record with no agent type. */
   groups: (CostSum & { key: string })[];
   buckets: (CostSum & { start: string; end: string })[];
