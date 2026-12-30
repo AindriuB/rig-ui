@@ -186,14 +186,15 @@ describe('crowded maps', () => {
     expect(clashes(wide)).toEqual([]);
   });
 
-  // The best of up to 5 runs, so that a busy machine does not fail it.
+  // This thread's processor time, best of up to 5 runs, so that a busy machine does not fail it.
   it('lays out 64 densely joined stages in under 1 second', { timeout: 60_000 }, () => {
     const map = dense(64);
     const run = () => {
-      const started = performance.now();
+      const started = process.threadCpuUsage();
       const of = layout(map);
       const drawn = geometry(of, linesFor(of, null), tall);
-      return { drawn, took: performance.now() - started };
+      const used = process.threadCpuUsage(started);
+      return { drawn, took: (used.user + used.system) / 1000 };
     };
     let best = run();
     for (let i = 1; i < 5 && best.took >= 1000; i++) {
