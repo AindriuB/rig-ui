@@ -556,7 +556,18 @@ describe('notes', () => {
   it('names the nearest side stage by level, then name, when no other way out', () => {
     const stages = 'a b c z* n far near';
     const edges = 'a>b b>c c>z b>n a>far b>near n>far n>near far>a near>b';
-    expect(note(stages, edges, 'n').wayOut).toEqual({ stage: 'near', back: true });
+    expect(note(stages, edges, 'n').wayOut).toEqual({ stage: 'near', back: false });
+  });
+
+  it('goes back to a side stage only when that stage is higher, else on', () => {
+    expect(note('a z* n k m', 'a>z a>n n>k n>m', 'n').wayOut).toEqual({ stage: 'k', back: false });
+    const pair = 'a>z a>n a>o n>o o>n';
+    expect(note('a z* n o', pair, 'n').wayOut).toEqual({ stage: 'o', back: false });
+    expect(note('a z* n o', pair, 'o').wayOut).toEqual({ stage: 'n', back: false });
+    expect(note('a b z* n k', 'a>b b>z a>k b>n n>k', 'n').wayOut).toEqual({
+      stage: 'k',
+      back: true,
+    });
   });
 
   it('places a stage beside the highest of the side stages that lead to it', () => {

@@ -238,7 +238,7 @@ function wayOut(
   const side = targets.sort(
     (a, b) => away(a) - away(b) || sideLevel.get(a)! - sideLevel.get(b)! || byName(a, b),
   )[0];
-  return side === undefined ? null : { stage: side, back: sideLevel.get(side)! <= own };
+  return side === undefined ? null : { stage: side, back: sideLevel.get(side)! < own };
 }
 
 const levelNumber = (of: { main: unknown[] }, level: Level) =>
