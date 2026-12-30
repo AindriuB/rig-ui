@@ -465,8 +465,9 @@ describe('useRun live usage events', () => {
   async function loaded(d: TaskDetail) {
     mockApi([history()], d);
     const hook = renderHook(() => useRun('r/t1'));
-    await waitFor(() => expect(hook.result.current?.detail).not.toBeNull());
-    await waitFor(() => expect(hook.result.current?.loading).toBe(false));
+    // Not waitFor: with setInterval faked it only rechecks when the DOM changes.
+    await act(async () => {});
+    expect(hook.result.current).toMatchObject({ loading: false, detail: { id: 't1' } });
     const getTask = vi.mocked(api.getTask);
     // Hold the reload open, so what the event itself did to the detail stays visible.
     getTask.mockReturnValue(new Promise<TaskDetail>(() => {}));
